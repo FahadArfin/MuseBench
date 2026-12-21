@@ -1,0 +1,84 @@
+)]}'
+{
+  "id": "3ee679127df994917b069ff28f4374c9207a5b62",
+  "entries": [
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "2789b7d94714c672fdb443a8c31bc239fef8228e",
+      "name": ".ci.sh"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "5cd46bbe03a2566f5f68e3ecb23ff8c1936f5449",
+      "name": ".gitattributes"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "84171ce2ed5b920c9b1f032eeacfe6ad13961ff4",
+      "name": ".github"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "4c8703f809650af34cccaf54f1c779891e02e3a0",
+      "name": ".gitignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "e5397da9c2f823d5264e8a9c8fa7aa609f48c7a8",
+      "name": ".mailmap"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "8f1ae5169be1c635de31ff170815cec4088e6171",
+      "name": "Brewfile"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "007c7f8469a43a2fe0b106c949b013a2895d4e6f",
+      "name": "CONTRIBUTING.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "c6d184a8aae845ce7bf4d195b214d8244d457f8f",
+      "name": "COPYING"
+    },
+    {
+      "mode": 40960,
+      "type": "blob",
+      "id": "11ddc587ddc574bf9ac6e6ab881aaf18429b7444",
+      "name": "README.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "05937984ffb63cc984d5cdc4a3881b355d83f528",
+      "name": "SECURITY.md"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "541f4f69bdefcb69538c1f80f6d32ad8e59ec1a6",
+      "name": "expat"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "21c87d0719ddb9284992002b28ab2f2b782fc102",
+      "name": "pull_request_template.md"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "a276db4920425e2dc8842869026206edd89428c9",
+      "name": "testdata"
+    }
+  ]
+}

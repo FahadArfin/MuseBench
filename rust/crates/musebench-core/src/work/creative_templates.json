@@ -1,0 +1,1213 @@
+[
+  {
+    "id": "creative-poster",
+    "title": "Studio poster",
+    "description": "A bold editorial poster",
+    "category": "poster",
+    "kind": "design",
+    "width": 720,
+    "height": 1080,
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-poster",
+      "kind": "design",
+      "title": "Studio poster",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "activeArtboardId": "artboard",
+        "artboards": [
+          {
+            "id": "artboard",
+            "name": "Studio poster",
+            "width": 720,
+            "height": 1080,
+            "background": "#f1eee8",
+            "nodes": [
+              {
+                "id": "eyebrow",
+                "type": "text",
+                "x": 57.6,
+                "y": 97.2,
+                "width": 604.8,
+                "height": 40,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "THE STUDIO COLLECTION",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 13,
+                  "fontWeight": 600,
+                  "color": "#242824"
+                }
+              },
+              {
+                "id": "headline",
+                "type": "text",
+                "x": 57.6,
+                "y": 270,
+                "width": 604.8,
+                "height": 540,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "MAKE\nSOMETHING\nMATTER.",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 68,
+                  "fontWeight": 700,
+                  "color": "#242824"
+                }
+              },
+              {
+                "id": "line",
+                "type": "shape",
+                "x": 57.6,
+                "y": 885.5999999999999,
+                "width": 604.8,
+                "height": 4,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "shape": "rect",
+                "style": {
+                  "fill": "#242824"
+                }
+              },
+              {
+                "id": "footer",
+                "type": "text",
+                "x": 57.6,
+                "y": 928.8,
+                "width": 604.8,
+                "height": 75.60000000000001,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "YOUR DETAILS · YOUR STORY",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 14,
+                  "color": "#242824"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-flyer",
+    "title": "Community flyer",
+    "description": "A gathering worth sharing",
+    "category": "flyer",
+    "kind": "design",
+    "width": 816,
+    "height": 1056,
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-flyer",
+      "kind": "design",
+      "title": "Community flyer",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "activeArtboardId": "artboard",
+        "artboards": [
+          {
+            "id": "artboard",
+            "name": "Community flyer",
+            "width": 816,
+            "height": 1056,
+            "background": "#ecf0e7",
+            "nodes": [
+              {
+                "id": "eyebrow",
+                "type": "text",
+                "x": 65.28,
+                "y": 95.03999999999999,
+                "width": 685.4399999999999,
+                "height": 40,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "THE STUDIO COLLECTION",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 15,
+                  "fontWeight": 600,
+                  "color": "#243e32"
+                }
+              },
+              {
+                "id": "headline",
+                "type": "text",
+                "x": 65.28,
+                "y": 264,
+                "width": 685.4399999999999,
+                "height": 528,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "MEET YOUR\nNEXT IDEA.",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 78,
+                  "fontWeight": 700,
+                  "color": "#243e32"
+                }
+              },
+              {
+                "id": "line",
+                "type": "shape",
+                "x": 65.28,
+                "y": 865.92,
+                "width": 685.4399999999999,
+                "height": 4,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "shape": "rect",
+                "style": {
+                  "fill": "#243e32"
+                }
+              },
+              {
+                "id": "footer",
+                "type": "text",
+                "x": 65.28,
+                "y": 908.16,
+                "width": 685.4399999999999,
+                "height": 73.92,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "YOUR DETAILS · YOUR STORY",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 16,
+                  "color": "#243e32"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-thumbnail",
+    "title": "Video thumbnail",
+    "description": "A clear headline for your next video",
+    "category": "thumbnail",
+    "kind": "design",
+    "width": 1280,
+    "height": 720,
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-thumbnail",
+      "kind": "design",
+      "title": "Video thumbnail",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "activeArtboardId": "artboard",
+        "artboards": [
+          {
+            "id": "artboard",
+            "name": "Video thumbnail",
+            "width": 1280,
+            "height": 720,
+            "background": "#121d35",
+            "nodes": [
+              {
+                "id": "eyebrow",
+                "type": "text",
+                "x": 102.4,
+                "y": 64.8,
+                "width": 1075.2,
+                "height": 40,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "THE STUDIO COLLECTION",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 23,
+                  "fontWeight": 600,
+                  "color": "#f4c35d"
+                }
+              },
+              {
+                "id": "headline",
+                "type": "text",
+                "x": 102.4,
+                "y": 180,
+                "width": 1075.2,
+                "height": 360,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "THE BIG\nPICTURE",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 86,
+                  "fontWeight": 700,
+                  "color": "#f4c35d"
+                }
+              },
+              {
+                "id": "line",
+                "type": "shape",
+                "x": 102.4,
+                "y": 590.4,
+                "width": 1075.2,
+                "height": 4,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "shape": "rect",
+                "style": {
+                  "fill": "#f4c35d"
+                }
+              },
+              {
+                "id": "footer",
+                "type": "text",
+                "x": 102.4,
+                "y": 619.2,
+                "width": 1075.2,
+                "height": 50.400000000000006,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "YOUR DETAILS · YOUR STORY",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 26,
+                  "color": "#f4c35d"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-banner",
+    "title": "Launch banner",
+    "description": "A wide launch announcement",
+    "category": "banner",
+    "kind": "design",
+    "width": 1600,
+    "height": 500,
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-banner",
+      "kind": "design",
+      "title": "Launch banner",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "activeArtboardId": "artboard",
+        "artboards": [
+          {
+            "id": "artboard",
+            "name": "Launch banner",
+            "width": 1600,
+            "height": 500,
+            "background": "#e9e8f1",
+            "nodes": [
+              {
+                "id": "eyebrow",
+                "type": "text",
+                "x": 128,
+                "y": 45,
+                "width": 1344,
+                "height": 40,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "THE STUDIO COLLECTION",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 29,
+                  "fontWeight": 600,
+                  "color": "#43315b"
+                }
+              },
+              {
+                "id": "headline",
+                "type": "text",
+                "x": 128,
+                "y": 125,
+                "width": 1344,
+                "height": 250,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "A NEW CHAPTER.",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 60,
+                  "fontWeight": 700,
+                  "color": "#43315b"
+                }
+              },
+              {
+                "id": "line",
+                "type": "shape",
+                "x": 128,
+                "y": 410,
+                "width": 1344,
+                "height": 4,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "shape": "rect",
+                "style": {
+                  "fill": "#43315b"
+                }
+              },
+              {
+                "id": "footer",
+                "type": "text",
+                "x": 128,
+                "y": 430,
+                "width": 1344,
+                "height": 35,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "YOUR DETAILS · YOUR STORY",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 32,
+                  "color": "#43315b"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-social",
+    "title": "Social announcement",
+    "description": "A square social post",
+    "category": "social",
+    "kind": "design",
+    "width": 1080,
+    "height": 1080,
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-social",
+      "kind": "design",
+      "title": "Social announcement",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "activeArtboardId": "artboard",
+        "artboards": [
+          {
+            "id": "artboard",
+            "name": "Social announcement",
+            "width": 1080,
+            "height": 1080,
+            "background": "#f7dbcb",
+            "nodes": [
+              {
+                "id": "eyebrow",
+                "type": "text",
+                "x": 86.4,
+                "y": 97.2,
+                "width": 907.1999999999999,
+                "height": 40,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "THE STUDIO COLLECTION",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 19,
+                  "fontWeight": 600,
+                  "color": "#823c30"
+                }
+              },
+              {
+                "id": "headline",
+                "type": "text",
+                "x": 86.4,
+                "y": 270,
+                "width": 907.1999999999999,
+                "height": 540,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "GOOD THINGS\nARE COMING.",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 103,
+                  "fontWeight": 700,
+                  "color": "#823c30"
+                }
+              },
+              {
+                "id": "line",
+                "type": "shape",
+                "x": 86.4,
+                "y": 885.5999999999999,
+                "width": 907.1999999999999,
+                "height": 4,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "shape": "rect",
+                "style": {
+                  "fill": "#823c30"
+                }
+              },
+              {
+                "id": "footer",
+                "type": "text",
+                "x": 86.4,
+                "y": 928.8,
+                "width": 907.1999999999999,
+                "height": 75.60000000000001,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "YOUR DETAILS · YOUR STORY",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 22,
+                  "color": "#823c30"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-invitation",
+    "title": "An invitation",
+    "description": "An elegant event invitation",
+    "category": "invitation",
+    "kind": "design",
+    "width": 750,
+    "height": 1050,
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-invitation",
+      "kind": "design",
+      "title": "An invitation",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "activeArtboardId": "artboard",
+        "artboards": [
+          {
+            "id": "artboard",
+            "name": "An invitation",
+            "width": 750,
+            "height": 1050,
+            "background": "#f2ead8",
+            "nodes": [
+              {
+                "id": "eyebrow",
+                "type": "text",
+                "x": 60,
+                "y": 94.5,
+                "width": 630,
+                "height": 40,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "THE STUDIO COLLECTION",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 13,
+                  "fontWeight": 600,
+                  "color": "#4e573c"
+                }
+              },
+              {
+                "id": "headline",
+                "type": "text",
+                "x": 60,
+                "y": 262.5,
+                "width": 630,
+                "height": 525,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "YOU ARE\nINVITED.",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 71,
+                  "fontWeight": 700,
+                  "color": "#4e573c"
+                }
+              },
+              {
+                "id": "line",
+                "type": "shape",
+                "x": 60,
+                "y": 861,
+                "width": 630,
+                "height": 4,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "shape": "rect",
+                "style": {
+                  "fill": "#4e573c"
+                }
+              },
+              {
+                "id": "footer",
+                "type": "text",
+                "x": 60,
+                "y": 903,
+                "width": 630,
+                "height": 73.5,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "YOUR DETAILS · YOUR STORY",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 15,
+                  "color": "#4e573c"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-deck",
+    "title": "The project story",
+    "description": "A focused three-slide narrative",
+    "category": "presentation",
+    "kind": "slides",
+    "width": 960,
+    "height": 540,
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-slides",
+      "kind": "slides",
+      "title": "The project story",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "width": 960,
+        "height": 540,
+        "slides": [
+          {
+            "id": "slide-0",
+            "name": "A clear beginning",
+            "background": "#253c30",
+            "notes": "Add your speaking notes here.",
+            "nodes": [
+              {
+                "id": "slide-title-0",
+                "type": "text",
+                "x": 64,
+                "y": 100,
+                "width": 830,
+                "height": 160,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "A clear beginning",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 54,
+                  "fontWeight": 700,
+                  "color": "#f1eee7"
+                }
+              },
+              {
+                "id": "slide-subtitle-0",
+                "type": "text",
+                "x": 64,
+                "y": 300,
+                "width": 720,
+                "height": 100,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "YOUR PROJECT · YOUR PERSPECTIVE",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 24,
+                  "color": "#d5dfd5"
+                }
+              }
+            ]
+          },
+          {
+            "id": "slide-1",
+            "name": "The idea that matters",
+            "background": "#f1eee7",
+            "notes": "Add your speaking notes here.",
+            "nodes": [
+              {
+                "id": "slide-title-1",
+                "type": "text",
+                "x": 64,
+                "y": 100,
+                "width": 830,
+                "height": 160,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "The idea that matters",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 54,
+                  "fontWeight": 700,
+                  "color": "#253c30"
+                }
+              },
+              {
+                "id": "slide-subtitle-1",
+                "type": "text",
+                "x": 64,
+                "y": 300,
+                "width": 720,
+                "height": 100,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "Replace this with your supporting point.",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 24,
+                  "color": "#59645c"
+                }
+              }
+            ]
+          },
+          {
+            "id": "slide-2",
+            "name": "What happens next",
+            "background": "#f1eee7",
+            "notes": "Add your speaking notes here.",
+            "nodes": [
+              {
+                "id": "slide-title-2",
+                "type": "text",
+                "x": 64,
+                "y": 100,
+                "width": 830,
+                "height": 160,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "What happens next",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 54,
+                  "fontWeight": 700,
+                  "color": "#253c30"
+                }
+              },
+              {
+                "id": "slide-subtitle-2",
+                "type": "text",
+                "x": 64,
+                "y": 300,
+                "width": 720,
+                "height": 100,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "Replace this with your supporting point.",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 24,
+                  "color": "#59645c"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-report",
+    "title": "A thoughtful report",
+    "description": "A structured report ready for your findings",
+    "category": "report",
+    "kind": "document",
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-document",
+      "kind": "document",
+      "title": "A thoughtful report",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "page": {
+          "width": 595.28,
+          "height": 841.89,
+          "marginTop": 54,
+          "marginRight": 54,
+          "marginBottom": 54,
+          "marginLeft": 54,
+          "header": "PROJECT REPORT",
+          "footer": "",
+          "pageNumbers": true
+        },
+        "blocks": [
+          {
+            "id": "report-title",
+            "type": "heading",
+            "level": 1,
+            "runs": [
+              {
+                "text": "A thoughtful report"
+              }
+            ]
+          },
+          {
+            "id": "report-intro",
+            "type": "paragraph",
+            "runs": [
+              {
+                "text": "Bring together the context, evidence and next steps. Replace these prompts with your own findings."
+              }
+            ]
+          },
+          {
+            "id": "report-summary",
+            "type": "heading",
+            "level": 2,
+            "runs": [
+              {
+                "text": "Executive summary"
+              }
+            ]
+          },
+          {
+            "id": "report-summary-body",
+            "type": "paragraph",
+            "runs": [
+              {
+                "text": "What is the most useful thing your reader should know?"
+              }
+            ]
+          },
+          {
+            "id": "report-findings",
+            "type": "heading",
+            "level": 2,
+            "runs": [
+              {
+                "text": "Findings and evidence"
+              }
+            ]
+          },
+          {
+            "id": "report-table",
+            "type": "table",
+            "columns": [
+              "Finding",
+              "Evidence",
+              "Next step"
+            ],
+            "rows": [
+              [
+                "Your finding",
+                "Your source",
+                "Your recommendation"
+              ]
+            ]
+          },
+          {
+            "id": "report-next",
+            "type": "heading",
+            "level": 2,
+            "runs": [
+              {
+                "text": "Next steps"
+              }
+            ]
+          },
+          {
+            "id": "report-next-body",
+            "type": "paragraph",
+            "runs": [
+              {
+                "text": "Name the decision, owner and timing."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-proposal",
+    "title": "A practical proposal",
+    "description": "Scope, approach, timing and next steps",
+    "category": "proposal",
+    "kind": "document",
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-proposal",
+      "kind": "document",
+      "title": "A practical proposal",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "page": {
+          "width": 595.28,
+          "height": 841.89,
+          "marginTop": 54,
+          "marginRight": 54,
+          "marginBottom": 54,
+          "marginLeft": 54,
+          "header": "PROJECT REPORT",
+          "footer": "",
+          "pageNumbers": true
+        },
+        "blocks": [
+          {
+            "id": "proposal-title",
+            "type": "heading",
+            "level": 1,
+            "runs": [
+              {
+                "text": "A practical proposal"
+              }
+            ]
+          },
+          {
+            "id": "proposal-context",
+            "type": "heading",
+            "level": 2,
+            "runs": [
+              {
+                "text": "The opportunity"
+              }
+            ]
+          },
+          {
+            "id": "proposal-context-body",
+            "type": "paragraph",
+            "runs": [
+              {
+                "text": "Describe the challenge, the intended audience and the outcome you want to achieve."
+              }
+            ]
+          },
+          {
+            "id": "proposal-scope",
+            "type": "heading",
+            "level": 2,
+            "runs": [
+              {
+                "text": "Scope and approach"
+              }
+            ]
+          },
+          {
+            "id": "proposal-scope-body",
+            "type": "paragraph",
+            "runs": [
+              {
+                "text": "What will you deliver, how will you work and what assumptions need agreement?"
+              }
+            ]
+          },
+          {
+            "id": "proposal-timing",
+            "type": "heading",
+            "level": 2,
+            "runs": [
+              {
+                "text": "Plan and responsibilities"
+              }
+            ]
+          },
+          {
+            "id": "proposal-table",
+            "type": "table",
+            "columns": [
+              "Milestone",
+              "Owner",
+              "Timing"
+            ],
+            "rows": [
+              [
+                "Discovery",
+                "To be agreed",
+                "To be agreed"
+              ],
+              [
+                "Delivery",
+                "To be agreed",
+                "To be agreed"
+              ]
+            ]
+          },
+          {
+            "id": "proposal-next",
+            "type": "heading",
+            "level": 2,
+            "runs": [
+              {
+                "text": "The next decision"
+              }
+            ]
+          },
+          {
+            "id": "proposal-next-body",
+            "type": "paragraph",
+            "runs": [
+              {
+                "text": "List the decision required to begin and any open questions."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-motion",
+    "title": "Words in motion",
+    "description": "An animated headline with editable keyframes",
+    "category": "motion",
+    "kind": "motion",
+    "width": 1280,
+    "height": 720,
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-motion",
+      "kind": "motion",
+      "title": "Words in motion",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "width": 1280,
+        "height": 720,
+        "timebase": 1000,
+        "durationTicks": 5000,
+        "fps": 30,
+        "loop": false,
+        "scenes": [
+          {
+            "id": "motion-scene",
+            "name": "The opening",
+            "startTicks": 0,
+            "durationTicks": 5000,
+            "background": "#253c30",
+            "nodes": [
+              {
+                "id": "motion-title",
+                "type": "text",
+                "x": 100,
+                "y": 250,
+                "width": 1080,
+                "height": 180,
+                "rotation": 0,
+                "opacity": 1,
+                "locked": false,
+                "hidden": false,
+                "text": "GIVE YOUR IDEAS\nSOME MOVEMENT.",
+                "style": {
+                  "fontFamily": "Arial",
+                  "fontSize": 70,
+                  "fontWeight": 700,
+                  "color": "#f1eee7"
+                }
+              }
+            ],
+            "tracks": [
+              {
+                "id": "motion-fade",
+                "nodeId": "motion-title",
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "id": "fade-start",
+                    "tick": 0,
+                    "value": 0,
+                    "easing": "ease-out"
+                  },
+                  {
+                    "id": "fade-end",
+                    "tick": 1000,
+                    "value": 1,
+                    "easing": "linear"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-image-starter",
+    "title": "Image edit starter",
+    "description": "A clean canvas for a new image composition",
+    "category": "image",
+    "kind": "image",
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-image-starter",
+      "kind": "image",
+      "title": "Image edit starter",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "artboards": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Artboard 1",
+            "width": 1200,
+            "height": 800,
+            "background": "transparent",
+            "nodes": []
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "creative-video-starter",
+    "title": "Video edit starter",
+    "description": "An empty timeline ready for clips and captions",
+    "category": "video",
+    "kind": "video",
+    "builtin": true,
+    "document": {
+      "version": 2,
+      "id": "template-video-starter",
+      "kind": "video",
+      "title": "Video edit starter",
+      "revision": 0,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "assets": [],
+      "data": {
+        "width": 1920,
+        "height": 1080,
+        "timebase": 30000,
+        "frameRate": {
+          "numerator": 30,
+          "denominator": 1
+        },
+        "tracks": [
+          {
+            "id": "video-1",
+            "name": "Video 1",
+            "type": "video",
+            "muted": false,
+            "locked": false,
+            "gain": 1,
+            "clips": []
+          },
+          {
+            "id": "audio-1",
+            "name": "Audio 1",
+            "type": "audio",
+            "muted": false,
+            "locked": false,
+            "gain": 1,
+            "clips": []
+          },
+          {
+            "id": "titles-1",
+            "name": "Titles",
+            "type": "text",
+            "muted": false,
+            "locked": false,
+            "gain": 1,
+            "clips": []
+          }
+        ],
+        "captions": [],
+        "storyboard": []
+      }
+    }
+  }
+]

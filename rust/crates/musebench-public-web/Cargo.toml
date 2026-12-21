@@ -1,0 +1,23 @@
+[package]
+name = "musebench-public-web"
+version.workspace = true
+edition.workspace = true
+license = "MIT AND MPL-2.0"
+publish.workspace = true
+
+[dependencies]
+serde_json = { workspace = true, features = ["preserve_order"] }
+url = "=2.5.8"
+tokio = { version = "=1.54.1", features = ["rt", "io-std", "io-util", "time", "net", "sync"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
+hyper = { version = "=1.12.0", features = ["client", "http1"] }
+hyper-util = { version = "=0.1.21", features = ["tokio"] }
+http-body-util = "=0.1.5"
+bytes = "=1.12.1"
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+brotli-decompressor = "=5.0.3"
+encoding_rs = "=0.8.44"
+chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
+regex = { version = "=1.13.1", default-features = false, features = ["std"] }
+zeroize = "=1.9.1"

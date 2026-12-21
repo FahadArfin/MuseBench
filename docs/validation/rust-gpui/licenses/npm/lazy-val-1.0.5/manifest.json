@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "package": "lazy-val",
+  "version": "1.0.5",
+  "scope": "local-continuation-comparison-declared-SPDX-only",
+  "files": [
+    {
+      "path": "canonical-MIT.txt",
+      "bytes": 1078,
+      "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
+    },
+    {
+      "path": "package.tgz",
+      "bytes": 1182,
+      "sha256": "7d8602ad98db3d19fbd5b46fbf3831dd996197a013ef1ff7badc205e41435372"
+    },
+    {
+      "path": "provenance.json",
+      "bytes": 1476,
+      "sha256": "6d6267adb0de6875a32ba05314e99fdda6eedf021660424ba7536a3e093fcb72"
+    },
+    {
+      "path": "registry.json",
+      "bytes": 2264,
+      "sha256": "b89c1fd70f2fdef869138eaa43addcc73719738762bb84cd6a1bbd3d776b841f"
+    },
+    {
+      "path": "tree.json",
+      "bytes": 3230,
+      "sha256": "6940f5342f761866ee56cb21436dcbb48a617ec9ec596234c36fb3528ac3a654"
+    },
+    {
+      "path": "upstream-package.json",
+      "bytes": 475,
+      "sha256": "a642078ae0684963e5747e9499487a4c649c150bbddbfdfd8eb357bfcbf9c1c2"
+    }
+  ]
+}

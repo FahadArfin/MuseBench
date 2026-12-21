@@ -1,0 +1,234 @@
+)]}'
+{
+  "id": "e60c1fed37ccb3b35d15d3feaa0abcf09a6695a0",
+  "entries": [
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "912eacc1b52742021f71c258619d79ecbd0fda8c",
+      "name": ".bazelignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "a61b61c5697247e8aded521acea49c6c9b690b99",
+      "name": ".clang-format"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "11c6d2bcdd6e7ed13bdb5e9b51bf2042b94d7007",
+      "name": ".clang-tidy"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "5f60b516f6d2b6b273acd975d5310e6a7cfaab5c",
+      "name": ".github"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "cb4acb8f8296a1b2d4822367a5257e0520811fc7",
+      "name": ".gitignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "99b500fa68a9c5653211471e29b624a0fc715abe",
+      "name": ".gitmodules"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "96b5d7fb5254c86384eac9ee693ef81ccba966fe",
+      "name": ".pre-commit-config.yaml"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "ee25fed4816ff1cc5ce375b4e79419e4dcfe459b",
+      "name": ".readthedocs.yaml"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "afd884bc79df5ace3141f2083a803092c7c77889",
+      "name": "AUTHORS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "45c5261a2ea47f2f773c5dd8942a827c57da7016",
+      "name": "BUILD.bazel"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "7e9bc2aad3a40064f0eb61dda9d45cea4d9fccaf",
+      "name": "BUILDING.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "1ffca1453c77b2f8bb81d9c000383bd43cc39c5b",
+      "name": "BUILDING_Haiku.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b5f5e34db711e14418758e69ddfe395e7e5334c5",
+      "name": "BUILDING_OSX.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "a422fd4c0841fb392a8e90958ac9f30362750360",
+      "name": "CHANGELOG.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "2e5a1650e92422740c895203291bafd8f52fd565",
+      "name": "CMakeLists.txt"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b2d81a32142dec5cea8aab6341894fb3b2d4063d",
+      "name": "CODE_OF_CONDUCT.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "1a255ba40b33b9fe352b4e8517ad0d2e76c726ec",
+      "name": "CONTRIBUTING.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "848096f9219b7ec8e7b9368f1f77abacb129c789",
+      "name": "CONTRIBUTORS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "c66034b105f23d108a51b45c846d5b5c194cc229",
+      "name": "LICENSE"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "150cb39a1ab2340f76dedf42d15741ff4a485319",
+      "name": "MODULE.bazel"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "ee137ee43b08ff0f8f7d2a4ba7d01dad08492e9c",
+      "name": "MODULE.bazel.lock"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "c95b8f4105f210ceb06fe638d033d13b24e227a2",
+      "name": "PATENTS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "877eabac8f94d1c94a990b392645e759223a8041",
+      "name": "README.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "d03012a63ad9401040a2e78686948ecf31f3fabb",
+      "name": "SECURITY.md"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "9472c85970bf6814be9d4921f0a0cac068a9ce5b",
+      "name": "bash_test.sh"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "c70bca46f8a3ca216223e7c8dab627189b899a29",
+      "name": "ci.sh"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "f82f7e45135d06133d157a66cb81ef9a28c77c5e",
+      "name": "cmake"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "dbeb0f267c301f2af3553f863d1197a199900bf3",
+      "name": "debian"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "f97fab7ab3fdf774c20b6bf5b20dcb9874cca955",
+      "name": "deps.sh"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "39370da8a6058e9246d04f54c1ea2e1b584f4843",
+      "name": "doc"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "002644754e2c7fd35268d6478696deec58f07176",
+      "name": "examples"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "3bfd004b14863051fd5eb5f6eac155cc28446f23",
+      "name": "flake.lock"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "64a36311ab13b3cb9cd981fc9735bced8c492e2d",
+      "name": "flake.nix"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "03bc311343569779f5fd8830fbc05ae71a385eb1",
+      "name": "lib"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "21ac8cf68b1352a48c06b3958d8f78a7ead8a9d6",
+      "name": "plugins"
+    },
+    {
+      "mode": 57344,
+      "type": "commit",
+      "id": "ff8d743aaba05b3014f17e5475e576242fa979fc",
+      "name": "testdata"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "27c5f637c398c62b380ecb5c9340144dd9568b86",
+      "name": "third_party"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "e1d194a2eee9f14edde8b33b362126297ae2434e",
+      "name": "tools"
+    }
+  ]
+}

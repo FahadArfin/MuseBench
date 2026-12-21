@@ -1,0 +1,2144 @@
+{
+  "fixtureOnly": true,
+  "methods": {
+    "hello": {
+      "backend": "hello",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "history.read": {
+      "backend": "history.read",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "importRegistryUsesStagedDigestAndExactRemovalEvidence",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "messageText.read": {
+      "backend": "messageText.read",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "largeReviewCollectionsHaveCompleteBoundedContentReaders",
+          "outcome": "read"
+        },
+        {
+          "test": "searchPagesTraverseEveryNativeAndImportedMatchBeyondOneHundred",
+          "outcome": "read"
+        },
+        {
+          "test": "nonAsciiPlanReceiptUsesBoundedContentWithExactRoundtrip",
+          "outcome": "read"
+        },
+        {
+          "test": "realTrackerNestedTextAndTerminalPreserveWireTypes",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "state.ack": {
+      "backend": "state.ack",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "navigationDraftTransferPagesAndAcknowledgementUseRealOwners",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "shutdown": {
+      "backend": "shutdown",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "shutdownResponseFollowsDurableControllerDrain",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.snapshot": {
+      "backend": "snapshot",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "snapshotAndSectionsNeverExposeInternalPaths",
+          "outcome": "read"
+        },
+        {
+          "test": "navigationDraftTransferPagesAndAcknowledgementUseRealOwners",
+          "outcome": "read"
+        },
+        {
+          "test": "shutdownResponseFollowsDurableControllerDrain",
+          "outcome": "error"
+        },
+        {
+          "test": "snapshotCursorsContinueThroughProjectAndTaskPageMethods",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.projects.page": {
+      "backend": "projects",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "navigationDraftTransferPagesAndAcknowledgementUseRealOwners",
+          "outcome": "read"
+        },
+        {
+          "test": "snapshotCursorsContinueThroughProjectAndTaskPageMethods",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.tasks.page": {
+      "backend": "tasks",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "navigationDraftTransferPagesAndAcknowledgementUseRealOwners",
+          "outcome": "read"
+        },
+        {
+          "test": "snapshotCursorsContinueThroughProjectAndTaskPageMethods",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.task.read": {
+      "backend": "section",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "snapshotAndSectionsNeverExposeInternalPaths",
+          "outcome": "read"
+        },
+        {
+          "test": "childInspectionProjectsOnlyTheExactCurrentChild",
+          "outcome": "read"
+        },
+        {
+          "test": "largeReviewCollectionsHaveCompleteBoundedContentReaders",
+          "outcome": "read"
+        },
+        {
+          "test": "recentContextPreparationAndStageUseDurableCompactionProvenance",
+          "outcome": "read"
+        },
+        {
+          "test": "nativeApprovalInputCompactionAndDiscoveryPreserveExactIdentities",
+          "outcome": "read"
+        },
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "read"
+        },
+        {
+          "test": "nativeForkRequiresReleasedIndependentSessionReceipt",
+          "outcome": "read"
+        },
+        {
+          "test": "realTrackerNestedTextAndTerminalPreserveWireTypes",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.project.create": {
+      "backend": "createProject",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "navigationDraftTransferPagesAndAcknowledgementUseRealOwners",
+          "outcome": "applied"
+        },
+        {
+          "test": "snapshotCursorsContinueThroughProjectAndTaskPageMethods",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.project.open": {
+      "backend": "openProject",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "navigationDraftTransferPagesAndAcknowledgementUseRealOwners",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.project.select": {
+      "backend": "selectProject",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "managedWorktreeRegistryUsesOwnedGitRepositories",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.task.select": {
+      "backend": "selectTask",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "applied"
+        },
+        {
+          "test": "workflowHandoffAndRecentPreferencesHaveDurableReceipts",
+          "outcome": "applied"
+        },
+        {
+          "test": "reviewerCreationIntegrationAndCancellationUseIndependentOwnedRuntimes",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.task.create": {
+      "backend": "newTask",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "runtimeAdmissionAndFailureUseAuthoritativeReceipts",
+          "outcome": "applied"
+        },
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        },
+        {
+          "test": "backgroundStopUsesExactControl",
+          "outcome": "applied"
+        },
+        {
+          "test": "slowChildInspectionKeepsStopResponsiveAndRejectsLateIdentity",
+          "outcome": "applied"
+        },
+        {
+          "test": "childInspectionProjectsOnlyTheExactCurrentChild",
+          "outcome": "applied"
+        },
+        {
+          "test": "adapterShutdownDisconnectsPendingChildReadBeforeDraining",
+          "outcome": "applied"
+        },
+        {
+          "test": "workflowHandoffAndRecentPreferencesHaveDurableReceipts",
+          "outcome": "applied"
+        },
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "navigationDraftTransferPagesAndAcknowledgementUseRealOwners",
+          "outcome": "applied"
+        },
+        {
+          "test": "recentContextPreparationAndStageUseDurableCompactionProvenance",
+          "outcome": "applied"
+        },
+        {
+          "test": "nativeApprovalInputCompactionAndDiscoveryPreserveExactIdentities",
+          "outcome": "applied"
+        },
+        {
+          "test": "reviewRunFeedbackMarkAndInboxUseCapturedRevision",
+          "outcome": "applied"
+        },
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "applied"
+        },
+        {
+          "test": "reviewerCreationIntegrationAndCancellationUseIndependentOwnedRuntimes",
+          "outcome": "applied"
+        },
+        {
+          "test": "nativeForkRequiresReleasedIndependentSessionReceipt",
+          "outcome": "applied"
+        },
+        {
+          "test": "snapshotCursorsContinueThroughProjectAndTaskPageMethods",
+          "outcome": "applied"
+        },
+        {
+          "test": "realTrackerNestedTextAndTerminalPreserveWireTypes",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.task.rename": {
+      "backend": "renameTask",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.task.flags": {
+      "backend": "setTaskFlags",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.task.delete": {
+      "backend": "deleteTask",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.sidebar.move": {
+      "backend": "moveSidebarItem",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.instructions.set": {
+      "backend": "setProjectInstructions",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.memories.set": {
+      "backend": "setMemories",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.lesson.propose": {
+      "backend": "proposeLesson",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.lesson.decide": {
+      "backend": "decideLesson",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.worktrees.read": {
+      "backend": "inspectWorktrees",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "managedWorktreeRegistryUsesOwnedGitRepositories",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.worktree.create": {
+      "backend": "createWorktree",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "managedWorktreeRegistryUsesOwnedGitRepositories",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.worktree.open": {
+      "backend": "openWorktree",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "managedWorktreeRegistryUsesOwnedGitRepositories",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.worktree.recover": {
+      "backend": "recoverWorktree",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "managedWorktreeRegistryUsesOwnedGitRepositories",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.worktree.archive": {
+      "backend": "archiveWorktree",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "managedWorktreeRegistryUsesOwnedGitRepositories",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.worktree.restore": {
+      "backend": "restoreWorktree",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "managedWorktreeRegistryUsesOwnedGitRepositories",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.worktree.setup": {
+      "backend": "setupWorktree",
+      "capability": "code.fixture.process",
+      "evidence": [
+        {
+          "test": "managedWorktreeRegistryUsesOwnedGitRepositories",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.history.find": {
+      "backend": "findChatHistory",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.chats.search": {
+      "backend": "searchChats",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "controllerReadsStayOwnerBoundAndSafe",
+          "outcome": "read"
+        },
+        {
+          "test": "searchPagesTraverseEveryNativeAndImportedMatchBeyondOneHundred",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.context.inspect": {
+      "backend": "inspectContext",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "controllerReadsStayOwnerBoundAndSafe",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.context.recent.prepare": {
+      "backend": "prepareRecentContext",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "recentContextPreparationAndStageUseDurableCompactionProvenance",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.context.recent.stage": {
+      "backend": "stageRecentContext",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "recentContextPreparationAndStageUseDurableCompactionProvenance",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.context.recent.remove": {
+      "backend": "removeRecentContext",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "workflowHandoffAndRecentPreferencesHaveDurableReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.context.recent.preference": {
+      "backend": "setRecentContextPreference",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "workflowHandoffAndRecentPreferencesHaveDurableReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.draft.save": {
+      "backend": "writeDraft",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "ownerBoundDraftShelfAndImageOperationsPreservePayload",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.draft.transfer": {
+      "backend": "transferCodeDraft",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "navigationDraftTransferPagesAndAcknowledgementUseRealOwners",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.prompts.read": {
+      "backend": "readPromptShelf",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "controllerReadsStayOwnerBoundAndSafe",
+          "outcome": "read"
+        },
+        {
+          "test": "controllerReadsStayOwnerBoundAndSafe",
+          "outcome": "error"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.prompts.park": {
+      "backend": "parkCodeDraft",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "ownerBoundDraftShelfAndImageOperationsPreservePayload",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.prompts.restore": {
+      "backend": "restoreSavedPrompt",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "ownerBoundDraftShelfAndImageOperationsPreservePayload",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.prompts.remove": {
+      "backend": "removeSavedPrompt",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "ownerBoundDraftShelfAndImageOperationsPreservePayload",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.image.import": {
+      "backend": "importImage",
+      "capability": "code.fixture.assets",
+      "evidence": [
+        {
+          "test": "ownerBoundDraftShelfAndImageOperationsPreservePayload",
+          "outcome": "applied"
+        },
+        {
+          "test": "imageContentChangesDescriptorsAndPathReplacementFailClosed",
+          "outcome": "applied"
+        },
+        {
+          "test": "largeImageChunksKeepWireBase64AndReassembleExactBytes",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.image.read": {
+      "backend": "readImage",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "ownerBoundDraftShelfAndImageOperationsPreservePayload",
+          "outcome": "read"
+        },
+        {
+          "test": "imageContentChangesDescriptorsAndPathReplacementFailClosed",
+          "outcome": "read"
+        },
+        {
+          "test": "imageContentChangesDescriptorsAndPathReplacementFailClosed",
+          "outcome": "error"
+        },
+        {
+          "test": "largeImageChunksKeepWireBase64AndReassembleExactBytes",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.import.prepare": {
+      "backend": "prepareConversationImport",
+      "capability": "code.fixture.assets",
+      "evidence": [
+        {
+          "test": "importRegistryUsesStagedDigestAndExactRemovalEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "searchPagesTraverseEveryNativeAndImportedMatchBeyondOneHundred",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.import.read": {
+      "backend": "importPreview",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "importRegistryUsesStagedDigestAndExactRemovalEvidence",
+          "outcome": "read"
+        },
+        {
+          "test": "importRegistryUsesStagedDigestAndExactRemovalEvidence",
+          "outcome": "error"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.import.search": {
+      "backend": "importSearch",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "importRegistryUsesStagedDigestAndExactRemovalEvidence",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.import.confirm": {
+      "backend": "importConfirm",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "importRegistryUsesStagedDigestAndExactRemovalEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "searchPagesTraverseEveryNativeAndImportedMatchBeyondOneHundred",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.import.discard": {
+      "backend": "importDiscard",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "importRegistryUsesStagedDigestAndExactRemovalEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.import.remove": {
+      "backend": "importRemove",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "importRegistryUsesStagedDigestAndExactRemovalEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.review.diff": {
+      "backend": "inspectSourceDiff",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.review.file": {
+      "backend": "inspectFileReview",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.review.filePage": {
+      "backend": "readFileReview",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.review.checkpoint": {
+      "backend": "inspectCheckpoint",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.review.run": {
+      "backend": "inspectRunChanges",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "reviewRunFeedbackMarkAndInboxUseCapturedRevision",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.review.feedback": {
+      "backend": "prepareRunFeedback",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "reviewRunFeedbackMarkAndInboxUseCapturedRevision",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.output.read": {
+      "backend": "readCapturedOutput",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.source.navigate": {
+      "backend": "semanticNavigate",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "semanticNavigationPreservesHoverAndScopeEvidence",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.plan.update": {
+      "backend": "updatePlan",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        },
+        {
+          "test": "nonAsciiPlanReceiptUsesBoundedContentWithExactRoundtrip",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.plan.approve": {
+      "backend": "approvePlan",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.review.mark": {
+      "backend": "setRunFileReviewed",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "reviewRunFeedbackMarkAndInboxUseCapturedRevision",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.review.accept": {
+      "backend": "accept",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.checkpoint.restore": {
+      "backend": "restoreCheckpoint",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.actions.read": {
+      "backend": "inspectProjectActions",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "read"
+        },
+        {
+          "test": "savedActionDefinitionUsesReviewedRevisionAndPostWriteEvidence",
+          "outcome": "read"
+        },
+        {
+          "test": "savedActionsAndCheckCancellationUseOwnedProcesses",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.actions.save": {
+      "backend": "saveProjectAction",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "savedActionDefinitionUsesReviewedRevisionAndPostWriteEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "savedActionDefinitionUsesReviewedRevisionAndPostWriteEvidence",
+          "outcome": "rejected",
+          "code": "stale"
+        },
+        {
+          "test": "savedActionsAndCheckCancellationUseOwnedProcesses",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.actions.run": {
+      "backend": "runProjectAction",
+      "capability": "code.fixture.process",
+      "evidence": [
+        {
+          "test": "savedActionsAndCheckCancellationUseOwnedProcesses",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.validation.save": {
+      "backend": "saveValidationProfile",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        },
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.validation.run": {
+      "backend": "runValidation",
+      "capability": "code.fixture.process",
+      "evidence": [
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.check.run": {
+      "backend": "runCheck",
+      "capability": "code.fixture.process",
+      "evidence": [
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        },
+        {
+          "test": "savedActionsAndCheckCancellationUseOwnedProcesses",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.check.cancel": {
+      "backend": "cancelCheck",
+      "capability": "code.fixture.process",
+      "evidence": [
+        {
+          "test": "savedActionsAndCheckCancellationUseOwnedProcesses",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.preview.start": {
+      "backend": "startPreview",
+      "capability": "code.fixture.process",
+      "evidence": [
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.preview.stop": {
+      "backend": "stopPreview",
+      "capability": "code.fixture.process",
+      "evidence": [
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.preview.inspect": {
+      "backend": "inspectPreview",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.runtime.connect": {
+      "backend": "connectMuse",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "runtimeAdmissionAndFailureUseAuthoritativeReceipts",
+          "outcome": "applied"
+        },
+        {
+          "test": "ungrantedRuntimeNeverDispatches",
+          "outcome": "rejected",
+          "code": "unavailable"
+        },
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        },
+        {
+          "test": "backgroundStopUsesExactControl",
+          "outcome": "applied"
+        },
+        {
+          "test": "slowChildInspectionKeepsStopResponsiveAndRejectsLateIdentity",
+          "outcome": "applied"
+        },
+        {
+          "test": "childInspectionProjectsOnlyTheExactCurrentChild",
+          "outcome": "applied"
+        },
+        {
+          "test": "adapterShutdownDisconnectsPendingChildReadBeforeDraining",
+          "outcome": "applied"
+        },
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "nativeApprovalInputCompactionAndDiscoveryPreserveExactIdentities",
+          "outcome": "applied"
+        },
+        {
+          "test": "reviewRunFeedbackMarkAndInboxUseCapturedRevision",
+          "outcome": "applied"
+        },
+        {
+          "test": "nativeForkRequiresReleasedIndependentSessionReceipt",
+          "outcome": "applied"
+        },
+        {
+          "test": "realTrackerNestedTextAndTerminalPreserveWireTypes",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.runtime.disconnect": {
+      "backend": "disconnectMuse",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "runtimeAdmissionAndFailureUseAuthoritativeReceipts",
+          "outcome": "applied"
+        },
+        {
+          "test": "slowChildInspectionKeepsStopResponsiveAndRejectsLateIdentity",
+          "outcome": "applied"
+        },
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.runtime.access": {
+      "backend": "setExecutionAccess",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.runtime.options": {
+      "backend": "setRunOptions",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.runtime.models": {
+      "backend": "refreshModels",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.message.send": {
+      "backend": "sendMessage",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "runtimeAdmissionAndFailureUseAuthoritativeReceipts",
+          "outcome": "applied"
+        },
+        {
+          "test": "runtimeAdmissionAndFailureUseAuthoritativeReceipts",
+          "outcome": "unknown",
+          "code": "unknown"
+        },
+        {
+          "test": "backgroundStopUsesExactControl",
+          "outcome": "applied"
+        },
+        {
+          "test": "reviewRunFeedbackMarkAndInboxUseCapturedRevision",
+          "outcome": "applied"
+        },
+        {
+          "test": "nativeForkRequiresReleasedIndependentSessionReceipt",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": true,
+      "status": "applied-verified"
+    },
+    "code.runtime.approval": {
+      "backend": "runtimeDecision",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "nativeApprovalInputCompactionAndDiscoveryPreserveExactIdentities",
+          "outcome": "unknown",
+          "code": "unknown"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": true,
+      "status": "dispatched-outcome-unknown"
+    },
+    "code.runtime.input": {
+      "backend": "answerInput",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "nativeApprovalInputCompactionAndDiscoveryPreserveExactIdentities",
+          "outcome": "rejected",
+          "code": "stale"
+        },
+        {
+          "test": "nativeApprovalInputCompactionAndDiscoveryPreserveExactIdentities",
+          "outcome": "applied"
+        },
+        {
+          "test": "nativeApprovalInputCompactionAndDiscoveryPreserveExactIdentities",
+          "outcome": "unknown",
+          "code": "unknown"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": true,
+      "status": "applied-verified",
+      "operationStatus": {
+        "answer": "applied-verified",
+        "cancel": "applied-verified",
+        "engage": "dispatched-outcome-unknown"
+      }
+    },
+    "code.queue.add": {
+      "backend": "queueMessage",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.queue.move": {
+      "backend": "moveQueued",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.queue.beginEdit": {
+      "backend": "beginQueueEdit",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.queue.edit": {
+      "backend": "editQueued",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.queue.send": {
+      "backend": "sendQueued",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.queue.steer": {
+      "backend": "steerQueued",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.queue.remove": {
+      "backend": "removeQueued",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.queue.pause": {
+      "backend": "pauseQueue",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.queue.resume": {
+      "backend": "resumeQueue",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.queue.enabled": {
+      "backend": "setQueuing",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.message.steer": {
+      "backend": "steerMessage",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.chat.fork": {
+      "backend": "forkTask",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "applied"
+        },
+        {
+          "test": "nativeForkRequiresReleasedIndependentSessionReceipt",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.chat.side": {
+      "backend": "createSideChat",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.queue.side": {
+      "backend": "openQueuedSideChat",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.workflow.save": {
+      "backend": "saveWorkflow",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "workflowHandoffAndRecentPreferencesHaveDurableReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.workflow.delete": {
+      "backend": "deleteWorkflow",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.workflow.queue": {
+      "backend": "queueWorkflow",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "workflowHandoffAndRecentPreferencesHaveDurableReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.context.handoff": {
+      "backend": "handoffContext",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "workflowHandoffAndRecentPreferencesHaveDurableReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.goal.set": {
+      "backend": "setGoal",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.goal.continue": {
+      "backend": "continueGoal",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.goal.pause": {
+      "backend": "pauseGoalContinuation",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        },
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.reviewer.create": {
+      "backend": "createReviewer",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "reviewerCreationIntegrationAndCancellationUseIndependentOwnedRuntimes",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.reviewer.integrate": {
+      "backend": "integrateReview",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "reviewerCreationIntegrationAndCancellationUseIndependentOwnedRuntimes",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.reviewer.cancel": {
+      "backend": "cancelReviewers",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "reviewerCreationIntegrationAndCancellationUseIndependentOwnedRuntimes",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.child.inspect": {
+      "backend": "inspectChild",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "slowChildInspectionKeepsStopResponsiveAndRejectsLateIdentity",
+          "outcome": "unknown",
+          "code": "unknown"
+        },
+        {
+          "test": "childInspectionProjectsOnlyTheExactCurrentChild",
+          "outcome": "applied"
+        },
+        {
+          "test": "adapterShutdownDisconnectsPendingChildReadBeforeDraining",
+          "outcome": "unknown",
+          "code": "unknown"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": true,
+      "status": "applied-verified"
+    },
+    "code.child.send": {
+      "backend": "child.sendMessage",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.child.followup": {
+      "backend": "child.followupTask",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.child.interrupt": {
+      "backend": "child.interrupt",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.child.stop": {
+      "backend": "child.stop",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.child.resume": {
+      "backend": "child.resume",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "rejected",
+          "code": "unavailable"
+        }
+      ],
+      "callable": false,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "unavailable",
+      "reason": "The retained child backend has no source-admitted resumable state."
+    },
+    "code.child.reopen": {
+      "backend": "child.reopen",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.child.close": {
+      "backend": "child.close",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.child.readResult": {
+      "backend": "child.readResult",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.child.retry": {
+      "backend": "child.retry",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        },
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "rejected",
+          "code": "stale"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.child.skip": {
+      "backend": "child.skip",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "childRegistryUsesExactRealTrackerIdentitiesAndReceipts",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.session.compact": {
+      "backend": "compactSession",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "nativeApprovalInputCompactionAndDiscoveryPreserveExactIdentities",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.session.recover": {
+      "backend": "recoverSession",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "runtimeOptionsModelsSteeringAndQueuedDeliveryUseAdmissionEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.work.stop": {
+      "backend": "stopWork",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "backgroundStopUsesExactControl",
+          "outcome": "rejected",
+          "code": "stale"
+        },
+        {
+          "test": "backgroundStopUsesExactControl",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.mcp.read": {
+      "backend": "readMcpServers",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "nativeApprovalInputCompactionAndDiscoveryPreserveExactIdentities",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.discovery.inspect": {
+      "backend": "inspectDiscoverySources",
+      "capability": "code.fixture.runtime",
+      "evidence": [
+        {
+          "test": "nativeApprovalInputCompactionAndDiscoveryPreserveExactIdentities",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.activity.read": {
+      "backend": "activity",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "navigationDraftTransferPagesAndAcknowledgementUseRealOwners",
+          "outcome": "read"
+        },
+        {
+          "test": "reviewRunFeedbackMarkAndInboxUseCapturedRevision",
+          "outcome": "read"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": false,
+      "unknownEvidence": false,
+      "status": "read-verified"
+    },
+    "code.activity.mark": {
+      "backend": "setActivityRead",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "reviewRunFeedbackMarkAndInboxUseCapturedRevision",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.refresh": {
+      "backend": "refresh",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "lessonSideChatWorkflowAndReviewReadsUseRealStores",
+          "outcome": "applied"
+        },
+        {
+          "test": "ownedCheckPreviewAcceptanceAndCheckpointChain",
+          "outcome": "applied"
+        },
+        {
+          "test": "largeReviewCollectionsHaveCompleteBoundedContentReaders",
+          "outcome": "applied"
+        },
+        {
+          "test": "reviewRunFeedbackMarkAndInboxUseCapturedRevision",
+          "outcome": "applied"
+        },
+        {
+          "test": "queuedSideChatRetainedForkAndGoalContinuationPreserveIntent",
+          "outcome": "applied"
+        },
+        {
+          "test": "reviewerCreationIntegrationAndCancellationUseIndependentOwnedRuntimes",
+          "outcome": "applied"
+        },
+        {
+          "test": "savedActionsAndCheckCancellationUseOwnedProcesses",
+          "outcome": "applied"
+        },
+        {
+          "test": "nativeForkRequiresReleasedIndependentSessionReceipt",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    },
+    "code.error.clear": {
+      "backend": "clearError",
+      "capability": "code.fixture.v1",
+      "evidence": [
+        {
+          "test": "durableLocalRegistryUsesActualControllerEvidence",
+          "outcome": "applied"
+        }
+      ],
+      "callable": true,
+      "appliedEvidence": true,
+      "unknownEvidence": false,
+      "status": "applied-verified"
+    }
+  }
+}

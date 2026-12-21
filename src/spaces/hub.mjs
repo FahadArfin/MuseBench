@@ -1,9 +1,11 @@
+import {sqliteFilePath} from '../shared/sqlite-path.mjs';
 import http from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {validateArtifact} from '../shared/work-artifacts.mjs';
+import {createSnapshotAdmission} from '../migration/quiescence.mjs';
 
 const REQUEST_BYTES = 800 * 1024, RESPONSE_BYTES = 8 * 1024 * 1024;
 const INVITE_MS = 48 * 60 * 60 * 1000, REQUEST_MS = 10_000;
@@ -97,8 +99,11 @@ export async function createSpacesHub({dataDir,host='127.0.0.1',port=0,publicUrl
   const adminHash = adminToken ? digest(adminToken) : null;
   adminToken=undefined;
   await mkdir(dataDir,{recursive:true,mode:0o700});
-  const db = new DatabaseSync(path.join(dataDir,'spaces.sqlite'));
+  const db = new DatabaseSync(sqliteFilePath(path.join(dataDir,'spaces.sqlite')));
   let closed=false, closing=null;
+  // DB writes are synchronous transactions; body parsing cannot write until it
+  // re-enters this guarded transaction boundary. No child or collector exists.
+  const snapshotAdmission=createSnapshotAdmission({storeId:'spaces-hub',drain:async()=>{},inspect:()=>({childrenStopped:true,gcPaused:true,unknownWork:closed})});
   try {
     db.exec(`
       PRAGMA journal_mode=WAL;
@@ -122,6 +127,7 @@ export async function createSpacesHub({dataDir,host='127.0.0.1',port=0,publicUrl
   const all = (sql,...args) => db.prepare(sql).all(...args);
   const run = (sql,...args) => db.prepare(sql).run(...args);
   const transaction = fn => {
+    snapshotAdmission.assertAdmission();
     if (closed) fail(503,'CLOSED','Spaces hub is closed.');
     db.exec('BEGIN IMMEDIATE');
     try {const value=fn();db.exec('COMMIT');return value;} catch(error) {db.exec('ROLLBACK');throw error;}
@@ -316,5 +322,14 @@ export async function createSpacesHub({dataDir,host='127.0.0.1',port=0,publicUrl
     });
     return closing;
   };
-  return {url,createSpace,close};
+  // Trusted in-process inspection for the local ordinary owner. This is not
+  // exposed by the hub HTTP API and cannot perform a mutation.
+  function inspectNoteRevision({spaceId,pageId,revision}) {
+    if(closed)throw Error('Spaces hub closed.');
+    identifier(spaceId,'Space ID');identifier(pageId,'Page ID');integer(revision,'Revision');
+    const row=get('SELECT r.revision,r.title,r.type,r.body FROM revisions r JOIN pages p ON p.id=r.page_id WHERE p.space_id=? AND p.id=? AND r.revision=?',spaceId,pageId,revision);
+    if(!row||row.type!=='note'||typeof row.body!=='string')throw Error('Saved note revision unavailable.');
+    return {revision:row.revision,title:row.title,body:row.body};
+  }
+  return snapshotAdmission.guard({url,createSpace,inspectNoteRevision,close,snapshotOwner:snapshotAdmission.snapshotOwner});
 }

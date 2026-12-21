@@ -1,0 +1,10 @@
+{
+  "purpose": "contract-vectors-not-runtime-evidence",
+  "matrix": {"pairs": 60, "startupPerCondition": 20, "interactivePerProfile": 5, "conditions": ["prepared-native-code", "prepared-mixed-code"], "profiles": ["code-active120", "work-finance-active120", "mixed-edit-personal120", "code-idle120"]},
+  "profiles": [
+    {"id": "code-active120", "mode": "native-only", "counts": {"history":10000,"historyWindow":600,"streams":4}, "actions":24,"lastActionMs":112000,"activityBuckets":12},
+    {"id": "work-finance-active120", "mode": "native-only", "counts": {"work":1000,"finance":25000}, "actions":42,"lastActionMs":118000,"activityBuckets":12},
+    {"id": "mixed-edit-personal120", "mode": "mixed-webview", "counts": {"work":1,"personalViews":3}, "actions":60,"lastActionMs":117000,"activityBuckets":12},
+    {"id": "code-idle120", "mode": "native-only", "counts": {"history":10000,"historyWindow":600,"streams":0}, "actions":0,"lastActionMs":null,"activityBuckets":0}
+  ]
+}

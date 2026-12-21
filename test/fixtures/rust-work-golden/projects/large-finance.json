@@ -1,0 +1,8 @@
+{
+  "count": 10000,
+  "idPrefix": "synthetic-transaction-",
+  "date": "2026-11-06",
+  "currency": "USD",
+  "amountMinor": 123,
+  "source": "synthetic-csv"
+}

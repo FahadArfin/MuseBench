@@ -1,0 +1,367 @@
+use super::{Message, Selection};
+use gpui_kit::{FollowMode, ListAlignment, ListOffset, ListState, Pixels, px};
+use std::collections::VecDeque;
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct ReadingPosition {
+    pub message_id: String,
+    pub revision: String,
+    pub body_offset: usize,
+    pub matched: Option<(usize, String)>,
+}
+
+#[derive(Clone, PartialEq)]
+pub(super) struct Bookmark {
+    pub id: String,
+    pub offset: Pixels,
+    pub top_layout: Option<[u8; 32]>,
+    pub position: Option<ReadingPosition>,
+}
+
+pub(super) struct HistoryViewport {
+    pub state: ListState,
+    owner: Option<Selection>,
+    ids: Vec<String>,
+    positions: Vec<Option<ReadingPosition>>,
+    layouts: Vec<Option<[u8; 32]>>,
+    parked: VecDeque<(Selection, Bookmark)>,
+    paused: bool,
+}
+impl HistoryViewport {
+    pub(super) fn new() -> Self {
+        Self {
+            state: ListState::new(0, ListAlignment::Top, px(240.)),
+            owner: None,
+            ids: Vec::new(),
+            positions: Vec::new(),
+            layouts: Vec::new(),
+            parked: VecDeque::new(),
+            paused: false,
+        }
+    }
+    pub(super) fn current_anchor(&self) -> Option<Bookmark> {
+        if self.state.is_following_tail() {
+            return None;
+        }
+        let pos = self.state.logical_scroll_top();
+        // GPUI backfills the top of a viewport when a short last part
+        // leaves spare space. Its body and the top pixel can belong to
+        // different rows. Keep both without retaining offscreen messages.
+        let position = self.positions.get(pos.item_ix)?.as_ref().or_else(|| {
+            self.positions.iter().enumerate().skip(pos.item_ix + 1).find_map(|(i, part)| {
+                part.as_ref().filter(|_| self.state.item_is_below_viewport(i) == Some(false))
+            })
+        });
+        Some(Bookmark {
+            id: self.ids.get(pos.item_ix)?.clone(),
+            offset: pos.offset_in_item,
+            top_layout: *self.layouts.get(pos.item_ix)?,
+            position: position.cloned(),
+        })
+    }
+    pub(super) fn select(&mut self, selection: &Option<Selection>) -> Option<Bookmark> {
+        if self.owner == *selection {
+            return None;
+        }
+        if let Some(owner) = self.owner.take() {
+            self.parked.retain(|(key, _)| *key != owner);
+            if let Some(anchor) = self.current_anchor() {
+                self.parked.push_back((owner, anchor));
+                if self.parked.len() > 16 {
+                    self.parked.pop_front();
+                }
+            }
+        }
+        self.ids.clear();
+        self.positions.clear();
+        self.layouts.clear();
+        self.paused = false;
+        self.state.reset(0);
+        self.owner = selection.clone();
+        let index = self
+            .parked
+            .iter()
+            .position(|(key, _)| Some(key) == selection.as_ref())?;
+        self.parked.remove(index).map(|(_, anchor)| anchor)
+    }
+    // A question and a short initial response can fit in one viewport.
+    // GPUI Tail would immediately re-arm in that case, before the reply grows.
+    pub(super) fn set_reading_pause(&mut self, pause: bool) {
+        self.paused = pause;
+        self.state.set_follow_mode(if pause { FollowMode::Normal } else { FollowMode::Tail });
+    }
+
+    pub(super) fn apply(
+        &mut self,
+        messages: &[Message],
+        anchor: Option<Bookmark>,
+        follow: bool,
+        at_live_edge: bool,
+    ) {
+        let ids: Vec<_> = messages.iter().map(|row| row.id.clone()).collect();
+        let old_count = self.ids.len();
+        let prefix = self
+            .ids
+            .iter()
+            .zip(&ids)
+            .take_while(|(a, b)| a == b)
+            .count();
+        let suffix = self
+            .ids
+            .iter()
+            .rev()
+            .zip(ids.iter().rev())
+            .take(old_count.min(ids.len()) - prefix)
+            .take_while(|(a, b)| a == b)
+            .count();
+        // A full window can simultaneously add a page and evict the opposite end.
+        // Preserve the cached variable heights for the common run in the middle.
+        let overlap = if prefix == 0 && suffix == 0 {
+            ids.first()
+                .and_then(|first| self.ids.iter().position(|id| id == first))
+                .map(|old| (old, 0))
+                .or_else(|| {
+                    self.ids
+                        .first()
+                        .and_then(|first| ids.iter().position(|id| id == first))
+                        .map(|new| (0, new))
+                })
+        } else {
+            None
+        };
+        if let Some((old, new)) = overlap {
+            let same = self.ids[old..]
+                .iter()
+                .zip(&ids[new..])
+                .take_while(|(a, b)| a == b)
+                .count();
+            self.state
+                .splice(old + same..old_count, ids.len() - new - same);
+            self.state.splice(0..old, new);
+        } else if prefix + suffix != old_count || prefix + suffix != ids.len() {
+            self.state
+                .splice(prefix..old_count - suffix, ids.len() - prefix - suffix);
+        }
+        self.ids = ids;
+        self.positions = messages.iter().map(Message::reading_position).collect();
+        self.layouts = messages.iter().map(Message::row_layout_identity).collect();
+        if follow {
+            self.set_reading_pause(false);
+        } else {
+            self.state.set_follow_mode(if at_live_edge && !self.paused {
+                FollowMode::Tail
+            } else {
+                FollowMode::Normal
+            });
+            if let Some((index, offset)) = anchor.and_then(|point| {
+                self.ids
+                    .iter()
+                    .position(|id| id == &point.id)
+                    .map(|index| (index, point.offset))
+            }) {
+                self.state.scroll_to(ListOffset {
+                    item_ix: index,
+                    offset_in_item: offset,
+                });
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui_kit::{
+        AppContext, AvailableSpace, Context, IntoElement, Render, Styled, TestAppContext,
+        VisualTestContext, Window, div, list, point, size,
+    };
+    use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
+    struct DrawnHistory {
+        state: ListState,
+        first_id: usize,
+        rendered: Rc<RefCell<BTreeSet<usize>>>,
+    }
+    impl Render for DrawnHistory {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let rows = self.rendered.clone();
+            let first_id = self.first_id;
+            list(self.state.clone(), move |index, _, _| {
+                rows.borrow_mut().insert(index);
+                div()
+                    .w_full()
+                    .h(px(28. + ((first_id + index) % 9) as f32 * 14.))
+                    .into_any_element()
+            })
+            .size_full()
+        }
+    }
+    fn draw(
+        state: &ListState,
+        first_id: usize,
+        width: f32,
+        cx: &mut VisualTestContext,
+    ) -> BTreeSet<usize> {
+        let rendered = Rc::new(RefCell::new(BTreeSet::new()));
+        let rows = rendered.clone();
+        let state = state.clone();
+        cx.draw(
+            point(px(0.), px(0.)),
+            size(
+                AvailableSpace::Definite(px(width)),
+                AvailableSpace::Definite(px(300.)),
+            ),
+            move |_, app| {
+                app.new(|_| DrawnHistory {
+                    state,
+                    first_id,
+                    rendered: rows,
+                })
+                .into_any_element()
+            },
+        );
+        let indices = rendered.borrow().clone();
+        indices
+    }
+    fn rows(range: std::ops::Range<usize>) -> Vec<Message> {
+        range
+            .map(|index| {
+                serde_json::from_value(serde_json::json!({
+            "id":format!("message-{index:05}"),"role":"user","text":format!("Message {index}"),
+            "revision":"ab".repeat(32),"textLength":14,"offset":0
+        })).expect("ordinary stored history response")
+            })
+            .collect()
+    }
+    #[gpui_kit::test]
+    fn transcript_refresh_preserves_question_through_growth_and_prepend(cx: &mut TestAppContext) {
+        let cx = cx.add_empty_window();
+        let mut view = HistoryViewport::new();
+        view.apply(&rows(20..22), None, true, true);
+        draw(&view.state, 20, 400., cx);
+        view.set_reading_pause(true);
+        draw(&view.state, 20, 400., cx);
+        let question = view.current_anchor().expect("short conversation stays paused");
+        assert_eq!(question.id, "message-00020");
+        let started = std::time::Instant::now();
+        let mut rendered = 0;
+        let mut messages = rows(20..600);
+        for turn in 0..20 {
+            let first = 20 - turn;
+            if turn > 0 {
+                messages.insert(0, rows(first..first + 1).pop().unwrap());
+            }
+            messages.last_mut().unwrap().text.push_str(&"long answer ".repeat(40));
+            let anchor = view.current_anchor().unwrap();
+            view.apply(&messages, Some(anchor), false, true);
+            view.state.remeasure_items(messages.len()-1..messages.len());
+            let visible = draw(&view.state, first, 400., cx);
+            rendered += visible.len();
+            assert!(visible.contains(&turn) && visible.len() < 50);
+            assert_eq!(view.current_anchor().unwrap().id, question.id);
+        }
+        eprintln!("20 transcript refreshes and test draws, {} rows, {} materialized row indices across frames, {:?}",
+            messages.len(), rendered, started.elapsed());
+        view.set_reading_pause(false);
+        draw(&view.state, 1, 400., cx);
+        assert!(view.state.is_following_tail());
+    }
+
+    #[gpui_kit::test]
+    fn saved_history_navigation_parks_body_and_pixel_offsets_until_latest(
+        cx: &mut TestAppContext,
+    ) {
+        let cx = cx.add_empty_window();
+        let chat = |task: &str| Some(Selection {
+            project_id: "project".into(),
+            task_id: Some(task.into()),
+        });
+        let mut first = rows(0..40);
+        first[15] = serde_json::from_value(serde_json::json!({
+            "id":"message-00015","role":"assistant","text":"Second part",
+            "revision":"ab".repeat(32),"textLength":24000,"offset":12000
+        })).unwrap();
+        let mut view = HistoryViewport::new();
+        view.select(&chat("first"));
+        view.apply(&first, None, true, true);
+        view.state.scroll_to(ListOffset { item_ix: 15, offset_in_item: px(7.) });
+        assert!(draw(&view.state, 0, 400., cx).contains(&15));
+        assert!(view.select(&chat("second")).is_none());
+        view.apply(&rows(0..40), None, true, true);
+        let parked = view.select(&chat("first")).unwrap();
+        assert_eq!(parked.id, "message-00015");
+        assert_eq!(parked.position.as_ref().unwrap().body_offset, 12000);
+        assert_eq!(parked.position.as_ref().unwrap().revision, "ab".repeat(32));
+        view.apply(&first, Some(parked), false, true);
+        assert!(draw(&view.state, 0, 400., cx).contains(&15));
+        let restored = view.current_anchor().unwrap();
+        assert_eq!(restored.offset, px(7.));
+        assert_eq!(restored.position.unwrap().body_offset, 12000);
+        // The last part is shorter than the viewport. Earlier rows fill
+        // the space above it, but returning to the chat must keep part 2.
+        first.truncate(16);
+        let short = Bookmark {
+            id: first[15].id.clone(), offset: px(0.), top_layout: first[15].row_layout_identity(), position: first[15].reading_position(),
+        };
+        view.apply(&first, Some(short), false, false);
+        assert!(draw(&view.state, 0, 400., cx).contains(&15));
+        assert!(view.state.logical_scroll_top().item_ix < 15);
+        view.select(&chat("second"));
+        let saved = view.select(&chat("first")).unwrap();
+        assert_ne!(saved.id, "message-00015");
+        assert_eq!(saved.position.unwrap().message_id, "message-00015");
+        view.apply(&rows(20..40), None, true, true);
+        draw(&view.state, 20, 400., cx);
+        assert!(view.current_anchor().is_none());
+    }
+    #[gpui_kit::test]
+    fn six_hundred_variable_rows_keep_the_live_scroll_anchor_and_materialize_only_the_viewport(
+        cx: &mut TestAppContext,
+    ) {
+        use super::super::saved_history::retained_window;
+        let mut retained = rows(9360..10000);
+        assert_eq!(retained_window(&retained, false, None), 40..640);
+        assert_eq!(retained_window(&retained, true, None), 0..600);
+        for row in &mut retained {
+            row.text = "β".repeat(8192);
+        }
+        let limited = retained_window(&retained, false, Some("message-09360"));
+        assert_eq!(limited.start, 0);
+        assert!(limited.len() < 130 && limited.len() > 1);
+        let cx = cx.add_empty_window();
+        let primary = Some(Selection {
+            project_id: "project".into(),
+            task_id: Some("first".into()),
+        });
+        let other = Some(Selection {
+            project_id: "project".into(),
+            task_id: Some("second".into()),
+        });
+        let mut view = HistoryViewport::new();
+        view.select(&primary);
+        view.apply(&rows(9420..10000), None, true, true);
+        view.state.scroll_to(ListOffset {
+            item_ix: 180,
+            offset_in_item: px(9.),
+        });
+        let first = draw(&view.state, 9420, 400., cx);
+        assert!(first.contains(&180) && first.len() < 50);
+        let anchor = view.current_anchor().expect("reader is above the tail");
+        assert_eq!(anchor.id, "message-09600");
+        view.apply(&rows(9400..10000), Some(anchor.clone()), false, true);
+        assert_eq!(view.state.item_count(), 600);
+        let second = draw(&view.state, 9400, 320., cx);
+        assert!(second.contains(&200) && second.len() < 50);
+        assert_eq!(view.current_anchor().unwrap().id, anchor.id);
+        assert_eq!(view.state.logical_scroll_top().offset_in_item, px(9.));
+        view.apply(&rows(9380..9980), Some(anchor.clone()), false, false);
+        assert!(draw(&view.state, 9380, 320., cx).contains(&220));
+        assert_eq!(view.state.logical_scroll_top().offset_in_item, px(9.));
+        view.select(&other);
+        view.apply(&rows(0..20), None, true, true);
+        let parked = view.select(&primary).expect("first chat bookmark");
+        assert_eq!(parked.id, anchor.id);
+        view.apply(&rows(9581..9621), Some(parked), false, false);
+        assert!(draw(&view.state, 9581, 320., cx).contains(&19));
+        assert_eq!(view.state.logical_scroll_top().offset_in_item, px(9.));
+    }
+}

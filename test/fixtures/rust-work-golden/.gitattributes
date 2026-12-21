@@ -1,0 +1,2 @@
+# Corpus hashes bind exact bytes, including JSON line endings.
+* -text

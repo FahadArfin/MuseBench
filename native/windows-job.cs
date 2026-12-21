@@ -35,8 +35,10 @@ internal static class WindowsJobProbe
     {
         private readonly object stateLock = new object();
         private readonly object jobLock = new object();
-        private readonly ManualResetEvent wake = new ManualResetEvent(false);
-        private readonly BlockingCollection<string> output = new BlockingCollection<string>(256);
+        // Identity startup and the run loop wait sequentially on the same thread.
+        // Consume each signal so the completed handshake cannot spin the idle loop.
+        private readonly AutoResetEvent wake = new AutoResetEvent(false);
+        private readonly BlockingCollection<object> output = new BlockingCollection<object>(256);
         private readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
         private readonly object serializerLock = new object();
         private readonly Thread writer;
@@ -55,6 +57,11 @@ internal static class WindowsJobProbe
         private bool rootExited;
         private bool launched;
         private bool duplex;
+        private bool rootHandleMode;
+        private int identityState; // 0 begin, 1 begun, 2 offer, 3 ack, 4 accepted
+        private string identityChallenge;
+        private string identityAckToken;
+        private Stopwatch identityClock;
         private FileStream childInput;
         private readonly BlockingCollection<byte[]> stdinQueue = new BlockingCollection<byte[]>(8);
         private volatile bool outputFailed;
@@ -77,6 +84,8 @@ internal static class WindowsJobProbe
                 int offset = 0;
                 int timeout = 180000;
                 if (args.Length > 0 && args[0] == "--duplex") { duplex = true; timeout = 0; offset++; }
+                if (duplex && args.Length > offset && args[offset] == "--root-handle-v1")
+                { rootHandleMode = true; offset++; }
                 if (args.Length > offset && args[offset] == "--timeout-ms")
                 {
                     if (args.Length < offset + 2 || !Int32.TryParse(args[offset + 1], NumberStyles.None,
@@ -100,6 +109,7 @@ internal static class WindowsJobProbe
                 Check(Native.SetInformationJobObject(job, 9, ref limits,
                     (uint)Marshal.SizeOf(typeof(JobExtendedLimits))), "SetInformationJobObject");
 
+                if (rootHandleMode) identityClock = Stopwatch.StartNew();
                 Thread control = new Thread(ReadControls);
                 control.IsBackground = true;
                 control.Start();
@@ -174,6 +184,7 @@ internal static class WindowsJobProbe
 
         private void Launch(string executable, string directory, string[] args, int firstArgument)
         {
+            if (rootHandleMode && !WaitIdentityState(1)) return;
             SecurityAttributes security = new SecurityAttributes();
             security.Length = Marshal.SizeOf(typeof(SecurityAttributes));
             security.InheritHandle = 1;
@@ -245,25 +256,79 @@ internal static class WindowsJobProbe
                 Check(Native.CreateProcessW(executable, command, IntPtr.Zero, IntPtr.Zero, true,
                     ExtendedStartupInfo | CreateSuspended | CreateNoWindow, IntPtr.Zero, directory,
                     ref startup, out information), "CreateProcessW(atomic JOB_LIST)");
-                process = new SafeKernelHandle(information.Process);
+                // For opt-in handoff, the OS owns this one handle until helper
+                // process exit; managed disposal must not recycle its offered slot.
+                process = new SafeKernelHandle(information.Process, !rootHandleMode);
                 initialThread = new SafeKernelHandle(information.Thread);
                 launched = true;
                 bool member;
                 Check(Native.IsProcessInJob(process, job, out member), "IsProcessInJob(root)");
                 if (!member)
                     throw new InvalidOperationException("Atomic creation did not establish the exact owner job.");
-                Emit(new { kind = "ready", pid = information.ProcessId, jobAssigned = true });
-                lock (stateLock)
+                if (rootHandleMode)
                 {
-                    if (stopCode != 0)
-                        return; // Cleanup owns the still-suspended child.
-                    // Accepting cancellation and resuming have one ordering:
-                    // a stop already accepted here never starts the child.
-                    uint suspendCount = Native.ResumeThread(initialThread);
-                    if (suspendCount == UInt32.MaxValue)
-                        throw LastError("ResumeThread");
-                    if (suspendCount != 1)
-                        throw new InvalidOperationException("Unexpected initial thread suspend count.");
+                    char[] offered = IdentityOffer(information.ProcessId, process.DangerousGetHandle());
+                    bool offeredQueued = false;
+                    lock (stateLock)
+                    {
+                        if (stopCode == 0 && identityState == 1 && identityClock.ElapsedMilliseconds < 8000 && !outputFailed && !closing)
+                        {
+                            try { offeredQueued = output.TryAdd(offered); } catch (InvalidOperationException) { }
+                            if (offeredQueued) identityState = 2;
+                            else RequestStop("outputBackpressure", 125);
+                        }
+                        else if (stopCode == 0)
+                        {
+                            bool expired = identityClock.ElapsedMilliseconds >= 8000;
+                            RequestStop(expired ? "timeout" : "helperError", expired ? 130 : 125);
+                        }
+                    }
+                    if (!offeredQueued)
+                    {
+                        Array.Clear(offered, 0, offered.Length);
+                        return;
+                    }
+                    wake.Set();
+                    if (!WaitIdentityState(3)) return;
+                    char[] accepted = IdentityAccepted(information.ProcessId);
+                    bool acceptedQueued = false;
+                    try
+                    {
+                        lock (stateLock)
+                        {
+                            if (stopCode == 0 && identityState == 3 && identityClock.ElapsedMilliseconds < 8000 && !outputFailed && !closing)
+                            {
+                                uint suspendCount = Native.ResumeThread(initialThread);
+                                if (suspendCount == UInt32.MaxValue) throw LastError("ResumeThread");
+                                if (suspendCount != 1) throw new InvalidOperationException("Unexpected initial thread suspend count.");
+                                try { acceptedQueued = output.TryAdd(accepted); } catch (InvalidOperationException) { }
+                                if (acceptedQueued) { identityState = 4; identityAckToken = null; identityChallenge = null; }
+                                else RequestStop("outputBackpressure", 125);
+                            }
+                            else if (stopCode == 0)
+                            {
+                                bool expired = identityClock.ElapsedMilliseconds >= 8000;
+                                RequestStop(expired ? "timeout" : "helperError", expired ? 130 : 125);
+                            }
+                        }
+                    }
+                    catch { Array.Clear(accepted, 0, accepted.Length); throw; }
+                    if (!acceptedQueued)
+                    {
+                        Array.Clear(accepted, 0, accepted.Length);
+                        return;
+                    }
+                }
+                else
+                {
+                    Emit(new { kind = "ready", pid = information.ProcessId, jobAssigned = true });
+                    lock (stateLock)
+                    {
+                        if (stopCode != 0) return;
+                        uint suspendCount = Native.ResumeThread(initialThread);
+                        if (suspendCount == UInt32.MaxValue) throw LastError("ResumeThread");
+                        if (suspendCount != 1) throw new InvalidOperationException("Unexpected initial thread suspend count.");
+                    }
                 }
                 initialThread.Dispose();
                 initialThread = null;
@@ -325,8 +390,11 @@ internal static class WindowsJobProbe
             Check(Native.GetExitCodeProcess(process, out rootExitCode), "GetExitCodeProcess");
             rootExited = true;
             Emit(new { kind = "rootExit", exitCode = (long)rootExitCode });
-            process.Dispose();
-            process = null;
+            if (!rootHandleMode)
+            {
+                process.Dispose();
+                process = null;
+            }
             return true;
         }
 
@@ -334,10 +402,34 @@ internal static class WindowsJobProbe
         {
             draining = true;
             Stopwatch deadline = Stopwatch.StartNew();
-            // Root exit is not a reason to skip job termination: descendants
-            // may have closed their inherited stdio and outlived that root.
-            Check(Native.TerminateJobObject(job, 130), "TerminateJobObject");
             activeProcesses = -1;
+            try
+            {
+                // Root exit can precede the Job's active-count update. Allow
+                // only a normal root a short natural drain within this same
+                // cleanup budget; normal evidence still requires pre-force zero.
+                activeProcesses = ActiveProcessCount();
+                if (launched && rootExited && rootExitCode == 0 && StopCode == 0)
+                {
+                    int naturalDrainLimit = Math.Min(100, CleanupMilliseconds);
+                    while (activeProcesses != 0 && StopCode == 0 &&
+                        deadline.ElapsedMilliseconds < naturalDrainLimit)
+                    {
+                        int remaining = naturalDrainLimit - (int)deadline.ElapsedMilliseconds;
+                        if (remaining <= 0) break;
+                        Thread.Sleep(Math.Min(20, remaining));
+                        activeProcesses = ActiveProcessCount();
+                    }
+                }
+                if (activeProcesses != 0)
+                    RequestStop("stop", 130);
+            }
+            finally
+            {
+                // Defensive cleanup also runs when the pre-force query fails.
+                // That exception remains unconfirmed, never normal rootExit.
+                Check(Native.TerminateJobObject(job, 130), "TerminateJobObject");
+            }
             bool empty = false;
             while (deadline.ElapsedMilliseconds < CleanupMilliseconds)
             {
@@ -406,11 +498,109 @@ internal static class WindowsJobProbe
             throw new InvalidOperationException("Job process list exceeded the probe limit.");
         }
 
+        private bool WaitIdentityState(int expected)
+        {
+            while (true)
+            {
+                lock (stateLock)
+                {
+                    if (stopCode != 0 || closing || outputFailed) return false;
+                    if (identityClock.ElapsedMilliseconds >= 8000) break;
+                    if (identityState == expected) return true;
+                }
+                wake.WaitOne(20);
+            }
+            RequestStop("timeout", 130);
+            return false;
+        }
+        private bool IdentityPending()
+        {
+            lock (stateLock) return rootHandleMode && identityState != 4;
+        }
+        private static bool IdentityHex(string value)
+        {
+            if (value.Length != 64) return false;
+            foreach (char c in value)
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+            return true;
+        }
+        private void IdentityControl(string raw)
+        {
+            if (raw == "{\"action\":\"stop\"}") { RequestStop("stop", 130); return; }
+            const string begin = "{\"action\":\"rootIdentityBegin\",\"version\":1,\"challenge\":\"";
+            const string ack = "{\"action\":\"rootIdentityAck\",\"version\":1,\"challenge\":\"";
+            const string tokenMarker = "\",\"ackToken\":\"";
+            const string end = "\"}";
+            bool isBegin = raw.StartsWith(begin, StringComparison.Ordinal);
+            string prefix = isBegin ? begin : ack;
+            int expectedLength = prefix.Length + 64 + (isBegin ? 0 : tokenMarker.Length + 64) + end.Length;
+            if (!raw.StartsWith(prefix, StringComparison.Ordinal) || !raw.EndsWith(end, StringComparison.Ordinal) || raw.Length != expectedLength)
+                throw new InvalidOperationException("Invalid identity control.");
+            string value = raw.Substring(prefix.Length, 64);
+            if (!IdentityHex(value)) throw new InvalidOperationException("Invalid identity control.");
+            string token = null;
+            if (!isBegin)
+            {
+                int marker = prefix.Length + 64;
+                if (String.CompareOrdinal(raw, marker, tokenMarker, 0, tokenMarker.Length) != 0)
+                    throw new InvalidOperationException("Invalid identity control.");
+                token = raw.Substring(marker + tokenMarker.Length, 64);
+                if (!IdentityHex(token) || token == value) throw new InvalidOperationException("Invalid identity control.");
+            }
+            lock (stateLock)
+            {
+                if (stopCode != 0 || identityClock.ElapsedMilliseconds >= 8000)
+                    throw new InvalidOperationException("Identity control is unavailable.");
+                if (isBegin && identityState == 0) { identityChallenge = value; identityState = 1; }
+                else if (!isBegin && identityState == 2 && value == identityChallenge) { identityAckToken = token; identityState = 3; }
+                else throw new InvalidOperationException("Unexpected identity control.");
+            }
+            wake.Set();
+        }
+        private static void CopyChars(char[] destination, ref int offset, string source)
+        {
+            source.CopyTo(0, destination, offset, source.Length);
+            offset += source.Length;
+        }
+        private char[] IdentityOffer(uint pid, IntPtr handle)
+        {
+            if (IntPtr.Size != 8 || handle == IntPtr.Zero || handle == new IntPtr(-1))
+                throw new InvalidOperationException("Identity handle unavailable.");
+            string prefix = "{\"kind\":\"rootIdentityOffer\",\"version\":1,\"challenge\":\"";
+            string middle = "\",\"pid\":";
+            string suffix = ",\"handle\":\"";
+            string tail = "\"}";
+            string number = pid.ToString(CultureInfo.InvariantCulture);
+            char[] result = new char[prefix.Length + 64 + middle.Length + number.Length + suffix.Length + 16 + tail.Length];
+            int offset = 0;
+            CopyChars(result, ref offset, prefix); CopyChars(result, ref offset, identityChallenge);
+            CopyChars(result, ref offset, middle); CopyChars(result, ref offset, number); CopyChars(result, ref offset, suffix);
+            ulong value = unchecked((ulong)handle.ToInt64());
+            const string hex = "0123456789abcdef";
+            for (int n = 15; n >= 0; n--) result[offset++] = hex[(int)((value >> (n * 4)) & 15)];
+            CopyChars(result, ref offset, tail);
+            return result;
+        }
+        private char[] IdentityAccepted(uint pid)
+        {
+            string prefix = "{\"kind\":\"rootIdentityAccepted\",\"version\":1,\"challenge\":\"";
+            string tokenMarker = "\",\"ackToken\":\"";
+            string middle = "\",\"pid\":";
+            string tail = ",\"jobAssigned\":true}";
+            string number = pid.ToString(CultureInfo.InvariantCulture);
+            char[] result = new char[prefix.Length + 64 + tokenMarker.Length + 64 + middle.Length + number.Length + tail.Length];
+            int offset = 0;
+            CopyChars(result, ref offset, prefix); CopyChars(result, ref offset, identityChallenge);
+            CopyChars(result, ref offset, tokenMarker); CopyChars(result, ref offset, identityAckToken);
+            CopyChars(result, ref offset, middle); CopyChars(result, ref offset, number); CopyChars(result, ref offset, tail);
+            return result;
+        }
+
         private void ReadControls()
         {
             try
             {
-                using (StreamReader input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false, true)))
+                using (StreamReader input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false, true), !rootHandleMode))
                 {
                     StringBuilder line = new StringBuilder();
                     while (!closing)
@@ -419,13 +609,15 @@ internal static class WindowsJobProbe
                         if (next < 0) { RequestStop("ownerEof", 130); return; }
                         if (next != '\n')
                         {
-                            if (line.Length >= MaximumControlCharacters)
+                            if ((IdentityPending() && (next > 127 || line.Length >= 255)) || line.Length >= MaximumControlCharacters)
                                 throw new InvalidOperationException("Control line exceeds the probe limit.");
                             line.Append((char)next);
                             continue;
                         }
-                        string value = line.ToString().Trim();
+                        string raw = line.ToString();
                         line.Length = 0;
+                        if (IdentityPending()) { IdentityControl(raw); continue; }
+                        string value = raw.Trim();
                         if (value.Length == 0) continue;
                         Dictionary<string, object> control;
                         lock (serializerLock)
@@ -520,10 +712,36 @@ internal static class WindowsJobProbe
                 using (StreamWriter stream = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false), 4096))
                 {
                     stream.AutoFlush = true;
-                    foreach (string frame in output.GetConsumingEnumerable()) stream.WriteLine(frame);
+                    foreach (object frame in output.GetConsumingEnumerable())
+                    {
+                        char[] privateFrame = frame as char[];
+                        if (privateFrame == null) stream.WriteLine((string)frame);
+                        else
+                        {
+                            try { stream.Write(privateFrame); stream.Write('\n'); }
+                            finally { Array.Clear(privateFrame, 0, privateFrame.Length); }
+                        }
+                    }
                 }
             }
-            catch (Exception) { outputFailed = true; RequestStop("outputClosed", 125); }
+            catch (Exception)
+            {
+                outputFailed = true;
+                RequestStop("outputClosed", 125);
+                if (rootHandleMode) output.CompleteAdding();
+            }
+            finally
+            {
+                if (rootHandleMode)
+                {
+                    object remaining;
+                    while (output.TryTake(out remaining))
+                    {
+                        char[] privateFrame = remaining as char[];
+                        if (privateFrame != null) Array.Clear(privateFrame, 0, privateFrame.Length);
+                    }
+                }
+            }
         }
 
         private void ReportError(Exception error)
@@ -612,6 +830,7 @@ internal static class WindowsJobProbe
     {
         public SafeKernelHandle() : base(true) { }
         public SafeKernelHandle(IntPtr value) : base(true) { SetHandle(value); }
+        public SafeKernelHandle(IntPtr value, bool ownsHandle) : base(ownsHandle) { SetHandle(value); }
         protected override bool ReleaseHandle() { return Native.CloseHandle(handle); }
     }
 

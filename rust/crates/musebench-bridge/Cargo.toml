@@ -1,0 +1,13 @@
+[package]
+name = "musebench-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+musebench-core = { path = "../musebench-core" }
+musebench-platform = { path = "../musebench-platform" }
+serde.workspace = true
+serde_json.workspace = true
+zeroize = "=1.9.1"

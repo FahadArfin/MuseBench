@@ -1,0 +1,67 @@
+{
+  "protocol": 1,
+  "accept": [
+    {
+      "value": {
+        "protocol": 1,
+        "generation": "golden-generation",
+        "requestId": "hello-1",
+        "kind": "request",
+        "method": "hello",
+        "params": {}
+      },
+      "hex": "730000007b2270726f746f636f6c223a312c2267656e65726174696f6e223a22676f6c64656e2d67656e65726174696f6e222c22726571756573744964223a2268656c6c6f2d31222c226b696e64223a2272657175657374222c226d6574686f64223a2268656c6c6f222c22706172616d73223a7b7d7d"
+    },
+    {
+      "value": {
+        "protocol": 1,
+        "generation": "golden-generation",
+        "requestId": "r1",
+        "kind": "response",
+        "result": {
+          "revision": "9007199254740993"
+        }
+      },
+      "hex": "7b0000007b2270726f746f636f6c223a312c2267656e65726174696f6e223a22676f6c64656e2d67656e65726174696f6e222c22726571756573744964223a227231222c226b696e64223a22726573706f6e7365222c22726573756c74223a7b227265766973696f6e223a2239303037313939323534373430393933227d7d"
+    },
+    {
+      "value": {
+        "protocol": 1,
+        "generation": "golden-generation",
+        "kind": "state.invalidated",
+        "revision": "18446744073709551615",
+        "changedTaskIds": [
+          "task-a"
+        ],
+        "resync": false
+      },
+      "hex": "970000007b2270726f746f636f6c223a312c2267656e65726174696f6e223a22676f6c64656e2d67656e65726174696f6e222c226b696e64223a2273746174652e696e76616c696461746564222c227265766973696f6e223a223138343436373434303733373039353531363135222c226368616e6765645461736b496473223a5b227461736b2d61225d2c22726573796e63223a66616c73657d"
+    }
+  ],
+  "reject": [
+    {
+      "reason": "oversized header",
+      "hex": "01001000"
+    },
+    {
+      "reason": "invalid UTF8",
+      "hex": "01000000ff"
+    },
+    {
+      "reason": "invalid JSON",
+      "hex": "010000007b"
+    },
+    {
+      "reason": "truncated header",
+      "hex": "0100"
+    },
+    {
+      "reason": "truncated body",
+      "hex": "020000007b"
+    },
+    {
+      "reason": "non-object JSON",
+      "hex": "040000006e756c6c"
+    }
+  ]
+}

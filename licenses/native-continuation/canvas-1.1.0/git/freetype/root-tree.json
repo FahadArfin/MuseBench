@@ -1,0 +1,162 @@
+)]}'
+{
+  "id": "99de7e508fedc1dffba70d9f64554912940c5832",
+  "entries": [
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "fbd04c11cbf2056a445add4914d0e5693c67b82f",
+      "name": ".clang-format"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "e4f1510bf9fa53e42ff14b918c79c185c4dba38a",
+      "name": ".gitignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b09fd7f324c0fa11af361e7e950b89deb2d5062f",
+      "name": ".gitlab-ci.yml"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b452dffb93b18b41c75a50de9c08e4b07962ee6e",
+      "name": ".gitmodules"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "31d2a47663c122720e4cbad12b5ef874080b1d53",
+      "name": ".mailmap"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "be98e68ed05f34443e9dbb49221f2d0c5f6e06d1",
+      "name": "CMakeLists.txt"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "0f9df2177a47a3e463e45d295afdcc783766836e",
+      "name": "LICENSE.TXT"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "8401e60309f18cf8e4007c99e6b208fd497e8833",
+      "name": "MSBuild.rsp"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "ba56ae2ef89cdc090d39a6ea4b62d68daecccd37",
+      "name": "MSBuild.sln"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "03c0429837c77cff9a8092991547ae63448af97b",
+      "name": "Makefile"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "209d41bcd43df5967a8ee6b91f43ef45ae537b12",
+      "name": "README"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "16cf434dbf970d1830d0d9fd1881527172b092fc",
+      "name": "README.git"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "e6f1ebf234af119332b9850b5dda0d78af796f7f",
+      "name": "autogen.sh"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "82c8f7be6b128d6ff1dd5ec86a53111fd2bf316f",
+      "name": "builds"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "672bd44e4c69b16ef36c98134022342e511685da",
+      "name": "configure"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "a6a745e8c5271e9c558a8cb46bd851ae42d3a88d",
+      "name": "devel"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "b502573df92e38a2dead14ea636fbc0e8e5de68c",
+      "name": "docs"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "6ada5c54a35bf00d830d125ca4292a45b13c054e",
+      "name": "include"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "d51630cbb28b63f1b1ea089499c8c42f126947b4",
+      "name": "meson.build"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "7d44a9991a750e8db4695194906361bf356068b4",
+      "name": "meson_options.txt"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "1f94fc50d34ccbb61155e977d098370611898a9c",
+      "name": "modules.cfg"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "6910ea6a565ce3483359567510bf25cddcaa5795",
+      "name": "objs"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "30de49c3e2c742a8d6a4150bf4d36650f6176932",
+      "name": "src"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "c74c590f727064f7547a91d432e92b0534ac7e35",
+      "name": "subprojects"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "60b2b06ca9575f65b0458c572f37822103964152",
+      "name": "tests"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "75bcbd7abf51f95b15c96b55a4ca392d9aa8a2bc",
+      "name": "vms_make.com"
+    }
+  ]
+}

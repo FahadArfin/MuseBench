@@ -1,6 +1,7 @@
 import {imageReferences} from '../shared/code-images.mjs';
 import {validateHistoryFind,literalOccurrences,historyHit} from '../shared/history-find.mjs';
 import {literalIndex} from '../shared/literal-search.mjs';
+import {randomUUID} from 'node:crypto';
 // App-received history is independent of the bounded renderer/context window.
 // This cannot recover messages discarded before migration or unseen native tools.
 const CAP=1024*1024, PAGE_TEXT=12000;
@@ -8,6 +9,10 @@ const tokens=text=>[...new Set(text.toLowerCase().match(/[\p{L}\p{N}_]+/gu)??[])
 const valid=m=>m&&typeof m.id==='string'&&typeof m.text==='string'&&['user','assistant','system'].includes(m.role);
 const safeImages=value=>{try{return imageReferences(value);}catch{return[];}};
 const metadataFor=(m,prior={},snapshot=false)=>JSON.stringify({...prior,id:m.id,role:m.role,at:prior.at??m.at,turnId:m.turnId,outcome:m.outcome??prior.outcome,...(m.annotations!==undefined?{annotations:m.annotations}:{}),...(m.images!==undefined?{images:safeImages(m.images)}:{}),captureTruncated:snapshot?prior.captureTruncated:m.text.length>CAP});
+// Pure checked arithmetic, not a revision setter or source authority.
+export function nextHistoryRevision(value){
+ return Number.isSafeInteger(value)&&value>=0&&value<Number.MAX_SAFE_INTEGER?value+1:null;
+}
 export function createHistoryStore(db){
  db.function('history_lower',{deterministic:true},text=>text.toLowerCase());
  db.exec(`CREATE TABLE IF NOT EXISTS history_coverage(task_id TEXT PRIMARY KEY,coverage TEXT NOT NULL);
@@ -32,12 +37,83 @@ export function createHistoryStore(db){
  const count=db.prepare('SELECT count(*) n FROM chat_history WHERE task_id=?');
  const readPage=db.prepare('SELECT * FROM chat_history WHERE task_id=? AND seq<? ORDER BY seq DESC LIMIT ?');
  const hasOlder=db.prepare('SELECT 1 FROM chat_history WHERE task_id=? AND seq<? LIMIT 1');
+ const readAfter=db.prepare('SELECT * FROM chat_history WHERE task_id=? AND seq>? ORDER BY seq ASC LIMIT ?');
  const readCoverage=db.prepare('SELECT coverage FROM history_coverage WHERE task_id=?');
  const findNewer=db.prepare("SELECT seq,message_id,metadata,text FROM chat_history WHERE task_id=? AND seq>? AND role!='system' AND instr(history_lower(text),?)>0 ORDER BY seq DESC LIMIT 1");
+ // H1 is source-local only. No controller/wire/native qualification is installed.
+ const observed=new Map(),frames=[];
+ let storeGeneration=null,failure=null,databaseEpoch=0,dataVersion=null,dataVersionRead=null;
+ const failObservation=reason=>{failure??=reason;};
+ function invalidateRevisionObservations(reason){
+  if(reason!=='write-outcome-unknown')throw Error('Invalid history observation failure.');
+  failObservation(reason);
+ }
+ function sampleDataVersion(){
+  let value;
+  try{dataVersionRead??=db.prepare('PRAGMA data_version');value=dataVersionRead.get().data_version;}
+  catch{failObservation('write-outcome-unknown');return false;}
+  if(!Number.isSafeInteger(value)||value<0){failObservation('write-outcome-unknown');return false;}
+  if(dataVersion===null)dataVersion=value;
+  else if(value!==dataVersion){
+   const next=nextHistoryRevision(databaseEpoch);
+   if(next===null)failObservation('revision-exhausted');
+   else{databaseEpoch=next;failObservation('external-database-change');}
+   dataVersion=value;
+  }
+  return failure===null;
+ }
+ let catalogChanges;
+ function catalogStamp(){
+  if(failure||frames.length||!sampleDataVersion())return null;
+  storeGeneration??=randomUUID();
+  catalogChanges??=db.prepare('SELECT total_changes() AS changes');
+  const changes=catalogChanges.get().changes;
+  return Number.isSafeInteger(changes)?{storeGeneration,databaseEpoch,changes}:null;
+ }
+ function observeTaskRevision(taskId){
+  if(typeof taskId!=='string'||!taskId.length||taskId.length>200||/[\u0000-\u001f]/.test(taskId))throw Error('Invalid history task identity.');
+  storeGeneration??=randomUUID();
+  const base={storeGeneration,taskId,databaseEpoch};
+  if(failure)return Object.freeze({status:'unknown',...base,reason:failure});
+  if(frames.length)return Object.freeze({status:'pending',...base,reason:'history-transaction-unsettled'});
+  if(!observed.has(taskId)&&observed.size>=8)throw Error('History observation capacity is eight tasks.');
+  if(!sampleDataVersion())return Object.freeze({status:'unknown',storeGeneration,taskId,databaseEpoch,reason:failure});
+  if(!observed.has(taskId))observed.set(taskId,0);
+  if(!sampleDataVersion())return Object.freeze({status:'unknown',storeGeneration,taskId,databaseEpoch,reason:failure});
+  return Object.freeze({status:'current',storeGeneration,taskId,taskRevision:observed.get(taskId),databaseEpoch});
+ }
+ function changed(taskId){
+  if(observed.has(taskId))frames.at(-1)?.changed.add(taskId);
+ }
+ function advanceObserved(taskId){
+  if(failure||!observed.has(taskId))return;
+  const next=nextHistoryRevision(observed.get(taskId));
+  if(next===null)failObservation('revision-exhausted');else observed.set(taskId,next);
+ }
+ function ensureCoverage(taskId,value){
+  const before=observed.has(taskId)?readCoverage.get(taskId)?.coverage??'app-received':null;
+  const result=coverage.run(taskId,value);
+  if(before!==null&&Number(result.changes)>0&&before!==value)changed(taskId);
+ }
  function atomic(work){
-  db.exec('SAVEPOINT history_write');
-  try{const result=work();db.exec('RELEASE history_write');return result;}
-  catch(error){db.exec('ROLLBACK TO history_write; RELEASE history_write');throw error;}
+  const frame={changed:new Set()};let entered=false,releaseAttempted=false;
+  try{
+   db.exec('SAVEPOINT history_write');entered=true;frames.push(frame);
+   const result=work();releaseAttempted=true;db.exec('RELEASE history_write');
+   const parent=frames.at(-2);
+   for(const taskId of frame.changed){if(parent)parent.changed.add(taskId);else advanceObserved(taskId);}
+   return result;
+  }catch(error){
+   if(!entered)failObservation('write-outcome-unknown');
+   else{
+    if(releaseAttempted)failObservation('write-outcome-unknown');
+    try{db.exec('ROLLBACK TO history_write; RELEASE history_write');}
+    catch(rollbackError){failObservation('write-outcome-unknown');throw rollbackError;}
+   }
+   throw error;
+  }finally{
+   if(entered){if(frames.at(-1)===frame)frames.pop();else failObservation('write-outcome-unknown');}
+  }
  }
  function writeMessage(taskId,m,old){
   const text=m.text.slice(0,CAP),metadata=metadataFor(m,old?JSON.parse(old.metadata):{});
@@ -48,23 +124,24 @@ export function createHistoryStore(db){
    for(const term of previous)if(!next.has(term))removeTerm.run(taskId,term,m.id);
    for(const term of next)if(!previous.has(term))addTerm.run(taskId,term,m.id);
   }
+  changed(taskId);
   return{message_id:m.id,role:m.role,metadata};
  }
  function updateMetadata(taskId,m,old){
   const metadata=metadataFor(m,JSON.parse(old.metadata),true);
-  if(metadata!==old.metadata||m.role!==old.role){writeMetadata.run(m.role,metadata,taskId,m.id);syncImages(taskId,m.id,metadata);}
+  if(metadata!==old.metadata||m.role!==old.role){writeMetadata.run(m.role,metadata,taskId,m.id);syncImages(taskId,m.id,metadata);changed(taskId);}
   return{message_id:m.id,role:m.role,metadata};
  }
  function put(taskId,m,{snapshot=false}={}){
   if(!valid(m))return;
   atomic(()=>{
-   coverage.run(taskId,'app-received');const old=lookup.get(taskId,m.id);
+   ensureCoverage(taskId,'app-received');const old=lookup.get(taskId,m.id);
    if(snapshot&&old)updateMetadata(taskId,m,old);else writeMessage(taskId,m,old);
   });
  }
  function sync(task,legacy=false){
   atomic(()=>{
-   coverage.run(task.id,legacy?'retained-legacy':'app-received');
+   ensureCoverage(task.id,legacy?'retained-legacy':'app-received');
    const messages=(task.messages??[]).filter(valid),ids=[...new Set(messages.map(m=>m.id))],stored=new Map();
    for(let i=0;i<ids.length;i+=batchSize){const batch=ids.slice(i,i+batchSize);for(const row of readMetadata.all(task.id,...batch,...Array(batchSize-batch.length).fill(null)))stored.set(row.message_id,row);}
    // Snapshot text is only admitted for a new message. Existing canonical bodies
@@ -116,15 +193,16 @@ export function createHistoryStore(db){
   return{hit:wrapped,coverage,wrapped:Boolean(wrapped)};
  }
 
- function page({taskId,before,messageId,offset=0,limit=20}={}){
-  if(typeof taskId!=='string'||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>CAP||before!==undefined&&typeof before!=='string'||messageId!==undefined&&typeof messageId!=='string')throw Error('Invalid history request.');
+ function page({taskId,before,after,messageId,offset=0,limit=20}={}){
+  if(typeof taskId!=='string'||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>CAP||before!==undefined&&typeof before!=='string'||after!==undefined&&typeof after!=='string'||messageId!==undefined&&typeof messageId!=='string'||after!==undefined&&(before!==undefined||messageId!==undefined))throw Error('Invalid history request.');
   const total=count.get(taskId).n;
   let cursor=Number.MAX_SAFE_INTEGER;
   if(before!==undefined){const row=lookup.get(taskId,before);if(!row)throw Error('Invalid history cursor.');cursor=row.seq;}
-  const rows=messageId?[lookup.get(taskId,messageId)].filter(Boolean):readPage.all(taskId,cursor,limit).reverse();
+  if(after!==undefined){const row=lookup.get(taskId,after);if(!row)throw Error('Invalid history cursor.');cursor=row.seq;}
+  const rows=messageId?[lookup.get(taskId,messageId)].filter(Boolean):after!==undefined?readAfter.all(taskId,cursor,limit):readPage.all(taskId,cursor,limit).reverse();
   const messages=rows.map(row=>({...JSON.parse(row.metadata),text:row.text.slice(offset,offset+PAGE_TEXT),textLength:row.text.length,offset}));
   const older=rows.length&&hasOlder.get(taskId,rows[0].seq);
-  return{messages,total,before:!messageId&&older?rows[0].message_id:null,coverage:readCoverage.get(taskId)?.coverage??'app-received'};
+  return{messages,total,before:!messageId&&after===undefined&&older?rows[0].message_id:null,coverage:readCoverage.get(taskId)?.coverage??'app-received'};
  }
- return{put,sync,search,find,page,retainsImage:(taskIds,imageId)=>taskIds.some(taskId=>Boolean(findImage.get(taskId,imageId))),remove:(task,id)=>db.prepare('DELETE FROM chat_history WHERE task_id=? AND message_id=?').run(task,id),deleteTask(task){db.prepare('DELETE FROM chat_history WHERE task_id=?').run(task);db.prepare('DELETE FROM history_coverage WHERE task_id=?').run(task);}};
+ return{put,sync,search,find,page,catalogStamp,observeTaskRevision,invalidateRevisionObservations,retainsImage:(taskIds,imageId)=>taskIds.some(taskId=>Boolean(findImage.get(taskId,imageId))),remove(task,id){return atomic(()=>{const result=db.prepare('DELETE FROM chat_history WHERE task_id=? AND message_id=?').run(task,id);if(Number(result.changes)>0)changed(task);return result;});},deleteTask(task){atomic(()=>{const before=observed.has(task)?readCoverage.get(task)?.coverage??'app-received':null;const result=db.prepare('DELETE FROM chat_history WHERE task_id=?').run(task);db.prepare('DELETE FROM history_coverage WHERE task_id=?').run(task);if(Number(result.changes)>0||before!==null&&before!=='app-received')changed(task);});}};
 }

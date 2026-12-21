@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 1,
+  "scope": "frozen-pure-recipe-expectations-not-runtime-proof",
+  "recipeSha256": "59bf35ab0974e1fdeba37670c11813a95b918eac303c303dcf736509f0d57abc",
+  "work": {
+    "count": 1000,
+    "itemsSha256": "f4194e415f3db531f1c303caa024c764ab1ac9bb68ec05e2a4beaf55ca432e57",
+    "samples": [
+      {
+        "index": 0,
+        "id": "20261106-0000-4000-8000-000000000000",
+        "title": "Synthetic library 0000",
+        "kind": "design",
+        "revision": 0,
+        "documentSha256": "0603ddce2392dd973f47fbadfa7f371b00686d71a3a1177d552cc650670b5b00"
+      },
+      {
+        "index": 1,
+        "id": "20261106-0000-4000-8000-000000000001",
+        "title": "Synthetic library 0001",
+        "kind": "image",
+        "revision": 0,
+        "documentSha256": "61a1b37ec180f4263ee9f436d0619763371e6c15229cd64ba1c4d84e62827dd2"
+      },
+      {
+        "index": 2,
+        "id": "20261106-0000-4000-8000-000000000002",
+        "title": "Synthetic library 0002",
+        "kind": "slides",
+        "revision": 0,
+        "documentSha256": "9f3f6f1c3c283c04308629e36f30f12f9501e3f5cacad653223a57efff405174"
+      },
+      {
+        "index": 3,
+        "id": "20261106-0000-4000-8000-000000000003",
+        "title": "Synthetic library 0003",
+        "kind": "document",
+        "revision": 0,
+        "documentSha256": "0ecf95f2440ad4ea7918d69dac0c4174cb38b1780d5eafec6ae5341da4c4e4e0"
+      },
+      {
+        "index": 4,
+        "id": "20261106-0000-4000-8000-000000000004",
+        "title": "Synthetic library 0004",
+        "kind": "video",
+        "revision": 0,
+        "documentSha256": "8f6bfca2d7e82bcc0ddccea18bfe3c8e705082cfefd2f2355539ee3c0617b4ea"
+      },
+      {
+        "index": 5,
+        "id": "20261106-0000-4000-8000-000000000005",
+        "title": "Synthetic library 0005",
+        "kind": "motion",
+        "revision": 0,
+        "documentSha256": "97a7948143ad3df19981e7dc05b2d5d9ec855a53c39b0e79840108260de2e954"
+      },
+      {
+        "index": 999,
+        "id": "20261106-0000-4000-8000-000000000999",
+        "title": "Synthetic library 0999",
+        "kind": "document",
+        "revision": 0,
+        "documentSha256": "e22e369e86ade450cbade4883aaabe436187c3a94e72a8f92a3efa1439b94995"
+      }
+    ],
+    "queries": [
+      {
+        "cycle": 0,
+        "query": "Synthetic library 00",
+        "index": 0,
+        "id": "20261106-0000-4000-8000-000000000000"
+      },
+      {
+        "cycle": 2,
+        "query": "Synthetic library 01",
+        "index": 160,
+        "id": "20261106-0000-4000-8000-000000000160"
+      },
+      {
+        "cycle": 4,
+        "query": "Synthetic library 03",
+        "index": 320,
+        "id": "20261106-0000-4000-8000-000000000320"
+      },
+      {
+        "cycle": 6,
+        "query": "Synthetic library 04",
+        "index": 480,
+        "id": "20261106-0000-4000-8000-000000000480"
+      },
+      {
+        "cycle": 8,
+        "query": "Synthetic library 06",
+        "index": 640,
+        "id": "20261106-0000-4000-8000-000000000640"
+      },
+      {
+        "cycle": 10,
+        "query": "Synthetic library 09",
+        "index": 999,
+        "id": "20261106-0000-4000-8000-000000000999"
+      }
+    ]
+  },
+  "finance": {
+    "count": 25000,
+    "itemId": "csv-97a3cff38e8697179fb8a281",
+    "accountId": "csv-97a3cff38e8697179fb8a281-account",
+    "batches": [
+      {
+        "id": "finance-1",
+        "start": 0,
+        "count": 10000,
+        "bytes": 700035,
+        "sha256": "c07de9ffe92a457ce59d8ce17e5e3f6591b7f97021b9dfe490d1a0890579a35e"
+      },
+      {
+        "id": "finance-2",
+        "start": 10000,
+        "count": 10000,
+        "bytes": 710035,
+        "sha256": "932f63392d3ede6047ada47244157f6c2819d00f5ac59f1776f152eb05e4155e"
+      },
+      {
+        "id": "finance-3",
+        "start": 20000,
+        "count": 5000,
+        "bytes": 355035,
+        "sha256": "a38e9a615b44591aa73b03eab8b471487de293ccb99ee2cb0a5239d3f714fdff"
+      }
+    ],
+    "rowsSha256": "267a4923ab6ba7fdf3f562666ede58a29048e50753e6287ad973e2959dc06928",
+    "queries": [
+      {
+        "cycle": 1,
+        "query": "Synthetic transaction 1",
+        "index": 1000,
+        "id": "csv-12f9557fa53aa130dccba906a804ff2b560d005b7b8dc5b7e20db18c04060a4a",
+        "merchant": "Synthetic transaction 1 row 01000"
+      },
+      {
+        "cycle": 3,
+        "query": "Synthetic transaction 3",
+        "index": 3000,
+        "id": "csv-afe541bcd308e9e4aa67f1a82c084ec26bfa0b6ebaf269dc081924919fdf5025",
+        "merchant": "Synthetic transaction 3 row 03000"
+      },
+      {
+        "cycle": 5,
+        "query": "Synthetic transaction 5",
+        "index": 5000,
+        "id": "csv-16b3acac4eeeffd12b8dfb7efd46609bb463dc7286ef5d41c1c4b7d87ad1afbb",
+        "merchant": "Synthetic transaction 5 row 05000"
+      },
+      {
+        "cycle": 7,
+        "query": "Synthetic transaction 7",
+        "index": 7000,
+        "id": "csv-bdddbdf9c3509b00d66bcf21cfe31dc4f69bd93c817eb5b4181ff5e9d99786aa",
+        "merchant": "Synthetic transaction 7 row 07000"
+      },
+      {
+        "cycle": 9,
+        "query": "Synthetic transaction 9",
+        "index": 9000,
+        "id": "csv-58803f38c85ade0ad8b224ac0474b7f0cc3535f30ed0c6369fbb76060aa24afd",
+        "merchant": "Synthetic transaction 9 row 09000"
+      },
+      {
+        "cycle": 11,
+        "query": "Synthetic transaction 11",
+        "index": 11000,
+        "id": "csv-ce702199390b6919b64405c32af2d77020d63786891f11e28b8ee5a94902a3c1",
+        "merchant": "Synthetic transaction 11 row 11000"
+      }
+    ],
+    "samples": [
+      {
+        "index": 0,
+        "date": "2026-11-06",
+        "merchant": "Synthetic transaction 0 row 00000",
+        "amountMinor": 123,
+        "currency": "USD",
+        "category": "Measurement",
+        "flow": "expense",
+        "pending": false,
+        "id": "csv-2f7632a8f1b9974f3b47b6e580f306a7507e10a5d65c2d989772f5d5024c499b",
+        "itemId": "csv-97a3cff38e8697179fb8a281",
+        "accountId": "csv-97a3cff38e8697179fb8a281-account"
+      },
+      {
+        "index": 9999,
+        "date": "2026-11-06",
+        "merchant": "Synthetic transaction 9 row 09999",
+        "amountMinor": 123,
+        "currency": "USD",
+        "category": "Measurement",
+        "flow": "expense",
+        "pending": false,
+        "id": "csv-8e627149df500eae2efb374247b4d9c1e8a6fdf635e9521bd6f7966076d1d659",
+        "itemId": "csv-97a3cff38e8697179fb8a281",
+        "accountId": "csv-97a3cff38e8697179fb8a281-account"
+      },
+      {
+        "index": 10000,
+        "date": "2026-11-06",
+        "merchant": "Synthetic transaction 10 row 10000",
+        "amountMinor": 123,
+        "currency": "USD",
+        "category": "Measurement",
+        "flow": "expense",
+        "pending": false,
+        "id": "csv-dd23446fbd4b297f002a98d3d6b2da4a250eae5ec1ba68cc13cc48fed098fb1b",
+        "itemId": "csv-97a3cff38e8697179fb8a281",
+        "accountId": "csv-97a3cff38e8697179fb8a281-account"
+      },
+      {
+        "index": 11000,
+        "date": "2026-11-06",
+        "merchant": "Synthetic transaction 11 row 11000",
+        "amountMinor": 123,
+        "currency": "USD",
+        "category": "Measurement",
+        "flow": "expense",
+        "pending": false,
+        "id": "csv-ce702199390b6919b64405c32af2d77020d63786891f11e28b8ee5a94902a3c1",
+        "itemId": "csv-97a3cff38e8697179fb8a281",
+        "accountId": "csv-97a3cff38e8697179fb8a281-account"
+      },
+      {
+        "index": 19999,
+        "date": "2026-11-06",
+        "merchant": "Synthetic transaction 19 row 19999",
+        "amountMinor": 123,
+        "currency": "USD",
+        "category": "Measurement",
+        "flow": "expense",
+        "pending": false,
+        "id": "csv-5afcc00a1e1ce253b28c0c44907fce4d1bc2590959a47e47e19f802fcf5002b2",
+        "itemId": "csv-97a3cff38e8697179fb8a281",
+        "accountId": "csv-97a3cff38e8697179fb8a281-account"
+      },
+      {
+        "index": 20000,
+        "date": "2026-11-06",
+        "merchant": "Synthetic transaction 20 row 20000",
+        "amountMinor": 123,
+        "currency": "USD",
+        "category": "Measurement",
+        "flow": "expense",
+        "pending": false,
+        "id": "csv-5a729b9f5ed946ee678b4a12a8f703a102b3ccd3086b4d5853b683149da34a5b",
+        "itemId": "csv-97a3cff38e8697179fb8a281",
+        "accountId": "csv-97a3cff38e8697179fb8a281-account"
+      },
+      {
+        "index": 24999,
+        "date": "2026-11-06",
+        "merchant": "Synthetic transaction 24 row 24999",
+        "amountMinor": 123,
+        "currency": "USD",
+        "category": "Measurement",
+        "flow": "expense",
+        "pending": false,
+        "id": "csv-905fcb80d52a6773de4311891c389f40f210f53e11e5a8b50a20ab15d5797ecf",
+        "itemId": "csv-97a3cff38e8697179fb8a281",
+        "accountId": "csv-97a3cff38e8697179fb8a281-account"
+      }
+    ],
+    "summary": {
+      "month": "2026-11",
+      "currency": "USD",
+      "income": 0,
+      "spending": 3075000,
+      "cashFlow": -3075000,
+      "assets": 0,
+      "debt": 0,
+      "netWorth": null,
+      "unknownBalances": 1,
+      "accountCount": 1,
+      "pending": 0,
+      "transactionCount": 25000,
+      "previousSpending": 0,
+      "categories": [
+        {
+          "category": "Measurement",
+          "amountMinor": 3075000,
+          "budgetMinor": null
+        }
+      ],
+      "months": [
+        {
+          "month": "2026-06",
+          "income": 0,
+          "spending": 0
+        },
+        {
+          "month": "2026-07",
+          "income": 0,
+          "spending": 0
+        },
+        {
+          "month": "2026-08",
+          "income": 0,
+          "spending": 0
+        },
+        {
+          "month": "2026-09",
+          "income": 0,
+          "spending": 0
+        },
+        {
+          "month": "2026-10",
+          "income": 0,
+          "spending": 0
+        },
+        {
+          "month": "2026-11",
+          "income": 0,
+          "spending": 3075000
+        }
+      ],
+      "recurring": [],
+      "possibleDuplicates": [],
+      "currencies": [
+        "USD"
+      ]
+    }
+  }
+}

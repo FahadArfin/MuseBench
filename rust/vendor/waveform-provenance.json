@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "features": [
+    "ogg",
+    "mkv",
+    "vorbis"
+  ],
+  "defaultFeatures": false,
+  "packages": [
+    {
+      "name": "symphonia",
+      "version": "0.5.5",
+      "archiveSha256": "5773a4c030a19d9bfaa090f49746ff35c75dfddfa700df7a5939d5e076a57039",
+      "archiveUrl": "https://static.crates.io/crates/symphonia/symphonia-0.5.5.crate",
+      "license": "MPL-2.0",
+      "vcs": {
+        "git": {
+          "sha1": "6d533f26150953a882a6a111ebd13f0abf7129d5"
+        },
+        "path_in_vcs": "symphonia"
+      },
+      "licenseSource": "https://raw.githubusercontent.com/pdeljanov/Symphonia/6d533f26150953a882a6a111ebd13f0abf7129d5/LICENSE",
+      "licenseSha256": "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30",
+      "licenseGitBlob": "f4bbcd200ad42bbb2fe2faf67e87e8619fafc17a",
+      "archiveMissingLicenseText": true,
+      "modified": false
+    },
+    {
+      "name": "symphonia-codec-vorbis",
+      "version": "0.5.5",
+      "archiveSha256": "f025837c309cd69ffef572750b4a2257b59552c5399a5e49707cc5b1b85d1c73",
+      "archiveUrl": "https://static.crates.io/crates/symphonia-codec-vorbis/symphonia-codec-vorbis-0.5.5.crate",
+      "license": "MPL-2.0",
+      "vcs": {
+        "git": {
+          "sha1": "6d533f26150953a882a6a111ebd13f0abf7129d5"
+        },
+        "path_in_vcs": "symphonia-codec-vorbis"
+      },
+      "licenseSource": "https://raw.githubusercontent.com/pdeljanov/Symphonia/6d533f26150953a882a6a111ebd13f0abf7129d5/LICENSE",
+      "licenseSha256": "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30",
+      "licenseGitBlob": "f4bbcd200ad42bbb2fe2faf67e87e8619fafc17a",
+      "archiveMissingLicenseText": true,
+      "modified": true,
+      "patchedFilesSha256": {
+        "src/codebook.rs": "77375f2c245b82df7d5533397ea530b8bc97199bc3a8c791aae5867327604b5f",
+        "src/lib.rs": "0f3048fa283688d86807c666a2dcb8cde53e6cb843e296489e63a8d19356659e"
+      }
+    },
+    {
+      "name": "symphonia-core",
+      "version": "0.5.5",
+      "archiveSha256": "ea00cc4f79b7f6bb7ff87eddc065a1066f3a43fe1875979056672c9ef948c2af",
+      "archiveUrl": "https://static.crates.io/crates/symphonia-core/symphonia-core-0.5.5.crate",
+      "license": "MPL-2.0",
+      "vcs": {
+        "git": {
+          "sha1": "6d533f26150953a882a6a111ebd13f0abf7129d5"
+        },
+        "path_in_vcs": "symphonia-core"
+      },
+      "licenseSource": "https://raw.githubusercontent.com/pdeljanov/Symphonia/6d533f26150953a882a6a111ebd13f0abf7129d5/LICENSE",
+      "licenseSha256": "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30",
+      "licenseGitBlob": "f4bbcd200ad42bbb2fe2faf67e87e8619fafc17a",
+      "archiveMissingLicenseText": true,
+      "modified": true,
+      "patchedFilesSha256": {
+        "src/io/bit.rs": "0ac70bac48f78f17cbbeace90444f95e23beb263d8413dac12cb5ac6a571773d",
+        "src/io/mod.rs": "b996ff02098c4487a433a205e289cba216c019c65f8731bdb98d573ef21a4b61"
+      }
+    },
+    {
+      "name": "symphonia-format-mkv",
+      "version": "0.5.5",
+      "archiveSha256": "122d786d2c43a49beb6f397551b4a050d8229eaa54c7ddf9ee4b98899b8742d0",
+      "archiveUrl": "https://static.crates.io/crates/symphonia-format-mkv/symphonia-format-mkv-0.5.5.crate",
+      "license": "MPL-2.0",
+      "vcs": {
+        "git": {
+          "sha1": "6d533f26150953a882a6a111ebd13f0abf7129d5"
+        },
+        "path_in_vcs": "symphonia-format-mkv"
+      },
+      "licenseSource": "https://raw.githubusercontent.com/pdeljanov/Symphonia/6d533f26150953a882a6a111ebd13f0abf7129d5/LICENSE",
+      "licenseSha256": "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30",
+      "licenseGitBlob": "f4bbcd200ad42bbb2fe2faf67e87e8619fafc17a",
+      "archiveMissingLicenseText": true,
+      "modified": true,
+      "patchedFilesSha256": {
+        "src/demuxer.rs": "468a16087e721d0f70d95b0b447ed62219ac861a0ceb430147f321a7d0bb4203",
+        "src/ebml.rs": "b3a5202278f4385f551436fe5f777cf7daa1c7fd0c0880c41551d1aea4c2c7d6",
+        "src/lacing.rs": "dafe0eec7abc9fd94293482226cbf0705f2b948cefcc29f89be1b5775e7b90eb",
+        "src/segment.rs": "f9421f9abdc1cf0e42563c048f781449de7656b8aec8335acad54814dcfb4704"
+      }
+    },
+    {
+      "name": "symphonia-format-ogg",
+      "version": "0.5.5",
+      "archiveSha256": "2b4955c67c1ed3aa8ae8428d04ca8397fbef6a19b2b051e73b5da8b1435639cb",
+      "archiveUrl": "https://static.crates.io/crates/symphonia-format-ogg/symphonia-format-ogg-0.5.5.crate",
+      "license": "MPL-2.0",
+      "vcs": {
+        "git": {
+          "sha1": "6d533f26150953a882a6a111ebd13f0abf7129d5"
+        },
+        "path_in_vcs": "symphonia-format-ogg"
+      },
+      "licenseSource": "https://raw.githubusercontent.com/pdeljanov/Symphonia/6d533f26150953a882a6a111ebd13f0abf7129d5/LICENSE",
+      "licenseSha256": "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30",
+      "licenseGitBlob": "f4bbcd200ad42bbb2fe2faf67e87e8619fafc17a",
+      "archiveMissingLicenseText": true,
+      "modified": true,
+      "patchedFilesSha256": {
+        "src/demuxer.rs": "d30b52f95fdee7c39bc97540196a490f01c4f40036a78c02258733195a1dfb28",
+        "src/logical.rs": "43670e4ce5a10ebe0beb26e42bb6adb2467295a5af813597e1d6c2d0ccafe599",
+        "src/mappings/vorbis.rs": "a2ee3068fa06da4df2466fc5ed4d235cf9c0e730801148f221bd557b3be8cc3e"
+      }
+    },
+    {
+      "name": "symphonia-metadata",
+      "version": "0.5.5",
+      "archiveSha256": "36306ff42b9ffe6e5afc99d49e121e0bd62fe79b9db7b9681d48e29fa19e6b16",
+      "archiveUrl": "https://static.crates.io/crates/symphonia-metadata/symphonia-metadata-0.5.5.crate",
+      "license": "MPL-2.0",
+      "vcs": {
+        "git": {
+          "sha1": "6d533f26150953a882a6a111ebd13f0abf7129d5"
+        },
+        "path_in_vcs": "symphonia-metadata"
+      },
+      "licenseSource": "https://raw.githubusercontent.com/pdeljanov/Symphonia/6d533f26150953a882a6a111ebd13f0abf7129d5/LICENSE",
+      "licenseSha256": "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30",
+      "licenseGitBlob": "f4bbcd200ad42bbb2fe2faf67e87e8619fafc17a",
+      "archiveMissingLicenseText": true,
+      "modified": false
+    },
+    {
+      "name": "symphonia-utils-xiph",
+      "version": "0.5.5",
+      "archiveSha256": "ee27c85ab799a338446b68eec77abf42e1a6f1bb490656e121c6e27bfbab9f16",
+      "archiveUrl": "https://static.crates.io/crates/symphonia-utils-xiph/symphonia-utils-xiph-0.5.5.crate",
+      "license": "MPL-2.0",
+      "vcs": {
+        "git": {
+          "sha1": "6d533f26150953a882a6a111ebd13f0abf7129d5"
+        },
+        "path_in_vcs": "symphonia-utils-xiph"
+      },
+      "licenseSource": "https://raw.githubusercontent.com/pdeljanov/Symphonia/6d533f26150953a882a6a111ebd13f0abf7129d5/LICENSE",
+      "licenseSha256": "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30",
+      "licenseGitBlob": "f4bbcd200ad42bbb2fe2faf67e87e8619fafc17a",
+      "archiveMissingLicenseText": true,
+      "modified": false
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "version": 2,
+  "id": "eb3ac3e9-9531-49f6-8c9f-44e1eef5f620",
+  "kind": "video",
+  "title": "Golden video café",
+  "revision": 0,
+  "createdAt": "2026-11-06T00:00:00.000Z",
+  "updatedAt": "2026-11-06T00:00:00.000Z",
+  "assets": [
+    {
+      "id": "visual",
+      "hash": "92d5e01adfe40d0360a8dbc16e31ac61ba80bd7ecd05693fc7e6af8f1aaec56b",
+      "name": "transparency.png",
+      "mediaType": "image/png",
+      "bytes": 101,
+      "storageRef": "assets/transparency.png",
+      "origin": "import",
+      "width": 32,
+      "height": 24
+    },
+    {
+      "id": "tone",
+      "hash": "af6d351ebb501dff7a6b053de2b357ef5f873c4962738d7a7fc5c4cd19b98bdc",
+      "name": "tone.wav",
+      "mediaType": "audio/wav",
+      "bytes": 16044,
+      "storageRef": "assets/tone.wav",
+      "origin": "import"
+    }
+  ],
+  "data": {
+    "width": 320,
+    "height": 180,
+    "timebase": 30000,
+    "frameRate": {
+      "numerator": 30,
+      "denominator": 1
+    },
+    "tracks": [
+      {
+        "id": "video-object-1",
+        "name": "Video 1",
+        "type": "video",
+        "muted": false,
+        "locked": false,
+        "gain": 1,
+        "clips": [
+          {
+            "id": "picture",
+            "kind": "image",
+            "start": 0,
+            "duration": 30000,
+            "sourceIn": 0,
+            "speed": 1,
+            "assetId": "visual",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotation": 0,
+              "fit": "contain",
+              "crop": {
+                "left": 0,
+                "top": 0,
+                "right": 0,
+                "bottom": 0
+              }
+            },
+            "audio": {
+              "gain": 1,
+              "muted": false,
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            "transition": {
+              "type": "cut",
+              "duration": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "video-object-2",
+        "name": "Audio 1",
+        "type": "audio",
+        "muted": false,
+        "locked": false,
+        "gain": 1,
+        "clips": [
+          {
+            "id": "sound",
+            "kind": "audio",
+            "start": 0,
+            "duration": 30000,
+            "sourceIn": 0,
+            "speed": 1,
+            "assetId": "tone",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotation": 0,
+              "fit": "contain",
+              "crop": {
+                "left": 0,
+                "top": 0,
+                "right": 0,
+                "bottom": 0
+              }
+            },
+            "audio": {
+              "gain": 1,
+              "muted": false,
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            "transition": {
+              "type": "cut",
+              "duration": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "video-object-3",
+        "name": "Titles",
+        "type": "text",
+        "muted": false,
+        "locked": false,
+        "gain": 1,
+        "clips": []
+      }
+    ],
+    "captions": [
+      {
+        "id": "caption",
+        "start": 0,
+        "end": 30000,
+        "text": "Golden caption café",
+        "style": {
+          "fontSize": 24,
+          "color": "#ffffff",
+          "background": "#000000",
+          "position": "bottom",
+          "safeArea": 0.1
+        }
+      }
+    ],
+    "storyboard": []
+  }
+}

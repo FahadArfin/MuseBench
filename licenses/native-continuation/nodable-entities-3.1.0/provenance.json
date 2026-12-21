@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "name": "@nodable/entities",
+  "version": "3.1.0",
+  "gitHead": "ac48e7ea591da372be023a481875c747535812b3",
+  "integrity": "sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==",
+  "repository": "https://github.com/nodable/val-parsers",
+  "sourcePackage": "Entity/package.json",
+  "license": "LICENSE",
+  "records": [
+    {
+      "path": "registry.json",
+      "url": "https://registry.npmjs.org/@nodable/entities/3.1.0",
+      "bytes": 2200,
+      "sha256": "cd4da47c204cb1f8e78e8e1d779df058edd1c079a3beac2d464e8ae37ad1ba8a"
+    },
+    {
+      "path": "tree.json",
+      "url": "https://api.github.com/repos/nodable/val-parsers/git/trees/ac48e7ea591da372be023a481875c747535812b3?recursive=1",
+      "bytes": 6121,
+      "sha256": "10c49f7c9010cabd1363e4a5dfa8499d8424c1b9e7ba5d7b80ca2f18f95bf0e2"
+    },
+    {
+      "path": "upstream-package.json",
+      "url": "https://raw.githubusercontent.com/nodable/val-parsers/ac48e7ea591da372be023a481875c747535812b3/Entity/package.json",
+      "bytes": 1270,
+      "sha256": "548526ce0e1cad9ffe904fba19067013c9fea336eafd3cd52a337ec44406c9ed"
+    },
+    {
+      "path": "LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/nodable/val-parsers/ac48e7ea591da372be023a481875c747535812b3/LICENSE",
+      "bytes": 1064,
+      "sha256": "750cb3fb6362804957ef52caaf9b5c824015be44d494637330d7cd8834d31d40"
+    }
+  ],
+  "sourceVersionDisclosure": "Registry version 3.1.0 points to gitHead whose Entity/package.json says 3.0.0. All seven shipped src files match that exact tree by Git blob SHA1; version text alone is not used as source evidence.",
+  "publisherAuthenticated": false
+}

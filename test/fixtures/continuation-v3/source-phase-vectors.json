@@ -1,0 +1,217 @@
+{
+  "scope": "deterministic source recipe only; no runtime measurement or presentation evidence",
+  "policy": {
+    "schemaVersion": 1,
+    "id": "code-source-v3-guard4-cadence250-policy-1",
+    "measurementContractId": "continuation-measurement-v3-contract-2",
+    "baseCorpusHashes": {
+      "messages": "29cd0b7a10338b3fc636540b9eebc39bcfa015c2dd25bb1ffa6789ed97a64bd6",
+      "streams": "77689f04f929c002d889638fe190334ddf91a5681066e10c1355505021a76c6b"
+    },
+    "streamIds": [
+      "fixture-stream-0",
+      "fixture-stream-1",
+      "fixture-stream-2",
+      "fixture-stream-3"
+    ],
+    "recipe": {
+      "baseEventsPerStream": 1200,
+      "tailEventsPerStream": 40,
+      "eventIntervalMs": 100,
+      "streamStaggerMs": 17,
+      "tailStartMs": 120000,
+      "tailTextTemplate": "\nV3 guard stream {stream} chunk {index} 🧭\n",
+      "tailSha256": "a36fdeb6972a9b41f2b08f6a2c6dc16521f10b0bbaefff09ef3c529bf6be34fa",
+      "combinedStreamSha256": [
+        "f7a4f7a0343e6ca0729fc261434c8683eb17fe3bd28771a15a0b300460c6994e",
+        "4cb45a8fad9f8efdee909a97a880cb0e7cb57a6577935e9849cf92d26cc89519",
+        "acfdc03baa250d9a7458df6cf1f4fc527cd602ec91040cf8c9b985639bef69d9",
+        "d4c1ac5b18b6018f70eb5321a51230c66687b1ad027e69bd3c9832fd93794f66"
+      ],
+      "combinedStreamsSha256": "b32955ab52780ce9151926a3a1670810d0bddc892c6c75cb12ffc996340edcc2"
+    },
+    "sourceDurationByUiMs": {
+      "30000": 34000,
+      "120000": 124000
+    },
+    "limits": {
+      "maxProgressGapMs": 250,
+      "uiStartedByMs": 2000,
+      "uiEndAllowanceMs": 3000,
+      "phaseObservationAllowanceMs": 5000,
+      "closeDrainMs": 5000
+    },
+    "requirements": {
+      "causalIntervalContainment": true,
+      "exclusiveSourceOwner": true,
+      "activeAfterAllFourBodies": true,
+      "oneShotSourceOrigin": true,
+      "noCatchUpAfterMissedGap": true
+    },
+    "execution": {
+      "enabled": false,
+      "scope": "source-recipe-only"
+    }
+  },
+  "policySha256": "f179b320c2c24052d9c7e3067499f7e7c5393dcf3874b994082372ccf377ebe3",
+  "baseStreamsSha256": "77689f04f929c002d889638fe190334ddf91a5681066e10c1355505021a76c6b",
+  "combinedStreamSha256": [
+    "f7a4f7a0343e6ca0729fc261434c8683eb17fe3bd28771a15a0b300460c6994e",
+    "4cb45a8fad9f8efdee909a97a880cb0e7cb57a6577935e9849cf92d26cc89519",
+    "acfdc03baa250d9a7458df6cf1f4fc527cd602ec91040cf8c9b985639bef69d9",
+    "d4c1ac5b18b6018f70eb5321a51230c66687b1ad027e69bd3c9832fd93794f66"
+  ],
+  "combinedStreamsSha256": "b32955ab52780ce9151926a3a1670810d0bddc892c6c75cb12ffc996340edcc2",
+  "boundaries": [
+    {
+      "atMs": 0,
+      "streams": [
+        {
+          "chunks": 1,
+          "bytes": 53,
+          "sha256": "ae73ae97af17c2afa85a21f3ec30ec870a28695ba218e9a1da7bc2ba0cd446a0"
+        },
+        {
+          "chunks": 0,
+          "bytes": 19,
+          "sha256": "21f033eafa59aaad3628b02e2bb0c4553f640441832259679168822b02bbc38f"
+        },
+        {
+          "chunks": 0,
+          "bytes": 19,
+          "sha256": "d09e01d89275956ae9492d9a376d1c0feb71f137c0b1f35e0ca2bd0793846302"
+        },
+        {
+          "chunks": 0,
+          "bytes": 19,
+          "sha256": "b6bc8348e6a0a0798edc5ec9dd65b29ff9296650116f29fe7ac93764821d77da"
+        }
+      ]
+    },
+    {
+      "atMs": 100,
+      "streams": [
+        {
+          "chunks": 2,
+          "bytes": 62,
+          "sha256": "003e49c67495cb1f0fd11a791d36220690fb337d2e493f8275bbf365b036fceb"
+        },
+        {
+          "chunks": 1,
+          "bytes": 81,
+          "sha256": "7f17d055f8d82d1ac396da7ad28901d94d2decca0a0f9ed7fde92c0b97b6bd18"
+        },
+        {
+          "chunks": 1,
+          "bytes": 81,
+          "sha256": "d5ca490deef9dcad9e7b92e5588de974105c15306a32c383c40446fa814a7567"
+        },
+        {
+          "chunks": 1,
+          "bytes": 126,
+          "sha256": "9800702482237528260fd37836a6b840cffd94f91c89041f8411b34021ac493d"
+        }
+      ]
+    },
+    {
+      "atMs": 30000,
+      "streams": [
+        {
+          "chunks": 301,
+          "bytes": 3911,
+          "sha256": "1ef344a2b4d728ef36e0f6421244ba282e3b205c43a1ac76d5076671722a46df"
+        },
+        {
+          "chunks": 300,
+          "bytes": 3877,
+          "sha256": "3ff4daece3a4e8c87567872683d76386391d872f5869b033b6e4726aaf544785"
+        },
+        {
+          "chunks": 300,
+          "bytes": 3877,
+          "sha256": "16f3c01779c0e4bc9b98bc91c4c4f83414893b93ace39f92868109f0fca232aa"
+        },
+        {
+          "chunks": 300,
+          "bytes": 3877,
+          "sha256": "40a8e9fe33c00c0c28a3d4a29b97a66215e2b90960a06adf23da7f330193139f"
+        }
+      ]
+    },
+    {
+      "atMs": 34000,
+      "streams": [
+        {
+          "chunks": 341,
+          "bytes": 4402,
+          "sha256": "155da9b34ba414b61657a56db4d8e69eaffe746c3386a12ed29e7d8c8286c8ab"
+        },
+        {
+          "chunks": 340,
+          "bytes": 4419,
+          "sha256": "37eefb5715e600f1c3df15c16c45a57336ab387514c87f0e540eb0e29e0cad99"
+        },
+        {
+          "chunks": 340,
+          "bytes": 4464,
+          "sha256": "dca1ba8bda0041bfa655ec4d70b22d65eb22b630f79896dfa7c2d68b390ee3e7"
+        },
+        {
+          "chunks": 340,
+          "bytes": 4436,
+          "sha256": "b38cf694011399935e8b3a76bb8bd80109794349d71c0a49f20e9874f74e19d4"
+        }
+      ]
+    },
+    {
+      "atMs": 120000,
+      "streams": [
+        {
+          "chunks": 1201,
+          "bytes": 15990,
+          "sha256": "39fe22316d1615e5d38ebb5e798011f9ee44e2c23e611491870246048bb1a652"
+        },
+        {
+          "chunks": 1200,
+          "bytes": 15958,
+          "sha256": "fcc92a7e7051c8f0dfc5e18cf385d0837949b6cf52376577c8a7bedf43d80670"
+        },
+        {
+          "chunks": 1200,
+          "bytes": 15958,
+          "sha256": "15ebc3573b2967d540ec67773adc8fe40fcf0d2fcd9c9bfbfd9bba6ad9c3bc8b"
+        },
+        {
+          "chunks": 1200,
+          "bytes": 15958,
+          "sha256": "d2d32c25cc349c5b07149b1783c97ae9d7db7c34bb6342dc69b37eb72b453bd6"
+        }
+      ]
+    },
+    {
+      "atMs": 124000,
+      "streams": [
+        {
+          "chunks": 1240,
+          "bytes": 17268,
+          "sha256": "5477ed0b2de9d8910770cb1602267a51513a4d9416d3bb825806975c67ac5857"
+        },
+        {
+          "chunks": 1240,
+          "bytes": 17268,
+          "sha256": "3f8a93b41b4391529fef1f3467f0bf08137104773c3e3a9b17053da1f25fc531"
+        },
+        {
+          "chunks": 1240,
+          "bytes": 17268,
+          "sha256": "c4dafa05fcc07a7d068f18039783bf8a0585284b419473ec8379d2b9c2a0e308"
+        },
+        {
+          "chunks": 1240,
+          "bytes": 17268,
+          "sha256": "707b3b915010e9ab38f3cd58feac0d0f9eecaeee7411fa14547090fac8628483"
+        }
+      ]
+    }
+  ]
+}

@@ -18,9 +18,24 @@ export function createDraftStore(db,legacyDrafts={}){
   });
  }
  const rows=db.prepare('SELECT draft_key,json FROM code_drafts');
+ const select=db.prepare('SELECT json FROM code_drafts WHERE draft_key=?');
+ const readRaw=key=>select.get(key)?.json??null;
  const upsert=db.prepare('INSERT INTO code_drafts(draft_key,json) VALUES(?,?) ON CONFLICT(draft_key) DO UPDATE SET json=excluded.json');
  const remove=db.prepare('DELETE FROM code_drafts WHERE draft_key=?');
  return{
+  capture(key,previous){
+   const raw=readRaw(key);
+   if(JSON.stringify(raw===null?null:JSON.parse(raw))!==JSON.stringify(previous))throw Object.assign(Error('Stored draft changed.'),{code:'conflict'});
+   return raw;
+  },
+  writePrepared(key,expected,next,begin){
+   return atomic(()=>{
+    if(readRaw(key)!==expected)throw Object.assign(Error('Stored draft changed.'),{code:'conflict'});
+    begin?.();
+    if(next===null)remove.run(key);else upsert.run(key,next);
+    if(readRaw(key)!==next)throw Error('Draft storage could not confirm the edit.');
+   });
+  },
   read:()=>Object.fromEntries(rows.all().map(row=>[row.draft_key,JSON.parse(row.json)])),
   write(key,value){if(value===null)remove.run(key);else upsert.run(key,JSON.stringify(value));},
   sync(drafts){

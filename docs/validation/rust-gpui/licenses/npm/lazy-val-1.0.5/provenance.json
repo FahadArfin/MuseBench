@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "package": "lazy-val",
+  "version": "1.0.5",
+  "gitHead": "b69ad4119f1b19bdab13c61ee2fcc88d46b89071",
+  "integrity": "sha512-0/BnGCCfyUMkBpeDgWihanIAF9JmZhHBgUhEqzvf+adhNGLoP6TaiI5oF8oyb3I45P+PcnrqihSf01M0l0G5+Q==",
+  "upstreamTreeOmitsLicenseText": true,
+  "npmArchiveOmitsLicenseText": true,
+  "declaredSpdx": "MIT",
+  "declaredAuthor": "Vladimir Krivosheev",
+  "canonicalTextRole": "standard-SPDX-reference-not-publisher-provided-text",
+  "copyrightStatement": "not supplied; no copyright holder or year invented",
+  "publisherAuthenticated": false,
+  "publicationLicenseClearance": false,
+  "scope": "local-continuation-comparison-only",
+  "installedArchiveFiles": [
+    {
+      "path": "out/main.d.ts",
+      "bytes": 173,
+      "sha256": "e4bd94e97e08af3a3b8a6b2e85c6b93a690f572c1bffca113681ee7390f53411"
+    },
+    {
+      "path": "out/main.js",
+      "bytes": 605,
+      "sha256": "358fa8cba70c9140edafa85c0b7b25c7261939480186167e6b3440905f5b47da"
+    },
+    {
+      "path": "out/main.js.map",
+      "bytes": 1156,
+      "sha256": "aa3e70f08a0ce115832e5324c4b96aa1475a3b8b36728f50091ebd22aa0f6646"
+    },
+    {
+      "path": "package.json",
+      "bytes": 491,
+      "sha256": "a5096f95098452cf6fe5c8ac9be8f13f59ab7c9f605ba5ef92c91b2c505744f0"
+    },
+    {
+      "path": "readme.md",
+      "bytes": 158,
+      "sha256": "87dd77cd27b045ab279f6f2c99acedaeec6b7c92e296a354bb2687b9f2965438"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "id": "8376e721-6f65-4a61-8079-533bad8cf79e",
+  "kind": "document",
+  "title": "Golden document café",
+  "revision": 0,
+  "createdAt": "2026-11-06T00:00:00.000Z",
+  "updatedAt": "2026-11-06T00:00:00.000Z",
+  "assets": [],
+  "data": {
+    "page": {
+      "width": 595.28,
+      "height": 841.89,
+      "marginTop": 54,
+      "marginRight": 54,
+      "marginBottom": 54,
+      "marginLeft": 54,
+      "header": "",
+      "footer": "",
+      "pageNumbers": true
+    },
+    "blocks": [
+      {
+        "id": "paragraph",
+        "type": "paragraph",
+        "runs": [
+          {
+            "text": "Golden source café",
+            "bold": true
+          }
+        ]
+      },
+      {
+        "id": "table",
+        "type": "table",
+        "columns": [
+          "Item",
+          "Amount"
+        ],
+        "rows": [
+          [
+            "Synthetic",
+            "42"
+          ]
+        ]
+      }
+    ]
+  }
+}

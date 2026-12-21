@@ -1,0 +1,64 @@
+{
+  "version": 2,
+  "id": "golden-design",
+  "kind": "design",
+  "title": "Golden design café",
+  "revision": 0,
+  "createdAt": "2026-11-06T00:00:00.000Z",
+  "updatedAt": "2026-11-06T00:00:00.000Z",
+  "assets": [
+    {
+      "id": "visual",
+      "hash": "09701c4951d3fc087417e5703605f261267e914afb935f47d453a67d58258a4c",
+      "name": "transparency.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 145,
+      "storageRef": "assets/transparency.svg",
+      "origin": "import"
+    }
+  ],
+  "data": {
+    "artboards": [
+      {
+        "id": "design-object-1",
+        "name": "Artboard 1",
+        "width": 400,
+        "height": 300,
+        "background": "#ffffff",
+        "nodes": [
+          {
+            "id": "editable-text",
+            "type": "text",
+            "x": 20,
+            "y": 20,
+            "width": 200,
+            "height": 80,
+            "rotation": 0,
+            "opacity": 1,
+            "locked": false,
+            "hidden": false,
+            "text": "Golden source café",
+            "style": {
+              "color": "#123456",
+              "fontSize": 24,
+              "fontFamily": "MuseBenchDeliberatelyMissingFont"
+            }
+          },
+          {
+            "id": "editable-image",
+            "type": "image",
+            "x": 100,
+            "y": 140,
+            "width": 64,
+            "height": 48,
+            "rotation": 0,
+            "opacity": 1,
+            "locked": false,
+            "hidden": false,
+            "assetId": "visual"
+          }
+        ]
+      }
+    ]
+  }
+}

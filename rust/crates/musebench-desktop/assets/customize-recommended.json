@@ -1,0 +1,2434 @@
+[
+ {
+  "id": "skill:openai/skills:gh-fix-ci",
+  "kind": "skills",
+  "title": "gh-fix-ci",
+  "description": "Diagnose failing GitHub Actions checks and plan a focused fix.",
+  "summary": "Diagnose failing GitHub Actions checks and plan a focused fix.",
+  "publisher": "openai",
+  "category": "developer-tools",
+  "tags": [
+   "github",
+   "ci",
+   "pull requests"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public instructions only. Requires the tools and dependencies named by the skill; Codex-specific capabilities are not supplied by MuseBench.",
+  "popular": true
+ },
+ {
+  "id": "skill:openai/skills:gh-address-comments",
+  "kind": "skills",
+  "title": "gh-address-comments",
+  "description": "Turn GitHub pull request feedback into concrete code changes.",
+  "summary": "Turn GitHub pull request feedback into concrete code changes.",
+  "publisher": "openai",
+  "category": "developer-tools",
+  "tags": [
+   "github",
+   "review",
+   "pull requests"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public instructions only. Requires the tools and dependencies named by the skill; Codex-specific capabilities are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:openai/skills:security-best-practices",
+  "kind": "skills",
+  "title": "security-best-practices",
+  "description": "Review supported languages for security weaknesses and safer defaults.",
+  "summary": "Review supported languages for security weaknesses and safer defaults.",
+  "publisher": "openai",
+  "category": "developer-tools",
+  "tags": [
+   "security",
+   "review"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public instructions only. Requires the tools and dependencies named by the skill; Codex-specific capabilities are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:openai/skills:security-threat-model",
+  "kind": "skills",
+  "title": "security-threat-model",
+  "description": "Map a repository’s trust boundaries, threats and mitigations.",
+  "summary": "Map a repository’s trust boundaries, threats and mitigations.",
+  "publisher": "openai",
+  "category": "developer-tools",
+  "tags": [
+   "security",
+   "architecture"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public instructions only. Requires the tools and dependencies named by the skill; Codex-specific capabilities are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:openai/skills:security-ownership-map",
+  "kind": "skills",
+  "title": "security-ownership-map",
+  "description": "Analyze code ownership and security-sensitive changes.",
+  "summary": "Analyze code ownership and security-sensitive changes.",
+  "publisher": "openai",
+  "category": "developer-tools",
+  "tags": [
+   "security",
+   "git",
+   "ownership"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public instructions only. Requires the tools and dependencies named by the skill; Codex-specific capabilities are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:openai/skills:playwright",
+  "kind": "skills",
+  "title": "playwright",
+  "description": "Automate and inspect browser interactions.",
+  "summary": "Automate and inspect browser interactions.",
+  "publisher": "openai",
+  "category": "developer-tools",
+  "tags": [
+   "browser",
+   "testing",
+   "automation"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Upstream requires Bash and a CODEX_HOME skill wrapper path. Adapt and validate these prerequisites for MuseBench before use.",
+  "popular": false
+ },
+ {
+  "id": "skill:openai/skills:pdf",
+  "kind": "skills",
+  "title": "pdf",
+  "description": "Read, create and inspect PDF documents with local tools.",
+  "summary": "Read, create and inspect PDF documents with local tools.",
+  "publisher": "openai",
+  "category": "documents",
+  "tags": [
+   "pdf",
+   "documents",
+   "python"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public instructions only. Requires the tools and dependencies named by the skill; Codex-specific capabilities are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:openai/skills:aspnet-core",
+  "kind": "skills",
+  "title": "aspnet-core",
+  "description": "Build and review ASP.NET Core web applications.",
+  "summary": "Build and review ASP.NET Core web applications.",
+  "publisher": "openai",
+  "category": "developer-tools",
+  "tags": [
+   "dotnet",
+   "csharp",
+   "web"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public instructions only. Requires the tools and dependencies named by the skill; Codex-specific capabilities are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:openai/skills:winui-app",
+  "kind": "skills",
+  "title": "winui-app",
+  "description": "Build native Windows interfaces with WinUI.",
+  "summary": "Build native Windows interfaces with WinUI.",
+  "publisher": "openai",
+  "category": "developer-tools",
+  "tags": [
+   "windows",
+   "winui",
+   "dotnet"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public instructions only. Requires the tools and dependencies named by the skill; Codex-specific capabilities are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "setup:openai:hatch-pet",
+  "kind": "skills",
+  "title": "hatch-pet",
+  "description": "Codex-specific workflow requiring host capabilities beyond portable skill instructions.",
+  "summary": "Codex-specific workflow requiring host capabilities beyond portable skill instructions.",
+  "publisher": "OpenAI",
+  "category": "workflows",
+  "tags": [
+   "skills"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Requires Codex-specific tools or account features. View upstream instructions; automatic installation is unavailable.",
+  "popular": false
+ },
+ {
+  "id": "setup:openai:define-goal",
+  "kind": "skills",
+  "title": "define-goal",
+  "description": "Codex-specific workflow requiring host capabilities beyond portable skill instructions.",
+  "summary": "Codex-specific workflow requiring host capabilities beyond portable skill instructions.",
+  "publisher": "OpenAI",
+  "category": "workflows",
+  "tags": [
+   "skills"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Requires Codex-specific tools or account features. View upstream instructions; automatic installation is unavailable.",
+  "popular": false
+ },
+ {
+  "id": "setup:openai:migrate-to-codex",
+  "kind": "skills",
+  "title": "migrate-to-codex",
+  "description": "Codex-specific workflow requiring host capabilities beyond portable skill instructions.",
+  "summary": "Codex-specific workflow requiring host capabilities beyond portable skill instructions.",
+  "publisher": "OpenAI",
+  "category": "workflows",
+  "tags": [
+   "skills"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Requires Codex-specific tools or account features. View upstream instructions; automatic installation is unavailable.",
+  "popular": false
+ },
+ {
+  "id": "skill:anthropics/skills:frontend-design",
+  "kind": "skills",
+  "title": "frontend-design",
+  "description": "Create distinctive, polished interfaces for web applications.",
+  "summary": "Create distinctive, polished interfaces for web applications.",
+  "publisher": "anthropics",
+  "category": "design",
+  "tags": [
+   "frontend",
+   "design",
+   "web"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": true
+ },
+ {
+  "id": "skill:anthropics/skills:webapp-testing",
+  "kind": "skills",
+  "title": "webapp-testing",
+  "description": "Exercise local web apps and inspect browser behavior.",
+  "summary": "Exercise local web apps and inspect browser behavior.",
+  "publisher": "anthropics",
+  "category": "developer-tools",
+  "tags": [
+   "browser",
+   "testing"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": true
+ },
+ {
+  "id": "skill:anthropics/skills:mcp-builder",
+  "kind": "skills",
+  "title": "mcp-builder",
+  "description": "Design and build Model Context Protocol servers.",
+  "summary": "Design and build Model Context Protocol servers.",
+  "publisher": "anthropics",
+  "category": "developer-tools",
+  "tags": [
+   "mcp",
+   "tools",
+   "api"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:anthropics/skills:doc-coauthoring",
+  "kind": "skills",
+  "title": "doc-coauthoring",
+  "description": "Develop structured documents through an iterative writing workflow.",
+  "summary": "Develop structured documents through an iterative writing workflow.",
+  "publisher": "anthropics",
+  "category": "documents",
+  "tags": [
+   "writing",
+   "documentation"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": true
+ },
+ {
+  "id": "skill:anthropics/skills:pdf",
+  "kind": "skills",
+  "title": "pdf",
+  "description": "Read, create and inspect PDF documents with local tools.",
+  "summary": "Read, create and inspect PDF documents with local tools.",
+  "publisher": "anthropics",
+  "category": "documents",
+  "tags": [
+   "pdf",
+   "documents",
+   "python"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:anthropics/skills:docx",
+  "kind": "skills",
+  "title": "docx",
+  "description": "Create and edit Word documents with formatting intact.",
+  "summary": "Create and edit Word documents with formatting intact.",
+  "publisher": "anthropics",
+  "category": "documents",
+  "tags": [
+   "word",
+   "documents"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": true
+ },
+ {
+  "id": "skill:anthropics/skills:pptx",
+  "kind": "skills",
+  "title": "pptx",
+  "description": "Create and edit presentation slides and layouts.",
+  "summary": "Create and edit presentation slides and layouts.",
+  "publisher": "anthropics",
+  "category": "documents",
+  "tags": [
+   "powerpoint",
+   "slides"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": true
+ },
+ {
+  "id": "skill:anthropics/skills:xlsx",
+  "kind": "skills",
+  "title": "xlsx",
+  "description": "Build and edit spreadsheets with formulas and formatting.",
+  "summary": "Build and edit spreadsheets with formulas and formatting.",
+  "publisher": "anthropics",
+  "category": "documents",
+  "tags": [
+   "excel",
+   "spreadsheets"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": true
+ },
+ {
+  "id": "skill:anthropics/skills:internal-comms",
+  "kind": "skills",
+  "title": "internal-comms",
+  "description": "Draft internal updates, announcements and team communications.",
+  "summary": "Draft internal updates, announcements and team communications.",
+  "publisher": "anthropics",
+  "category": "documents",
+  "tags": [
+   "communication",
+   "writing"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:vercel-labs/agent-skills:react-best-practices",
+  "kind": "skills",
+  "title": "react-best-practices",
+  "description": "Improve React and Next.js performance with practical review guidance.",
+  "summary": "Improve React and Next.js performance with practical review guidance.",
+  "publisher": "vercel-labs",
+  "category": "developer-tools",
+  "tags": [
+   "react",
+   "nextjs",
+   "frontend"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": true
+ },
+ {
+  "id": "skill:vercel-labs/agent-skills:composition-patterns",
+  "kind": "skills",
+  "title": "composition-patterns",
+  "description": "Design flexible React components with clear composition patterns.",
+  "summary": "Design flexible React components with clear composition patterns.",
+  "publisher": "vercel-labs",
+  "category": "developer-tools",
+  "tags": [
+   "react",
+   "components",
+   "frontend"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:vercel-labs/agent-skills:react-native-skills",
+  "kind": "skills",
+  "title": "react-native-skills",
+  "description": "Build performant React Native screens and interactions.",
+  "summary": "Build performant React Native screens and interactions.",
+  "publisher": "vercel-labs",
+  "category": "developer-tools",
+  "tags": [
+   "react-native",
+   "mobile"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:vercel-labs/agent-skills:web-design-guidelines",
+  "kind": "skills",
+  "title": "web-design-guidelines",
+  "description": "Review web interfaces for accessibility and usability.",
+  "summary": "Review web interfaces for accessibility and usability.",
+  "publisher": "vercel-labs",
+  "category": "design",
+  "tags": [
+   "web",
+   "accessibility",
+   "review"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:anthropics:code-review",
+  "kind": "plugins",
+  "title": "code-review",
+  "description": "Review code changes for bugs, correctness and project conventions.",
+  "summary": "Review code changes for bugs, correctness and project conventions.",
+  "publisher": "Anthropic",
+  "category": "workflows",
+  "tags": [
+   "review",
+   "quality"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": true
+ },
+ {
+  "id": "plugin:anthropics:commit-commands",
+  "kind": "plugins",
+  "title": "commit-commands",
+  "description": "Prepare Git commits and pull requests through a guided workflow.",
+  "summary": "Prepare Git commits and pull requests through a guided workflow.",
+  "publisher": "Anthropic",
+  "category": "workflows",
+  "tags": [
+   "git",
+   "commits",
+   "pull requests"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:anthropics:feature-dev",
+  "kind": "plugins",
+  "title": "feature-dev",
+  "description": "Plan, implement and review a feature across its development stages.",
+  "summary": "Plan, implement and review a feature across its development stages.",
+  "publisher": "Anthropic",
+  "category": "workflows",
+  "tags": [
+   "planning",
+   "implementation"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": true
+ },
+ {
+  "id": "plugin:anthropics:plugin-dev",
+  "kind": "plugins",
+  "title": "plugin-dev",
+  "description": "Develop and validate reusable plugin bundles.",
+  "summary": "Develop and validate reusable plugin bundles.",
+  "publisher": "Anthropic",
+  "category": "developer-tools",
+  "tags": [
+   "plugins",
+   "authoring"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:obra:superpowers",
+  "kind": "plugins",
+  "title": "Superpowers",
+  "description": "Plan, test, debug and review changes with structured workflows.",
+  "summary": "Plan, test, debug and review changes with structured workflows.",
+  "publisher": "obra",
+  "category": "workflows",
+  "tags": [
+   "planning",
+   "debugging",
+   "testing"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the exact downloaded package and its dependencies before installation.",
+  "popular": true
+ },
+ {
+  "id": "mcp:openai-docs",
+  "kind": "mcp",
+  "title": "OpenAI Docs",
+  "description": "Search official OpenAI API documentation and examples.",
+  "summary": "Search official OpenAI API documentation and examples.",
+  "publisher": "OpenAI Docs",
+  "category": "research",
+  "tags": [
+   "openai",
+   "documentation",
+   "api"
+  ],
+  "compatibility": "recipe",
+  "setup": "Add the reviewed HTTPS server. Service availability and limits apply.",
+  "popular": true
+ },
+ {
+  "id": "mcp:context7",
+  "kind": "mcp",
+  "title": "Context7",
+  "description": "Find current library documentation and code examples.",
+  "summary": "Find current library documentation and code examples.",
+  "publisher": "Context7",
+  "category": "research",
+  "tags": [
+   "documentation",
+   "libraries",
+   "code"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a provider account. Add the reviewed server, then sign in; tool readiness requires verification.",
+  "popular": true
+ },
+ {
+  "id": "mcp:linear",
+  "kind": "mcp",
+  "title": "Linear",
+  "description": "Read Linear issues, projects and team context.",
+  "summary": "Read Linear issues, projects and team context.",
+  "publisher": "Linear",
+  "category": "productivity",
+  "tags": [
+   "issues",
+   "projects",
+   "read-only"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a provider account. Add the reviewed server, then sign in; tool readiness requires verification.",
+  "popular": true
+ },
+ {
+  "id": "mcp:figma",
+  "kind": "mcp",
+  "title": "Figma",
+  "description": "Use Figma design context and assets in development work.",
+  "summary": "Use Figma design context and assets in development work.",
+  "publisher": "Figma",
+  "category": "design",
+  "tags": [
+   "figma",
+   "design",
+   "assets"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Figma restricts remote access to approved clients. MuseBench eligibility has not been established; see provider instructions.",
+  "popular": false
+ },
+ {
+  "id": "mcp:notion",
+  "kind": "mcp",
+  "title": "Notion",
+  "description": "Find and work with pages and databases in Notion.",
+  "summary": "Find and work with pages and databases in Notion.",
+  "publisher": "Notion",
+  "category": "productivity",
+  "tags": [
+   "notes",
+   "documents",
+   "wiki"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a provider account. Add the reviewed server, then sign in; tool readiness requires verification.",
+  "popular": true
+ },
+ {
+  "id": "mcp:sentry",
+  "kind": "mcp",
+  "title": "Sentry",
+  "description": "Investigate errors and performance issues in Sentry.",
+  "summary": "Investigate errors and performance issues in Sentry.",
+  "publisher": "Sentry",
+  "category": "developer-tools",
+  "tags": [
+   "errors",
+   "monitoring",
+   "debugging"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a provider account. Add the reviewed server, then sign in; tool readiness requires verification.",
+  "popular": true
+ },
+ {
+  "id": "mcp:playwright",
+  "kind": "mcp",
+  "title": "Playwright",
+  "description": "Automate and inspect a browser with Microsoft’s local MCP server.",
+  "summary": "Automate and inspect a browser with Microsoft’s local MCP server.",
+  "publisher": "Microsoft",
+  "category": "developer-tools",
+  "tags": [
+   "browser",
+   "testing",
+   "automation"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires Node.js 18+ with npm and a supported browser. First use downloads @playwright/mcp@0.0.83 with npm install scripts disabled, then runs its server as your Windows account. Browser and runtime readiness are not verified by adding it.",
+  "popular": true
+ },
+ {
+  "id": "setup:github",
+  "kind": "mcp",
+  "title": "GitHub",
+  "description": "Connect repository, issue and pull request workflows.",
+  "summary": "Connect repository, issue and pull request workflows.",
+  "publisher": "GitHub",
+  "category": "developer-tools",
+  "tags": [
+   "git",
+   "pull requests",
+   "issues"
+  ],
+  "compatibility": "setup-required",
+  "setup": "GitHub’s remote MCP host requires a registered GitHub/OAuth app or an authorization token header. MuseBench does not currently provision that client or collect token headers. The public GitHub CLI skills are a separate option.",
+  "popular": true
+ },
+ {
+  "id": "setup:vercel",
+  "kind": "mcp",
+  "title": "Vercel",
+  "description": "Explore deployment, project and hosting tools for Vercel.",
+  "summary": "Explore deployment, project and hosting tools for Vercel.",
+  "publisher": "Vercel",
+  "category": "developer-tools",
+  "tags": [
+   "deployment",
+   "hosting",
+   "web"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Vercel restricts remote MCP access to approved clients. MuseBench eligibility has not been established; follow Vercel’s current supported-client guidance. No automatic connection is offered.",
+  "popular": false
+ },
+ {
+  "id": "setup:cloudflare",
+  "kind": "mcp",
+  "title": "Cloudflare",
+  "description": "Use Cloudflare’s API tools to manage your infrastructure.",
+  "summary": "Use Cloudflare’s API tools to manage your infrastructure.",
+  "publisher": "Cloudflare",
+  "category": "developer-tools",
+  "tags": [
+   "cloud",
+   "workers",
+   "infrastructure"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a Cloudflare account and OAuth. Review the accounts and permissions granted; this API server can make infrastructure changes.",
+  "popular": false
+ },
+ {
+  "id": "setup:supabase",
+  "kind": "mcp",
+  "title": "Supabase",
+  "description": "Connect Supabase database and project workflows.",
+  "summary": "Connect Supabase database and project workflows.",
+  "publisher": "Supabase",
+  "category": "data",
+  "tags": [
+   "postgres",
+   "database",
+   "sql"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Use a project-scoped, preferably read-only connection according to Supabase’s instructions. Those endpoint query parameters are not yet supported by MuseBench’s server form; an unscoped recipe is not substituted.",
+  "popular": false
+ },
+ {
+  "id": "setup:stripe",
+  "kind": "mcp",
+  "title": "Stripe",
+  "description": "Work with Stripe payment and business data.",
+  "summary": "Work with Stripe payment and business data.",
+  "publisher": "Stripe",
+  "category": "business",
+  "tags": [
+   "payments",
+   "billing",
+   "customers"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a Stripe account and OAuth consent. Access follows your Stripe role and granted permissions; review available read and write tools before use.",
+  "popular": true
+ },
+ {
+  "id": "setup:unreal",
+  "kind": "mcp",
+  "title": "Unreal Engine",
+  "description": "Work with Unreal projects through an application-specific bridge.",
+  "summary": "Work with Unreal projects through an application-specific bridge.",
+  "publisher": "Unreal Engine",
+  "category": "design",
+  "tags": [
+   "desktop",
+   "3d",
+   "unreal"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Requires provider-specific setup or an application bridge. No qualified automatic installation recipe is bundled.",
+  "popular": false
+ },
+ {
+  "id": "setup:unity",
+  "kind": "mcp",
+  "title": "Unity",
+  "description": "Connect Unity editor workflows through a qualified local bridge.",
+  "summary": "Connect Unity editor workflows through a qualified local bridge.",
+  "publisher": "Unity",
+  "category": "design",
+  "tags": [
+   "desktop",
+   "3d",
+   "unity"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Requires provider-specific setup or an application bridge. No qualified automatic installation recipe is bundled.",
+  "popular": false
+ },
+ {
+  "id": "setup:fusion",
+  "kind": "mcp",
+  "title": "Autodesk Fusion",
+  "description": "Connect CAD workflows through an Autodesk Fusion bridge.",
+  "summary": "Connect CAD workflows through an Autodesk Fusion bridge.",
+  "publisher": "Autodesk Fusion",
+  "category": "design",
+  "tags": [
+   "desktop",
+   "3d",
+   "cad"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Requires provider-specific setup or an application bridge. No qualified automatic installation recipe is bundled.",
+  "popular": false
+ },
+ {
+  "id": "hook:project-checks",
+  "kind": "hooks",
+  "title": "Run project checks",
+  "description": "Run your project test command when a Code task stops.",
+  "summary": "Run your project test command when a Code task stops.",
+  "publisher": "MuseBench",
+  "category": "workflows",
+  "tags": [
+   "testing",
+   "quality"
+  ],
+  "compatibility": "template",
+  "setup": "Adds an unapproved project draft; does not execute or activate a global hook.",
+  "popular": false
+ },
+ {
+  "id": "hook:git-changes",
+  "kind": "hooks",
+  "title": "Inspect Git changes",
+  "description": "Summarize the Git diff when a Code task stops.",
+  "summary": "Summarize the Git diff when a Code task stops.",
+  "publisher": "MuseBench",
+  "category": "workflows",
+  "tags": [
+   "git",
+   "review"
+  ],
+  "compatibility": "template",
+  "setup": "Adds an unapproved project draft; does not execute or activate a global hook.",
+  "popular": false
+ },
+ {
+  "id": "hook:prompt-context",
+  "kind": "hooks",
+  "title": "Check project context",
+  "description": "Read Git status when a new project prompt is submitted.",
+  "summary": "Read Git status when a new project prompt is submitted.",
+  "publisher": "MuseBench",
+  "category": "workflows",
+  "tags": [
+   "git",
+   "context"
+  ],
+  "compatibility": "template",
+  "setup": "Adds an unapproved project draft; does not execute or activate a global hook.",
+  "popular": false
+ },
+ {
+  "id": "mcp:atlassian",
+  "kind": "mcp",
+  "title": "Atlassian",
+  "description": "Work across Jira, Confluence, Loom and Bitbucket.",
+  "summary": "Work across Jira, Confluence, Loom and Bitbucket.",
+  "publisher": "Atlassian",
+  "category": "productivity",
+  "tags": [
+   "jira",
+   "confluence",
+   "loom",
+   "bitbucket"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires an Atlassian account with access to the chosen apps. OAuth, administrator policies and Rovo usage limits apply.",
+  "popular": true
+ },
+ {
+  "id": "mcp:neon",
+  "kind": "mcp",
+  "title": "Neon",
+  "description": "Inspect and manage Neon Postgres projects for development.",
+  "summary": "Inspect and manage Neon Postgres projects for development.",
+  "publisher": "Neon",
+  "category": "data",
+  "tags": [
+   "postgres",
+   "database",
+   "sql"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a Neon account and OAuth. Neon recommends this server for development and testing, not production; review project access and tools before use.",
+  "popular": false
+ },
+ {
+  "id": "mcp:todoist",
+  "kind": "mcp",
+  "title": "Todoist",
+  "description": "Organize Todoist tasks, projects and due dates.",
+  "summary": "Organize Todoist tasks, projects and due dates.",
+  "publisher": "Todoist",
+  "category": "productivity",
+  "tags": [
+   "tasks",
+   "planning",
+   "reminders"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a Todoist account and the provider’s OAuth flow. Review permissions and task-changing tools before use.",
+  "popular": false
+ },
+ {
+  "id": "mcp:intercom",
+  "kind": "mcp",
+  "title": "Intercom",
+  "description": "Work with Intercom customer conversations and support context.",
+  "summary": "Work with Intercom customer conversations and support context.",
+  "publisher": "Intercom",
+  "category": "business",
+  "tags": [
+   "support",
+   "customers",
+   "conversations"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires an eligible Intercom US-hosted workspace and OAuth authorization. Other workspace regions are not supported by this endpoint; account permissions apply.",
+  "popular": false
+ },
+ {
+  "id": "mcp:cloudflare-docs",
+  "kind": "mcp",
+  "title": "Cloudflare Docs",
+  "description": "Search Cloudflare documentation for implementation guidance.",
+  "summary": "Search Cloudflare documentation for implementation guidance.",
+  "publisher": "Cloudflare Docs",
+  "category": "research",
+  "tags": [
+   "cloudflare",
+   "documentation",
+   "workers"
+  ],
+  "compatibility": "recipe",
+  "setup": "Public documentation endpoint; no Cloudflare sign-in is required. It supplies documentation, not access to your Cloudflare resources.",
+  "popular": false
+ },
+ {
+  "id": "mcp:microsoft-learn",
+  "kind": "mcp",
+  "title": "Microsoft Learn",
+  "description": "Search Microsoft documentation and technical examples.",
+  "summary": "Search Microsoft documentation and technical examples.",
+  "publisher": "Microsoft Learn",
+  "category": "research",
+  "tags": [
+   "microsoft",
+   "azure",
+   "dotnet",
+   "documentation"
+  ],
+  "compatibility": "recipe",
+  "setup": "Public documentation endpoint using Streamable HTTP; no sign-in is required. It does not grant access to Microsoft 365 or Azure resources.",
+  "popular": false
+ },
+ {
+  "id": "mcp:airtable",
+  "kind": "mcp",
+  "title": "Airtable",
+  "description": "Read and update records across your Airtable bases.",
+  "summary": "Read and update records across your Airtable bases.",
+  "publisher": "Airtable",
+  "category": "data",
+  "tags": [
+   "database",
+   "tables",
+   "records"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires an Airtable account and OAuth. Available on all plans, subject to administrator restrictions and the bases you authorize.",
+  "popular": false
+ },
+ {
+  "id": "mcp:webflow",
+  "kind": "mcp",
+  "title": "Webflow",
+  "description": "Work with Webflow sites, CMS content and design tools.",
+  "summary": "Work with Webflow sites, CMS content and design tools.",
+  "publisher": "Webflow",
+  "category": "design",
+  "tags": [
+   "website",
+   "cms",
+   "design"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a Webflow account, an existing site and OAuth. Authorization installs Webflow’s MCP Bridge App; live Designer tools also need that app open in the Designer.",
+  "popular": false
+ },
+ {
+  "id": "connector:gmail",
+  "kind": "connectors",
+  "title": "Gmail",
+  "description": "Read and organize email through Google Workspace tooling.",
+  "summary": "Read and organize email through Google Workspace tooling.",
+  "publisher": "Gmail",
+  "category": "productivity",
+  "tags": [
+   "email",
+   "inbox"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Google Workspace MCP is in developer preview and requires enrollment, a Google Cloud project and a registered OAuth client ID/secret. MuseBench does not provision those prerequisites or reuse Codex’s Google connection.",
+  "popular": true
+ },
+ {
+  "id": "connector:google-drive",
+  "kind": "connectors",
+  "title": "Google Drive",
+  "description": "Find files and work with Drive, Docs, Sheets and Slides.",
+  "summary": "Find files and work with Drive, Docs, Sheets and Slides.",
+  "publisher": "Google Drive",
+  "category": "productivity",
+  "tags": [
+   "files",
+   "docs",
+   "sheets",
+   "slides"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Google Workspace MCP is in developer preview and requires enrollment, a Google Cloud project and a registered OAuth client ID/secret. MuseBench does not provision those prerequisites or reuse Codex’s Google connection.",
+  "popular": true
+ },
+ {
+  "id": "connector:google-calendar",
+  "kind": "connectors",
+  "title": "Google Calendar",
+  "description": "Find calendar events and coordinate scheduling workflows.",
+  "summary": "Find calendar events and coordinate scheduling workflows.",
+  "publisher": "Google Calendar",
+  "category": "productivity",
+  "tags": [
+   "calendar",
+   "scheduling"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Google Workspace MCP is in developer preview and requires enrollment, a Google Cloud project and a registered OAuth client ID/secret. MuseBench does not provision those prerequisites or reuse Codex’s Google connection.",
+  "popular": true
+ },
+ {
+  "id": "connector:google-contacts",
+  "kind": "connectors",
+  "title": "Google Contacts",
+  "description": "Find contacts for communication and scheduling workflows.",
+  "summary": "Find contacts for communication and scheduling workflows.",
+  "publisher": "Google Contacts",
+  "category": "productivity",
+  "tags": [
+   "contacts",
+   "people"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Google Workspace MCP is in developer preview and requires enrollment, a Google Cloud project and a registered OAuth client ID/secret. MuseBench does not provision those prerequisites or reuse Codex’s Google connection.",
+  "popular": false
+ },
+ {
+  "id": "connector:slack",
+  "kind": "connectors",
+  "title": "Slack",
+  "description": "Find conversations and work with team messages in Slack.",
+  "summary": "Find conversations and work with team messages in Slack.",
+  "publisher": "Slack",
+  "category": "productivity",
+  "tags": [
+   "messages",
+   "team",
+   "communication"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Slack MCP requires a registered Slack app and confidential OAuth client credentials; dynamic client registration is unsupported. Only eligible marketplace or internal apps can connect. MuseBench does not reuse Codex’s Slack connection.",
+  "popular": true
+ },
+ {
+  "id": "connector:outlook",
+  "kind": "connectors",
+  "title": "Outlook Email",
+  "description": "Explore email workflows for a Microsoft 365 account.",
+  "summary": "Explore email workflows for a Microsoft 365 account.",
+  "publisher": "Outlook Email",
+  "category": "productivity",
+  "tags": [
+   "email",
+   "microsoft",
+   "office"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Requires a separately configured Microsoft Graph integration, an Entra application and approved OAuth scopes or administrator consent. No qualified email MCP recipe is bundled; Codex’s account connector is not portable.",
+  "popular": true
+ },
+ {
+  "id": "connector:outlook-calendar",
+  "kind": "connectors",
+  "title": "Outlook Calendar",
+  "description": "Explore scheduling workflows for Microsoft 365 calendars.",
+  "summary": "Explore scheduling workflows for Microsoft 365 calendars.",
+  "publisher": "Outlook Calendar",
+  "category": "productivity",
+  "tags": [
+   "calendar",
+   "microsoft",
+   "scheduling"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Requires a separately configured Microsoft Graph integration, an Entra application and calendar permissions or administrator consent. MuseBench does not supply Codex’s Microsoft account connector.",
+  "popular": false
+ },
+ {
+  "id": "connector:teams",
+  "kind": "connectors",
+  "title": "Microsoft Teams",
+  "description": "Explore team communication and collaboration workflows.",
+  "summary": "Explore team communication and collaboration workflows.",
+  "publisher": "Microsoft Teams",
+  "category": "productivity",
+  "tags": [
+   "teams",
+   "microsoft",
+   "communication"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Requires a separately configured Microsoft Graph integration, an Entra application and Teams permissions, including administrator consent where needed. No qualified automatic Teams server recipe is bundled.",
+  "popular": false
+ },
+ {
+  "id": "connector:sharepoint",
+  "kind": "connectors",
+  "title": "SharePoint",
+  "description": "Explore document and site workflows in SharePoint.",
+  "summary": "Explore document and site workflows in SharePoint.",
+  "publisher": "SharePoint",
+  "category": "documents",
+  "tags": [
+   "documents",
+   "microsoft",
+   "sites"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Requires a separately configured Microsoft Graph integration with an Entra application and approved site permissions. No qualified automatic SharePoint server recipe is bundled; choose only the required sites and scopes.",
+  "popular": false
+ },
+ {
+  "id": "connector:canva",
+  "kind": "connectors",
+  "title": "Canva",
+  "description": "Create, find and edit designs through Canva’s developer tools.",
+  "summary": "Create, find and edit designs through Canva’s developer tools.",
+  "publisher": "Canva",
+  "category": "design",
+  "tags": [
+   "design",
+   "presentations",
+   "graphics"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Canva MCP requires a registered app and client secret; client metadata discovery remains subject to provider availability. MuseBench does not provision that confidential OAuth client. Follow Canva’s supported integration setup.",
+  "popular": false
+ },
+ {
+  "id": "connector:hubspot",
+  "kind": "connectors",
+  "title": "HubSpot",
+  "description": "Explore customer, sales and CRM workflows with HubSpot.",
+  "summary": "Explore customer, sales and CRM workflows with HubSpot.",
+  "publisher": "HubSpot",
+  "category": "business",
+  "tags": [
+   "crm",
+   "customers",
+   "sales"
+  ],
+  "compatibility": "setup-required",
+  "setup": "HubSpot remote MCP requires your own registered connector client ID and secret. MuseBench does not provision this confidential OAuth client; follow HubSpot’s setup and account-permission requirements.",
+  "popular": false
+ },
+ {
+  "id": "connector:asana",
+  "kind": "connectors",
+  "title": "Asana",
+  "description": "Explore projects, tasks and team planning in Asana.",
+  "summary": "Explore projects, tasks and team planning in Asana.",
+  "publisher": "Asana",
+  "category": "productivity",
+  "tags": [
+   "tasks",
+   "projects",
+   "planning"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Asana’s v2 MCP integration requires a pre-registered OAuth client and client secret. MuseBench does not provision this confidential OAuth client; follow the provider’s integration instructions.",
+  "popular": false
+ },
+ {
+  "id": "plugin:anthropics:frontend-design",
+  "kind": "plugins",
+  "title": "frontend-design",
+  "description": "Create distinctive, polished interfaces for web applications.",
+  "summary": "Create distinctive, polished interfaces for web applications.",
+  "publisher": "Anthropic",
+  "category": "design",
+  "tags": [
+   "frontend",
+   "design",
+   "web"
+  ],
+  "compatibility": "unverified",
+  "setup": "Download the public bundle for native Muse validation. Commands, agents, hooks and host-specific features may be unsupported; installation is offered only if validation succeeds.",
+  "popular": true
+ },
+ {
+  "id": "plugin:anthropics:code-simplifier",
+  "kind": "plugins",
+  "title": "code-simplifier",
+  "description": "Simplify changed code while preserving its behavior.",
+  "summary": "Simplify changed code while preserving its behavior.",
+  "publisher": "Anthropic",
+  "category": "workflows",
+  "tags": [
+   "anthropic",
+   "workflow",
+   "code-simplifier"
+  ],
+  "compatibility": "unverified",
+  "setup": "Download the public bundle for native Muse validation. Commands, agents, hooks and host-specific features may be unsupported; installation is offered only if validation succeeds.",
+  "popular": false
+ },
+ {
+  "id": "plugin:anthropics:pr-review-toolkit",
+  "kind": "plugins",
+  "title": "pr-review-toolkit",
+  "description": "Apply focused review workflows to pull requests.",
+  "summary": "Apply focused review workflows to pull requests.",
+  "publisher": "Anthropic",
+  "category": "workflows",
+  "tags": [
+   "anthropic",
+   "workflow",
+   "pr-review-toolkit"
+  ],
+  "compatibility": "unverified",
+  "setup": "Download the public bundle for native Muse validation. Commands, agents, hooks and host-specific features may be unsupported; installation is offered only if validation succeeds.",
+  "popular": false
+ },
+ {
+  "id": "plugin:anthropics:claude-md-management",
+  "kind": "plugins",
+  "title": "claude-md-management",
+  "description": "Review and maintain a project’s Claude instruction files.",
+  "summary": "Review and maintain a project’s Claude instruction files.",
+  "publisher": "Anthropic",
+  "category": "workflows",
+  "tags": [
+   "anthropic",
+   "workflow",
+   "claude-md-management"
+  ],
+  "compatibility": "unverified",
+  "setup": "Download the public bundle for native Muse validation. Commands, agents, hooks and host-specific features may be unsupported; installation is offered only if validation succeeds.",
+  "popular": false
+ },
+ {
+  "id": "plugin:anthropics:skill-creator",
+  "kind": "plugins",
+  "title": "skill-creator",
+  "description": "Create and iterate on reusable skill instructions.",
+  "summary": "Create and iterate on reusable skill instructions.",
+  "publisher": "Anthropic",
+  "category": "workflows",
+  "tags": [
+   "anthropic",
+   "workflow",
+   "skill-creator"
+  ],
+  "compatibility": "unverified",
+  "setup": "Download the public bundle for native Muse validation. Commands, agents, hooks and host-specific features may be unsupported; installation is offered only if validation succeeds.",
+  "popular": false
+ },
+ {
+  "id": "plugin:anthropics:mcp-server-dev",
+  "kind": "plugins",
+  "title": "mcp-server-dev",
+  "description": "Develop MCP tools and server integrations.",
+  "summary": "Develop MCP tools and server integrations.",
+  "publisher": "Anthropic",
+  "category": "developer-tools",
+  "tags": [
+   "anthropic",
+   "workflow",
+   "mcp-server-dev"
+  ],
+  "compatibility": "unverified",
+  "setup": "Download the public bundle for native Muse validation. Commands, agents, hooks and host-specific features may be unsupported; installation is offered only if validation succeeds.",
+  "popular": false
+ },
+ {
+  "id": "plugin:anthropics:playground",
+  "kind": "plugins",
+  "title": "playground",
+  "description": "Build interactive explorations for explaining ideas.",
+  "summary": "Build interactive explorations for explaining ideas.",
+  "publisher": "Anthropic",
+  "category": "design",
+  "tags": [
+   "anthropic",
+   "workflow",
+   "playground"
+  ],
+  "compatibility": "unverified",
+  "setup": "Download the public bundle for native Muse validation. Commands, agents, hooks and host-specific features may be unsupported; installation is offered only if validation succeeds.",
+  "popular": false
+ },
+ {
+  "id": "plugin:openai:developers",
+  "kind": "plugins",
+  "title": "OpenAI Developers",
+  "description": "Use OpenAI documentation and public developer workflows.",
+  "summary": "Use OpenAI documentation and public developer workflows.",
+  "publisher": "OpenAI",
+  "category": "developer-tools",
+  "tags": [
+   "openai",
+   "api",
+   "documentation"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public Apache-2.0 plugin with docs MCP and skills, subject to native Muse validation. This is separate from Codex’s account-bound OpenAI Platform connector; it does not create or transfer API credentials.",
+  "popular": true
+ },
+ {
+  "id": "plugin:openai-community:grafana-observability",
+  "kind": "plugins",
+  "title": "grafana-observability",
+  "description": "Explore Grafana observability workflows and diagnose service behavior.",
+  "summary": "Explore Grafana observability workflows and diagnose service behavior.",
+  "publisher": "OpenAI community",
+  "category": "developer-tools",
+  "tags": [
+   "grafana",
+   "monitoring"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public community plugin; review its Apache-2.0 license, host tools, application bridges and account prerequisites. Native validation determines whether this exact package can be installed; no external application is bundled.",
+  "popular": false
+ },
+ {
+  "id": "plugin:openai-community:reviewops-auditor-benchmark",
+  "kind": "plugins",
+  "title": "reviewops-auditor-benchmark",
+  "description": "Audit benchmark results with the public ReviewOps workflow.",
+  "summary": "Audit benchmark results with the public ReviewOps workflow.",
+  "publisher": "OpenAI community",
+  "category": "research",
+  "tags": [
+   "benchmark",
+   "evaluation"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public community plugin; review its Apache-2.0 license, host tools, application bridges and account prerequisites. Native validation determines whether this exact package can be installed; no external application is bundled.",
+  "popular": false
+ },
+ {
+  "id": "plugin:openai-community:react-native-to-swiftui",
+  "kind": "plugins",
+  "title": "react-native-to-swiftui",
+  "description": "Guide translation of React Native interfaces into SwiftUI.",
+  "summary": "Guide translation of React Native interfaces into SwiftUI.",
+  "publisher": "OpenAI community",
+  "category": "developer-tools",
+  "tags": [
+   "react-native",
+   "swiftui",
+   "ios"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public community plugin; review its Apache-2.0 license, host tools, application bridges and account prerequisites. Native validation determines whether this exact package can be installed; no external application is bundled.",
+  "popular": false
+ },
+ {
+  "id": "plugin:openai-community:autodesk-fusion",
+  "kind": "plugins",
+  "title": "autodesk-fusion",
+  "description": "Explore Autodesk Fusion workflows through its application bridge.",
+  "summary": "Explore Autodesk Fusion workflows through its application bridge.",
+  "publisher": "OpenAI community",
+  "category": "design",
+  "tags": [
+   "cad",
+   "fusion",
+   "3d"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public community plugin; review its Apache-2.0 license, host tools, application bridges and account prerequisites. Native validation determines whether this exact package can be installed; no external application is bundled.",
+  "popular": false
+ },
+ {
+  "id": "skill:anthropics/skills:canvas-design",
+  "kind": "skills",
+  "title": "canvas-design",
+  "description": "Create composed visual artwork using the bundled design workflow.",
+  "summary": "Create composed visual artwork using the bundled design workflow.",
+  "publisher": "anthropics",
+  "category": "design",
+  "tags": [
+   "art",
+   "graphics",
+   "fonts"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the per-skill license and bundled helpers. Local Python, Node, browser, font or image dependencies may be required; Claude-only tools are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:anthropics/skills:theme-factory",
+  "kind": "skills",
+  "title": "theme-factory",
+  "description": "Apply coordinated typography and colors to generated artifacts.",
+  "summary": "Apply coordinated typography and colors to generated artifacts.",
+  "publisher": "anthropics",
+  "category": "design",
+  "tags": [
+   "themes",
+   "typography",
+   "artifacts"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the per-skill license and bundled helpers. Local Python, Node, browser, font or image dependencies may be required; Claude-only tools are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:anthropics/skills:algorithmic-art",
+  "kind": "skills",
+  "title": "algorithmic-art",
+  "description": "Create generative artwork with p5.js and editable parameters.",
+  "summary": "Create generative artwork with p5.js and editable parameters.",
+  "publisher": "anthropics",
+  "category": "design",
+  "tags": [
+   "p5js",
+   "generative",
+   "art"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the per-skill license and bundled helpers. Local Python, Node, browser, font or image dependencies may be required; Claude-only tools are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:anthropics/skills:slack-gif-creator",
+  "kind": "skills",
+  "title": "slack-gif-creator",
+  "description": "Prepare animated GIFs sized for sharing in Slack.",
+  "summary": "Prepare animated GIFs sized for sharing in Slack.",
+  "publisher": "anthropics",
+  "category": "design",
+  "tags": [
+   "slack",
+   "gif",
+   "animation"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the per-skill license and bundled helpers. Local Python, Node, browser, font or image dependencies may be required; Claude-only tools are not supplied by MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:anthropics/skills:brand-guidelines",
+  "kind": "skills",
+  "title": "brand-guidelines",
+  "description": "Apply Anthropic’s published brand colors and typography.",
+  "summary": "Apply Anthropic’s published brand colors and typography.",
+  "publisher": "anthropics",
+  "category": "design",
+  "tags": [
+   "anthropic",
+   "branding",
+   "typography"
+  ],
+  "compatibility": "unverified",
+  "setup": "These are Anthropic’s brand rules, not MuseBench branding. Review permitted usage, the skill license and Poppins/Lora font requirements before use.",
+  "popular": false
+ },
+ {
+  "id": "skill:anthropics/skills:skill-creator",
+  "kind": "skills",
+  "title": "skill-creator",
+  "description": "Draft and evaluate reusable skills with Anthropic’s authoring workflow.",
+  "summary": "Draft and evaluate reusable skills with Anthropic’s authoring workflow.",
+  "publisher": "anthropics",
+  "category": "workflows",
+  "tags": [
+   "skills",
+   "evaluation",
+   "authoring"
+  ],
+  "compatibility": "unverified",
+  "setup": "The evaluation runner depends on Claude and Python tooling. Review instruction authoring separately; installing this skill does not provide a native Muse evaluation runner.",
+  "popular": false
+ },
+ {
+  "id": "skill:obra/superpowers:systematic-debugging",
+  "kind": "skills",
+  "title": "systematic-debugging",
+  "description": "Trace failures to their root cause before changing code.",
+  "summary": "Trace failures to their root cause before changing code.",
+  "publisher": "obra",
+  "category": "workflows",
+  "tags": [
+   "debugging",
+   "diagnosis"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public MIT workflow instructions. Review the skill and adapt any host-specific tool names to the capabilities available in MuseBench.",
+  "popular": true
+ },
+ {
+  "id": "skill:obra/superpowers:test-driven-development",
+  "kind": "skills",
+  "title": "test-driven-development",
+  "description": "Develop changes through a focused failing-test-first workflow.",
+  "summary": "Develop changes through a focused failing-test-first workflow.",
+  "publisher": "obra",
+  "category": "workflows",
+  "tags": [
+   "testing",
+   "tdd"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public MIT workflow instructions. Review the skill and adapt any host-specific tool names to the capabilities available in MuseBench.",
+  "popular": true
+ },
+ {
+  "id": "skill:obra/superpowers:writing-plans",
+  "kind": "skills",
+  "title": "writing-plans",
+  "description": "Turn an approved design into concrete implementation steps.",
+  "summary": "Turn an approved design into concrete implementation steps.",
+  "publisher": "obra",
+  "category": "workflows",
+  "tags": [
+   "planning",
+   "implementation"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public MIT workflow instructions. Review the skill and adapt any host-specific tool names to the capabilities available in MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:obra/superpowers:verification-before-completion",
+  "kind": "skills",
+  "title": "verification-before-completion",
+  "description": "Check fresh execution evidence before claiming work is complete.",
+  "summary": "Check fresh execution evidence before claiming work is complete.",
+  "publisher": "obra",
+  "category": "workflows",
+  "tags": [
+   "verification",
+   "quality"
+  ],
+  "compatibility": "unverified",
+  "setup": "Public MIT workflow instructions. Review the skill and adapt any host-specific tool names to the capabilities available in MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:openai/skills:jupyter-notebook",
+  "kind": "skills",
+  "title": "jupyter-notebook",
+  "description": "Create and organize Jupyter notebooks for experiments and analysis.",
+  "summary": "Create and organize Jupyter notebooks for experiments and analysis.",
+  "publisher": "openai",
+  "category": "data",
+  "tags": [
+   "jupyter",
+   "python",
+   "research"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Upstream uses Bash exports and helper paths under CODEX_HOME. Adapt those paths and install notebook dependencies before using this workflow in MuseBench.",
+  "popular": false
+ },
+ {
+  "id": "skill:openai/skills:speech",
+  "kind": "skills",
+  "title": "speech",
+  "description": "Create speech audio through the OpenAI Audio API.",
+  "summary": "Create speech audio through the OpenAI Audio API.",
+  "publisher": "openai",
+  "category": "documents",
+  "tags": [
+   "speech",
+   "audio",
+   "python"
+  ],
+  "compatibility": "unverified",
+  "setup": "Requires Python, the OpenAI SDK and your own OpenAI API key with billing. API usage may incur charges. No Codex or Muse subscription credentials are transferred.",
+  "popular": false
+ },
+ {
+  "id": "skill:openai/skills:transcribe",
+  "kind": "skills",
+  "title": "transcribe",
+  "description": "Transcribe audio files with optional speaker labeling.",
+  "summary": "Transcribe audio files with optional speaker labeling.",
+  "publisher": "openai",
+  "category": "documents",
+  "tags": [
+   "transcription",
+   "audio",
+   "python"
+  ],
+  "compatibility": "unverified",
+  "setup": "Requires Python, the OpenAI SDK and your own OpenAI API key with billing. Check supported file types, request limits and helper dependencies before use.",
+  "popular": false
+ },
+ {
+  "id": "connector:figma",
+  "kind": "connectors",
+  "title": "Figma",
+  "description": "Use Figma design context and assets in development work.",
+  "summary": "Use Figma design context and assets in development work.",
+  "publisher": "Figma",
+  "category": "design",
+  "tags": [
+   "figma",
+   "design",
+   "assets"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Figma restricts remote access to approved clients. MuseBench eligibility has not been established; see provider instructions.",
+  "popular": false
+ },
+ {
+  "id": "connector:context7",
+  "kind": "connectors",
+  "title": "Context7",
+  "description": "Find current library documentation and code examples.",
+  "summary": "Find current library documentation and code examples.",
+  "publisher": "Context7",
+  "category": "research",
+  "tags": [
+   "documentation",
+   "libraries",
+   "code"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a provider account. Add the reviewed server, then sign in; tool readiness requires verification.",
+  "popular": true
+ },
+ {
+  "id": "connector:linear",
+  "kind": "connectors",
+  "title": "Linear",
+  "description": "Read Linear issues, projects and team context.",
+  "summary": "Read Linear issues, projects and team context.",
+  "publisher": "Linear",
+  "category": "productivity",
+  "tags": [
+   "issues",
+   "projects",
+   "read-only"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a provider account. Add the reviewed server, then sign in; tool readiness requires verification.",
+  "popular": true
+ },
+ {
+  "id": "connector:notion",
+  "kind": "connectors",
+  "title": "Notion",
+  "description": "Find and work with pages and databases in Notion.",
+  "summary": "Find and work with pages and databases in Notion.",
+  "publisher": "Notion",
+  "category": "productivity",
+  "tags": [
+   "notes",
+   "documents",
+   "wiki"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a provider account. Add the reviewed server, then sign in; tool readiness requires verification.",
+  "popular": true
+ },
+ {
+  "id": "connector:sentry",
+  "kind": "connectors",
+  "title": "Sentry",
+  "description": "Investigate errors and performance issues in Sentry.",
+  "summary": "Investigate errors and performance issues in Sentry.",
+  "publisher": "Sentry",
+  "category": "developer-tools",
+  "tags": [
+   "errors",
+   "monitoring",
+   "debugging"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a provider account. Add the reviewed server, then sign in; tool readiness requires verification.",
+  "popular": true
+ },
+ {
+  "id": "connector:cloudflare",
+  "kind": "connectors",
+  "title": "Cloudflare",
+  "description": "Use Cloudflare’s API tools to manage your infrastructure.",
+  "summary": "Use Cloudflare’s API tools to manage your infrastructure.",
+  "publisher": "Cloudflare",
+  "category": "developer-tools",
+  "tags": [
+   "cloud",
+   "workers",
+   "infrastructure"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a Cloudflare account and OAuth. Review the accounts and permissions granted; this API server can make infrastructure changes.",
+  "popular": false
+ },
+ {
+  "id": "connector:stripe",
+  "kind": "connectors",
+  "title": "Stripe",
+  "description": "Work with Stripe payment and business data.",
+  "summary": "Work with Stripe payment and business data.",
+  "publisher": "Stripe",
+  "category": "business",
+  "tags": [
+   "payments",
+   "billing",
+   "customers"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a Stripe account and OAuth consent. Access follows your Stripe role and granted permissions; review available read and write tools before use.",
+  "popular": true
+ },
+ {
+  "id": "connector:atlassian",
+  "kind": "connectors",
+  "title": "Atlassian",
+  "description": "Work across Jira, Confluence, Loom and Bitbucket.",
+  "summary": "Work across Jira, Confluence, Loom and Bitbucket.",
+  "publisher": "Atlassian",
+  "category": "productivity",
+  "tags": [
+   "jira",
+   "confluence",
+   "loom",
+   "bitbucket"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires an Atlassian account with access to the chosen apps. OAuth, administrator policies and Rovo usage limits apply.",
+  "popular": true
+ },
+ {
+  "id": "connector:neon",
+  "kind": "connectors",
+  "title": "Neon",
+  "description": "Inspect and manage Neon Postgres projects for development.",
+  "summary": "Inspect and manage Neon Postgres projects for development.",
+  "publisher": "Neon",
+  "category": "data",
+  "tags": [
+   "postgres",
+   "database",
+   "sql"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a Neon account and OAuth. Neon recommends this server for development and testing, not production; review project access and tools before use.",
+  "popular": false
+ },
+ {
+  "id": "connector:todoist",
+  "kind": "connectors",
+  "title": "Todoist",
+  "description": "Organize Todoist tasks, projects and due dates.",
+  "summary": "Organize Todoist tasks, projects and due dates.",
+  "publisher": "Todoist",
+  "category": "productivity",
+  "tags": [
+   "tasks",
+   "planning",
+   "reminders"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a Todoist account and the provider’s OAuth flow. Review permissions and task-changing tools before use.",
+  "popular": false
+ },
+ {
+  "id": "connector:intercom",
+  "kind": "connectors",
+  "title": "Intercom",
+  "description": "Work with Intercom customer conversations and support context.",
+  "summary": "Work with Intercom customer conversations and support context.",
+  "publisher": "Intercom",
+  "category": "business",
+  "tags": [
+   "support",
+   "customers",
+   "conversations"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires an eligible Intercom US-hosted workspace and OAuth authorization. Other workspace regions are not supported by this endpoint; account permissions apply.",
+  "popular": false
+ },
+ {
+  "id": "connector:airtable",
+  "kind": "connectors",
+  "title": "Airtable",
+  "description": "Read and update records across your Airtable bases.",
+  "summary": "Read and update records across your Airtable bases.",
+  "publisher": "Airtable",
+  "category": "data",
+  "tags": [
+   "database",
+   "tables",
+   "records"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires an Airtable account and OAuth. Available on all plans, subject to administrator restrictions and the bases you authorize.",
+  "popular": false
+ },
+ {
+  "id": "connector:webflow",
+  "kind": "connectors",
+  "title": "Webflow",
+  "description": "Work with Webflow sites, CMS content and design tools.",
+  "summary": "Work with Webflow sites, CMS content and design tools.",
+  "publisher": "Webflow",
+  "category": "design",
+  "tags": [
+   "website",
+   "cms",
+   "design"
+  ],
+  "compatibility": "recipe",
+  "setup": "Requires a Webflow account, an existing site and OAuth. Authorization installs Webflow’s MCP Bridge App; live Designer tools also need that app open in the Designer.",
+  "popular": false
+ },
+ {
+  "id": "skill:wshobson/agents:plugins/accessibility-compliance/skills/screen-reader-testing",
+  "kind": "skills",
+  "title": "Screen reader testing",
+  "description": "Check interfaces with assistive technology.",
+  "summary": "Check interfaces with assistive technology.",
+  "publisher": "wshobson",
+  "category": "quality",
+  "tags": [
+   "quality",
+   "Screen reader testing"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:wshobson/agents:plugins/accessibility-compliance/skills/wcag-audit-patterns",
+  "kind": "skills",
+  "title": "Accessibility audits",
+  "description": "Review accessibility issues and remediation patterns.",
+  "summary": "Review accessibility issues and remediation patterns.",
+  "publisher": "wshobson",
+  "category": "quality",
+  "tags": [
+   "quality",
+   "Accessibility audits"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:wshobson/agents:plugins/backend-development/skills/api-design-principles",
+  "kind": "skills",
+  "title": "API design",
+  "description": "Design clear, consistent service interfaces.",
+  "summary": "Design clear, consistent service interfaces.",
+  "publisher": "wshobson",
+  "category": "developer-tools",
+  "tags": [
+   "developer-tools",
+   "API design"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:wshobson/agents:plugins/backend-development/skills/architecture-patterns",
+  "kind": "skills",
+  "title": "Architecture patterns",
+  "description": "Organize backend boundaries and responsibilities.",
+  "summary": "Organize backend boundaries and responsibilities.",
+  "publisher": "wshobson",
+  "category": "developer-tools",
+  "tags": [
+   "developer-tools",
+   "Architecture patterns"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:wshobson/agents:plugins/backend-development/skills/microservices-patterns",
+  "kind": "skills",
+  "title": "Microservices patterns",
+  "description": "Plan service boundaries and distributed communication.",
+  "summary": "Plan service boundaries and distributed communication.",
+  "publisher": "wshobson",
+  "category": "cloud",
+  "tags": [
+   "cloud",
+   "Microservices patterns"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:wshobson/agents:plugins/backend-development/skills/event-store-design",
+  "kind": "skills",
+  "title": "Event store design",
+  "description": "Structure event history and replayable data.",
+  "summary": "Structure event history and replayable data.",
+  "publisher": "wshobson",
+  "category": "data",
+  "tags": [
+   "data",
+   "Event store design"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:wshobson/agents:plugins/backend-development/skills/temporal-python-testing",
+  "kind": "skills",
+  "title": "Temporal workflow testing",
+  "description": "Test durable Python workflows and failure scenarios.",
+  "summary": "Test durable Python workflows and failure scenarios.",
+  "publisher": "wshobson",
+  "category": "quality",
+  "tags": [
+   "quality",
+   "Temporal workflow testing"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:wshobson/agents:plugins/api-scaffolding/skills/fastapi-templates",
+  "kind": "skills",
+  "title": "FastAPI templates",
+  "description": "Build Python APIs from reusable project patterns.",
+  "summary": "Build Python APIs from reusable project patterns.",
+  "publisher": "wshobson",
+  "category": "developer-tools",
+  "tags": [
+   "developer-tools",
+   "FastAPI templates"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:wshobson/agents:plugins/agent-teams/skills/task-coordination-strategies",
+  "kind": "skills",
+  "title": "Task coordination",
+  "description": "Plan dependencies and responsibilities across agents.",
+  "summary": "Plan dependencies and responsibilities across agents.",
+  "publisher": "wshobson",
+  "category": "ai",
+  "tags": [
+   "ai",
+   "Task coordination"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:wshobson/agents:plugins/agent-teams/skills/multi-reviewer-patterns",
+  "kind": "skills",
+  "title": "Multiple reviewer patterns",
+  "description": "Organize independent reviews and reconcile findings.",
+  "summary": "Organize independent reviews and reconcile findings.",
+  "publisher": "wshobson",
+  "category": "quality",
+  "tags": [
+   "quality",
+   "Multiple reviewer patterns"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:github/awesome-copilot:skills/acquire-codebase-knowledge",
+  "kind": "skills",
+  "title": "Codebase exploration",
+  "description": "Map an unfamiliar repository and its architecture.",
+  "summary": "Map an unfamiliar repository and its architecture.",
+  "publisher": "github",
+  "category": "developer-tools",
+  "tags": [
+   "developer-tools",
+   "Codebase exploration"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:github/awesome-copilot:skills/documentation-writer",
+  "kind": "skills",
+  "title": "Documentation writer",
+  "description": "Draft and refine technical documentation.",
+  "summary": "Draft and refine technical documentation.",
+  "publisher": "github",
+  "category": "documents",
+  "tags": [
+   "documents",
+   "Documentation writer"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:github/awesome-copilot:skills/devops-rollout-plan",
+  "kind": "skills",
+  "title": "Deployment planning",
+  "description": "Prepare deployment stages and recovery plans.",
+  "summary": "Prepare deployment stages and recovery plans.",
+  "publisher": "github",
+  "category": "cloud",
+  "tags": [
+   "cloud",
+   "Deployment planning"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:github/awesome-copilot:skills/javascript-typescript-jest",
+  "kind": "skills",
+  "title": "JavaScript testing",
+  "description": "Develop Jest tests for JavaScript and TypeScript.",
+  "summary": "Develop Jest tests for JavaScript and TypeScript.",
+  "publisher": "github",
+  "category": "quality",
+  "tags": [
+   "quality",
+   "JavaScript testing"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "skill:github/awesome-copilot:skills/python-mcp-server-generator",
+  "kind": "skills",
+  "title": "Python MCP development",
+  "description": "Create MCP servers using Python tooling.",
+  "summary": "Create MCP servers using Python tooling.",
+  "publisher": "github",
+  "category": "ai",
+  "tags": [
+   "ai",
+   "Python MCP development"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:wshobson/agents:plugins/debugging-toolkit",
+  "kind": "plugins",
+  "title": "Debugging toolkit",
+  "description": "Investigate errors with structured debugging workflows.",
+  "summary": "Investigate errors with structured debugging workflows.",
+  "publisher": "wshobson",
+  "category": "quality",
+  "tags": [
+   "quality",
+   "Debugging toolkit"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:wshobson/agents:plugins/unit-testing",
+  "kind": "plugins",
+  "title": "Unit testing",
+  "description": "Create and improve focused regression tests.",
+  "summary": "Create and improve focused regression tests.",
+  "publisher": "wshobson",
+  "category": "quality",
+  "tags": [
+   "quality",
+   "Unit testing"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:wshobson/agents:plugins/data-engineering",
+  "kind": "plugins",
+  "title": "Data engineering",
+  "description": "Develop pipelines, transformations and data workflows.",
+  "summary": "Develop pipelines, transformations and data workflows.",
+  "publisher": "wshobson",
+  "category": "data",
+  "tags": [
+   "data",
+   "Data engineering"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:wshobson/agents:plugins/observability-monitoring",
+  "kind": "plugins",
+  "title": "Observability",
+  "description": "Work with monitoring, diagnostics and service health.",
+  "summary": "Work with monitoring, diagnostics and service health.",
+  "publisher": "wshobson",
+  "category": "cloud",
+  "tags": [
+   "cloud",
+   "Observability"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:wshobson/agents:plugins/kubernetes-operations",
+  "kind": "plugins",
+  "title": "Kubernetes operations",
+  "description": "Plan and troubleshoot container orchestration.",
+  "summary": "Plan and troubleshoot container orchestration.",
+  "publisher": "wshobson",
+  "category": "cloud",
+  "tags": [
+   "cloud",
+   "Kubernetes operations"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:wshobson/agents:plugins/cicd-automation",
+  "kind": "plugins",
+  "title": "CI/CD automation",
+  "description": "Build and refine continuous delivery workflows.",
+  "summary": "Build and refine continuous delivery workflows.",
+  "publisher": "wshobson",
+  "category": "cloud",
+  "tags": [
+   "cloud",
+   "CI/CD automation"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:wshobson/agents:plugins/code-refactoring",
+  "kind": "plugins",
+  "title": "Code refactoring",
+  "description": "Restructure code while preserving behavior.",
+  "summary": "Restructure code while preserving behavior.",
+  "publisher": "wshobson",
+  "category": "developer-tools",
+  "tags": [
+   "developer-tools",
+   "Code refactoring"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:wshobson/agents:plugins/dependency-management",
+  "kind": "plugins",
+  "title": "Dependency management",
+  "description": "Review and maintain project dependencies.",
+  "summary": "Review and maintain project dependencies.",
+  "publisher": "wshobson",
+  "category": "developer-tools",
+  "tags": [
+   "developer-tools",
+   "Dependency management"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:wshobson/agents:plugins/llm-application-dev",
+  "kind": "plugins",
+  "title": "AI application development",
+  "description": "Build retrieval, model and agent application workflows.",
+  "summary": "Build retrieval, model and agent application workflows.",
+  "publisher": "wshobson",
+  "category": "ai",
+  "tags": [
+   "ai",
+   "AI application development"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "plugin:wshobson/agents:plugins/code-documentation",
+  "kind": "plugins",
+  "title": "Code documentation",
+  "description": "Explain code and develop technical documentation.",
+  "summary": "Explain code and develop technical documentation.",
+  "publisher": "wshobson",
+  "category": "documents",
+  "tags": [
+   "documents",
+   "Code documentation"
+  ],
+  "compatibility": "unverified",
+  "setup": "Review the selected package, license, host-specific tools and dependencies. MuseBench validates the downloaded files before offering installation.",
+  "popular": false
+ },
+ {
+  "id": "mcp:guide:chrome-devtools",
+  "kind": "mcp",
+  "title": "Chrome DevTools",
+  "description": "Inspect browser performance, network activity and page behavior.",
+  "summary": "Inspect browser performance, network activity and page behavior.",
+  "publisher": "Chrome DevTools",
+  "category": "quality",
+  "tags": [
+   "quality",
+   "Chrome DevTools"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Follow the publisher’s current setup instructions. Runtime dependencies, credentials and permissions must be configured for MuseBench; no automatic connection is claimed.",
+  "popular": false
+ },
+ {
+  "id": "connectors:guide:chrome-devtools",
+  "kind": "connectors",
+  "title": "Chrome DevTools",
+  "description": "Inspect browser performance, network activity and page behavior.",
+  "summary": "Inspect browser performance, network activity and page behavior.",
+  "publisher": "Chrome DevTools",
+  "category": "quality",
+  "tags": [
+   "quality",
+   "Chrome DevTools"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Follow the publisher’s current setup instructions. Runtime dependencies, credentials and permissions must be configured for MuseBench; no automatic connection is claimed.",
+  "popular": false
+ },
+ {
+  "id": "mcp:guide:neo4j",
+  "kind": "mcp",
+  "title": "Neo4j",
+  "description": "Explore graph schemas and query connected data.",
+  "summary": "Explore graph schemas and query connected data.",
+  "publisher": "Neo4j",
+  "category": "data",
+  "tags": [
+   "data",
+   "Neo4j"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Follow the publisher’s current setup instructions. Runtime dependencies, credentials and permissions must be configured for MuseBench; no automatic connection is claimed.",
+  "popular": false
+ },
+ {
+  "id": "connectors:guide:neo4j",
+  "kind": "connectors",
+  "title": "Neo4j",
+  "description": "Explore graph schemas and query connected data.",
+  "summary": "Explore graph schemas and query connected data.",
+  "publisher": "Neo4j",
+  "category": "data",
+  "tags": [
+   "data",
+   "Neo4j"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Follow the publisher’s current setup instructions. Runtime dependencies, credentials and permissions must be configured for MuseBench; no automatic connection is claimed.",
+  "popular": false
+ },
+ {
+  "id": "mcp:guide:grafana",
+  "kind": "mcp",
+  "title": "Grafana",
+  "description": "Explore dashboards, metrics and operational context.",
+  "summary": "Explore dashboards, metrics and operational context.",
+  "publisher": "Grafana",
+  "category": "cloud",
+  "tags": [
+   "cloud",
+   "Grafana"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Follow the publisher’s current setup instructions. Runtime dependencies, credentials and permissions must be configured for MuseBench; no automatic connection is claimed.",
+  "popular": false
+ },
+ {
+  "id": "connectors:guide:grafana",
+  "kind": "connectors",
+  "title": "Grafana",
+  "description": "Explore dashboards, metrics and operational context.",
+  "summary": "Explore dashboards, metrics and operational context.",
+  "publisher": "Grafana",
+  "category": "cloud",
+  "tags": [
+   "cloud",
+   "Grafana"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Follow the publisher’s current setup instructions. Runtime dependencies, credentials and permissions must be configured for MuseBench; no automatic connection is claimed.",
+  "popular": false
+ },
+ {
+  "id": "mcp:guide:firecrawl",
+  "kind": "mcp",
+  "title": "Firecrawl",
+  "description": "Search and extract useful content from websites.",
+  "summary": "Search and extract useful content from websites.",
+  "publisher": "Firecrawl",
+  "category": "research",
+  "tags": [
+   "research",
+   "Firecrawl"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Follow the publisher’s current setup instructions. Runtime dependencies, credentials and permissions must be configured for MuseBench; no automatic connection is claimed.",
+  "popular": false
+ },
+ {
+  "id": "connectors:guide:firecrawl",
+  "kind": "connectors",
+  "title": "Firecrawl",
+  "description": "Search and extract useful content from websites.",
+  "summary": "Search and extract useful content from websites.",
+  "publisher": "Firecrawl",
+  "category": "research",
+  "tags": [
+   "research",
+   "Firecrawl"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Follow the publisher’s current setup instructions. Runtime dependencies, credentials and permissions must be configured for MuseBench; no automatic connection is claimed.",
+  "popular": false
+ },
+ {
+  "id": "mcp:guide:posthog",
+  "kind": "mcp",
+  "title": "PostHog",
+  "description": "Work with product analytics, experiments and feature flags.",
+  "summary": "Work with product analytics, experiments and feature flags.",
+  "publisher": "PostHog",
+  "category": "business",
+  "tags": [
+   "business",
+   "PostHog"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Follow the publisher’s current setup instructions. Runtime dependencies, credentials and permissions must be configured for MuseBench; no automatic connection is claimed.",
+  "popular": false
+ },
+ {
+  "id": "connectors:guide:posthog",
+  "kind": "connectors",
+  "title": "PostHog",
+  "description": "Work with product analytics, experiments and feature flags.",
+  "summary": "Work with product analytics, experiments and feature flags.",
+  "publisher": "PostHog",
+  "category": "business",
+  "tags": [
+   "business",
+   "PostHog"
+  ],
+  "compatibility": "setup-required",
+  "setup": "Follow the publisher’s current setup instructions. Runtime dependencies, credentials and permissions must be configured for MuseBench; no automatic connection is claimed.",
+  "popular": false
+ },
+ {
+  "id": "hook:whitespace",
+  "kind": "hooks",
+  "title": "Check whitespace",
+  "description": "Catch whitespace errors in the current changes.",
+  "summary": "Catch whitespace errors in the current changes.",
+  "publisher": "MuseBench",
+  "category": "quality",
+  "tags": [
+   "git",
+   "quality"
+  ],
+  "compatibility": "template",
+  "setup": "Requires Git and a Git project. Adds an editable draft; nothing runs until you review and save it.",
+  "popular": false
+ },
+ {
+  "id": "hook:staged-check",
+  "kind": "hooks",
+  "title": "Check staged changes",
+  "description": "Check staged changes before creating a commit.",
+  "summary": "Check staged changes before creating a commit.",
+  "publisher": "MuseBench",
+  "category": "quality",
+  "tags": [
+   "git",
+   "quality"
+  ],
+  "compatibility": "template",
+  "setup": "Requires Git and a Git project. Adds an editable draft; nothing runs until you review and save it.",
+  "popular": false
+ },
+ {
+  "id": "hook:changed-files",
+  "kind": "hooks",
+  "title": "List changed files",
+  "description": "Review which tracked files changed during the task.",
+  "summary": "Review which tracked files changed during the task.",
+  "publisher": "MuseBench",
+  "category": "workflows",
+  "tags": [
+   "git",
+   "workflows"
+  ],
+  "compatibility": "template",
+  "setup": "Requires Git and a Git project. Adds an editable draft; nothing runs until you review and save it.",
+  "popular": false
+ },
+ {
+  "id": "hook:change-size",
+  "kind": "hooks",
+  "title": "Summarize change size",
+  "description": "Inspect added and removed lines across tracked files.",
+  "summary": "Inspect added and removed lines across tracked files.",
+  "publisher": "MuseBench",
+  "category": "workflows",
+  "tags": [
+   "git",
+   "workflows"
+  ],
+  "compatibility": "template",
+  "setup": "Requires Git and a Git project. Adds an editable draft; nothing runs until you review and save it.",
+  "popular": false
+ },
+ {
+  "id": "hook:branch-context",
+  "kind": "hooks",
+  "title": "Check branch context",
+  "description": "Read the current branch before starting a task.",
+  "summary": "Read the current branch before starting a task.",
+  "publisher": "MuseBench",
+  "category": "workflows",
+  "tags": [
+   "git",
+   "workflows"
+  ],
+  "compatibility": "template",
+  "setup": "Requires Git and a Git project. Adds an editable draft; nothing runs until you review and save it.",
+  "popular": false
+ },
+ {
+  "id": "hook:last-commit",
+  "kind": "hooks",
+  "title": "Review latest commit",
+  "description": "Read the latest commit for repository context.",
+  "summary": "Read the latest commit for repository context.",
+  "publisher": "MuseBench",
+  "category": "workflows",
+  "tags": [
+   "git",
+   "workflows"
+  ],
+  "compatibility": "template",
+  "setup": "Requires Git and a Git project. Adds an editable draft; nothing runs until you review and save it.",
+  "popular": false
+ }
+]

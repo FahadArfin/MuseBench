@@ -1,0 +1,4580 @@
+{
+  "schemaVersion": 1,
+  "scope": "synthetic-pure-schema-vectors-not-runtime-authority",
+  "vectors": [
+    {
+      "name": "request-bind",
+      "kind": "request",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-bind",
+        "method": "bind",
+        "params": {
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": null
+      }
+    },
+    {
+      "name": "response-bind",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-bind",
+        "method": "bind",
+        "result": {
+          "lease": {
+            "leaseId": "11111111-1111-4111-8111-111111111111",
+            "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "targets": [
+              {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              }
+            ]
+          },
+          "sourceSerial": "1",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "current",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "taskRevision": 0,
+                "databaseEpoch": 0
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": null
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-bind",
+        "method": "bind",
+        "params": {
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "request-observe",
+      "kind": "request",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "response-observe",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "2",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "current",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "taskRevision": 0,
+                "databaseEpoch": 0
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "request-readPage",
+      "kind": "request",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "response-readPage",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "3",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "page": {
+            "messages": [
+              {
+                "id": "message-a",
+                "role": "user",
+                "at": "2026-11-09T00:00:00Z",
+                "textPreview": "actual preview",
+                "previewIncomplete": false,
+                "captureTruncated": false,
+                "bodyRef": "opaque-owned-body",
+                "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "totalUtf16Length": 14,
+                "attachments": []
+              }
+            ],
+            "nextCursor": null,
+            "coverage": "retained-legacy",
+            "total": 1
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      }
+    },
+    {
+      "name": "request-readBody",
+      "kind": "request",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "bodyRef": "opaque-owned-body"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "response-readBody",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "4",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "chunk": {
+            "text": "actual body",
+            "offset": 0,
+            "totalUtf16Length": 11,
+            "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "chunkSha256": "9fa93de46cb031a68cb3cb522469ef1f1034af7e58adcfae4c5120b7804412b1",
+            "nextCursor": null,
+            "captureTruncated": false,
+            "coverage": "app-received"
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "bodyRef": "opaque-owned-body"
+        }
+      }
+    },
+    {
+      "name": "request-ack",
+      "kind": "request",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sourceSerial": "2"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "response-ack",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "acknowledgedSourceSerial": "2"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sourceSerial": "2"
+        }
+      }
+    },
+    {
+      "name": "request-close",
+      "kind": "request",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-close",
+        "method": "close",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "response-close",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-close",
+        "method": "close",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "admissionClosed": true,
+          "pendingReads": 0
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-close",
+        "method": "close",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "observation-pending",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "5",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "pending",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "databaseEpoch": 0,
+                "reason": "history-transaction-unsettled"
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "observation-unknown",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "5",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "unknown",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "databaseEpoch": 0,
+                "reason": "external-database-change"
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "event-code-event",
+      "kind": "event",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.invalidated",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "sourceSerial": "6",
+        "cause": {
+          "kind": "code-event",
+          "codeRevision": "0",
+          "resync": true
+        },
+        "observations": [
+          {
+            "target": {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            "historyRevision": {
+              "status": "current",
+              "storeGeneration": "33333333-3333-4333-8333-333333333333",
+              "taskId": "task-a",
+              "taskRevision": 0,
+              "databaseEpoch": 0
+            }
+          }
+        ]
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        },
+        "expectedCause": {
+          "kind": "code-event",
+          "codeRevision": "0",
+          "resync": true
+        }
+      }
+    },
+    {
+      "name": "event-code-receipt",
+      "kind": "event",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.invalidated",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "sourceSerial": "6",
+        "cause": {
+          "kind": "code-receipt",
+          "requestId": "real-operation",
+          "method": "code.message.send",
+          "outcome": "applied",
+          "codeRevision": "1"
+        },
+        "observations": [
+          {
+            "target": {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            "historyRevision": {
+              "status": "current",
+              "storeGeneration": "33333333-3333-4333-8333-333333333333",
+              "taskId": "task-a",
+              "taskRevision": 0,
+              "databaseEpoch": 0
+            }
+          }
+        ]
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        },
+        "expectedCause": {
+          "kind": "code-receipt",
+          "requestId": "real-operation",
+          "method": "code.message.send",
+          "outcome": "applied",
+          "codeRevision": "1"
+        }
+      }
+    },
+    {
+      "name": "event-code-snapshot",
+      "kind": "event",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.invalidated",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "sourceSerial": "6",
+        "cause": {
+          "kind": "code-snapshot",
+          "requestId": "real-snapshot",
+          "codeRevision": "1"
+        },
+        "observations": [
+          {
+            "target": {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            "historyRevision": {
+              "status": "current",
+              "storeGeneration": "33333333-3333-4333-8333-333333333333",
+              "taskId": "task-a",
+              "taskRevision": 0,
+              "databaseEpoch": 0
+            }
+          }
+        ]
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        },
+        "expectedCause": {
+          "kind": "code-snapshot",
+          "requestId": "real-snapshot",
+          "codeRevision": "1"
+        }
+      }
+    },
+    {
+      "name": "event-history-observation",
+      "kind": "event",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.invalidated",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "sourceSerial": "6",
+        "cause": {
+          "kind": "history-observation"
+        },
+        "observations": [
+          {
+            "target": {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            "historyRevision": {
+              "status": "current",
+              "storeGeneration": "33333333-3333-4333-8333-333333333333",
+              "taskId": "task-a",
+              "taskRevision": 0,
+              "databaseEpoch": 0
+            }
+          }
+        ]
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        },
+        "expectedCause": {
+          "kind": "history-observation"
+        }
+      }
+    },
+    {
+      "name": "error-invalid",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "error": {
+          "code": "invalid",
+          "message": "Closed source schema error"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "error-unavailable",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "error": {
+          "code": "unavailable",
+          "message": "Closed source schema error"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "error-pending",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "error": {
+          "code": "pending",
+          "message": "Closed source schema error",
+          "reason": "history-transaction-unsettled"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "error-stale",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "error": {
+          "code": "stale",
+          "message": "Closed source schema error"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "error-unknown",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "error": {
+          "code": "unknown",
+          "message": "Closed source schema error",
+          "reason": "write-outcome-unknown"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "error-capacity",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "error": {
+          "code": "capacity",
+          "message": "Closed source schema error"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "error-closing",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "error": {
+          "code": "closing",
+          "message": "Closed source schema error"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "partial-body-unicode-boundary",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "4",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "chunk": {
+            "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+            "offset": 0,
+            "totalUtf16Length": 12001,
+            "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "chunkSha256": "eabfed2c011d2f6c4f512a94a98126f6e6b1027747a3205b7b71d25628e67e44",
+            "nextCursor": "next-owned-body-chunk",
+            "captureTruncated": false,
+            "coverage": "app-received"
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "bodyRef": "opaque-owned-body"
+        }
+      }
+    },
+    {
+      "name": "empty-body",
+      "kind": "response",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "4",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "chunk": {
+            "text": "",
+            "offset": 0,
+            "totalUtf16Length": 0,
+            "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "chunkSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "nextCursor": null,
+            "captureTruncated": false,
+            "coverage": "app-received"
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "bodyRef": "opaque-owned-body"
+        }
+      }
+    },
+    {
+      "name": "reject-protocol",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 1,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-generation",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "foreign",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-contract",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v2",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-version",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 2,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-domain",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-kind",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-extra-envelope",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {},
+        "path": "C:/profile"
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-method",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "dispatch",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-extra-params",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sql": "SELECT 1"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-foreign-lease",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "22222222-2222-4222-8222-222222222222",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-unbound-nonbind",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": null
+      }
+    },
+    {
+      "name": "reject-request-id-control",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "bad\n",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-request-id-long",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-request-id-surrogate",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "\ud800",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-repeat-bind-context",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-bind",
+        "method": "bind",
+        "params": {
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-bind-lease-field",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-bind",
+        "method": "bind",
+        "params": {
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        },
+        "leaseId": "11111111-1111-4111-8111-111111111111"
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": null
+      }
+    },
+    {
+      "name": "reject-bind-zero",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-bind",
+        "method": "bind",
+        "params": {
+          "targets": []
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": null
+      }
+    },
+    {
+      "name": "reject-bind-nine",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-bind",
+        "method": "bind",
+        "params": {
+          "targets": [
+            {
+              "projectId": "p",
+              "taskId": "t0"
+            },
+            {
+              "projectId": "p",
+              "taskId": "t1"
+            },
+            {
+              "projectId": "p",
+              "taskId": "t2"
+            },
+            {
+              "projectId": "p",
+              "taskId": "t3"
+            },
+            {
+              "projectId": "p",
+              "taskId": "t4"
+            },
+            {
+              "projectId": "p",
+              "taskId": "t5"
+            },
+            {
+              "projectId": "p",
+              "taskId": "t6"
+            },
+            {
+              "projectId": "p",
+              "taskId": "t7"
+            },
+            {
+              "projectId": "p",
+              "taskId": "t8"
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": null
+      }
+    },
+    {
+      "name": "reject-bind-duplicate",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-bind",
+        "method": "bind",
+        "params": {
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": null
+      }
+    },
+    {
+      "name": "reject-bind-same-task-two-projects",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-bind",
+        "method": "bind",
+        "params": {
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            {
+              "projectId": "other",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": null
+      }
+    },
+    {
+      "name": "reject-unsafe-counter",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 9007199254740992,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-negative-counter",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": -1
+          },
+          "pageSize": 100
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-wrong-stamp-task",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "other",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-wrong-store",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "22222222-2222-4222-8222-222222222222",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-pending-as-current",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "pending",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-zero-page",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 0
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-large-page",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 101
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-long-token",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100,
+          "cursor": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-ack-0",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sourceSerial": "0"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-ack-00",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sourceSerial": "00"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-ack-01",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sourceSerial": "01"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-ack--1",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sourceSerial": "-1"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-ack-18446744073709551616",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sourceSerial": "18446744073709551616"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-ack-1",
+      "kind": "request",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sourceSerial": 1
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-wrong-response-id",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "other",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "2",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "current",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "taskRevision": 0,
+                "databaseEpoch": 0
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-wrong-response-method",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "2",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "current",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "taskRevision": 0,
+                "databaseEpoch": 0
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-result-error-xor",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "2",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "current",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "taskRevision": 0,
+                "databaseEpoch": 0
+              }
+            }
+          ]
+        },
+        "error": {
+          "code": "invalid",
+          "message": "bad"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-response-extra",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "2",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "current",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "taskRevision": 0,
+                "databaseEpoch": 0
+              }
+            }
+          ],
+          "current": true
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-observation-count",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "2",
+          "observations": []
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-observation-subject",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "2",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "other"
+              },
+              "historyRevision": {
+                "status": "current",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "taskRevision": 0,
+                "databaseEpoch": 0
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-fake-unknown-counter",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "2",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "unknown",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "databaseEpoch": 0,
+                "taskRevision": 0,
+                "reason": "external-database-change"
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-unknown-reason",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "2",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "unknown",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "databaseEpoch": 0,
+                "reason": "count-equal"
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-zero-source-serial",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "0",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "current",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "taskRevision": 0,
+                "databaseEpoch": 0
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-body-hash",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "4",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "chunk": {
+            "text": "actual body",
+            "offset": 0,
+            "totalUtf16Length": 11,
+            "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "chunkSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "nextCursor": null,
+            "captureTruncated": false,
+            "coverage": "app-received"
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "bodyRef": "opaque-owned-body"
+        }
+      }
+    },
+    {
+      "name": "reject-body-offset",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "4",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "chunk": {
+            "text": "actual body",
+            "offset": 1,
+            "totalUtf16Length": 11,
+            "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "chunkSha256": "9fa93de46cb031a68cb3cb522469ef1f1034af7e58adcfae4c5120b7804412b1",
+            "nextCursor": null,
+            "captureTruncated": false,
+            "coverage": "app-received"
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "bodyRef": "opaque-owned-body"
+        }
+      }
+    },
+    {
+      "name": "reject-body-short-nonterminal",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "4",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "chunk": {
+            "text": "actual body",
+            "offset": 0,
+            "totalUtf16Length": 12,
+            "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "chunkSha256": "9fa93de46cb031a68cb3cb522469ef1f1034af7e58adcfae4c5120b7804412b1",
+            "nextCursor": null,
+            "captureTruncated": false,
+            "coverage": "app-received"
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "bodyRef": "opaque-owned-body"
+        }
+      }
+    },
+    {
+      "name": "reject-body-terminal-cursor",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "4",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "chunk": {
+            "text": "actual body",
+            "offset": 0,
+            "totalUtf16Length": 11,
+            "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "chunkSha256": "9fa93de46cb031a68cb3cb522469ef1f1034af7e58adcfae4c5120b7804412b1",
+            "nextCursor": "extra",
+            "captureTruncated": false,
+            "coverage": "app-received"
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "bodyRef": "opaque-owned-body"
+        }
+      }
+    },
+    {
+      "name": "reject-body-invalid-coverage",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "4",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "chunk": {
+            "text": "actual body",
+            "offset": 0,
+            "totalUtf16Length": 11,
+            "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "chunkSha256": "9fa93de46cb031a68cb3cb522469ef1f1034af7e58adcfae4c5120b7804412b1",
+            "nextCursor": null,
+            "captureTruncated": false,
+            "coverage": "full-durable-verified"
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "bodyRef": "opaque-owned-body"
+        }
+      }
+    },
+    {
+      "name": "reject-body-content-alias",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "4",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "chunk": {
+            "text": "actual body",
+            "offset": 0,
+            "totalUtf16Length": 11,
+            "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "chunkSha256": "9fa93de46cb031a68cb3cb522469ef1f1034af7e58adcfae4c5120b7804412b1",
+            "nextCursor": null,
+            "captureTruncated": false,
+            "coverage": "app-received",
+            "recordRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readBody",
+        "method": "readBody",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "bodyRef": "opaque-owned-body"
+        }
+      }
+    },
+    {
+      "name": "reject-page-stamp-change",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "3",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 1,
+            "databaseEpoch": 0
+          },
+          "page": {
+            "messages": [
+              {
+                "id": "message-a",
+                "role": "user",
+                "at": "2026-11-09T00:00:00Z",
+                "textPreview": "actual preview",
+                "previewIncomplete": false,
+                "captureTruncated": false,
+                "bodyRef": "opaque-owned-body",
+                "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "totalUtf16Length": 14,
+                "attachments": []
+              }
+            ],
+            "nextCursor": null,
+            "coverage": "retained-legacy",
+            "total": 1
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      }
+    },
+    {
+      "name": "reject-page-duplicate-id",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "3",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "page": {
+            "messages": [
+              {
+                "id": "message-a",
+                "role": "user",
+                "at": "2026-11-09T00:00:00Z",
+                "textPreview": "actual preview",
+                "previewIncomplete": false,
+                "captureTruncated": false,
+                "bodyRef": "opaque-owned-body",
+                "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "totalUtf16Length": 14,
+                "attachments": []
+              },
+              {
+                "id": "message-a",
+                "role": "user",
+                "at": "2026-11-09T00:00:00Z",
+                "textPreview": "actual preview",
+                "previewIncomplete": false,
+                "captureTruncated": false,
+                "bodyRef": "opaque-owned-body",
+                "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "totalUtf16Length": 14,
+                "attachments": []
+              }
+            ],
+            "nextCursor": null,
+            "coverage": "retained-legacy",
+            "total": 2
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      }
+    },
+    {
+      "name": "reject-page-total",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "3",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "page": {
+            "messages": [
+              {
+                "id": "message-a",
+                "role": "user",
+                "at": "2026-11-09T00:00:00Z",
+                "textPreview": "actual preview",
+                "previewIncomplete": false,
+                "captureTruncated": false,
+                "bodyRef": "opaque-owned-body",
+                "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "totalUtf16Length": 14,
+                "attachments": []
+              }
+            ],
+            "nextCursor": null,
+            "coverage": "retained-legacy",
+            "total": 0
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      }
+    },
+    {
+      "name": "reject-page-empty-cursor",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "3",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "page": {
+            "messages": [],
+            "nextCursor": "cursor",
+            "coverage": "retained-legacy",
+            "total": 1
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      }
+    },
+    {
+      "name": "reject-preview-byte-cap",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "3",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "page": {
+            "messages": [
+              {
+                "id": "message-a",
+                "role": "user",
+                "at": "2026-11-09T00:00:00Z",
+                "textPreview": "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+                "previewIncomplete": false,
+                "captureTruncated": false,
+                "bodyRef": "opaque-owned-body",
+                "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "totalUtf16Length": 14,
+                "attachments": []
+              }
+            ],
+            "nextCursor": null,
+            "coverage": "retained-legacy",
+            "total": 1
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      }
+    },
+    {
+      "name": "reject-legacy-content-hash-alias",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "sourceSerial": "3",
+          "codeRevision": "0",
+          "historyRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "page": {
+            "messages": [
+              {
+                "id": "message-a",
+                "role": "user",
+                "at": "2026-11-09T00:00:00Z",
+                "textPreview": "actual preview",
+                "previewIncomplete": false,
+                "captureTruncated": false,
+                "bodyRef": "opaque-owned-body",
+                "bodyBindingSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "totalUtf16Length": 14,
+                "attachments": [],
+                "recordRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            ],
+            "nextCursor": null,
+            "coverage": "retained-legacy",
+            "total": 1
+          }
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 0,
+            "databaseEpoch": 0
+          },
+          "pageSize": 100
+        }
+      }
+    },
+    {
+      "name": "reject-ack-echo",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "acknowledgedSourceSerial": "3"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sourceSerial": "2"
+        }
+      }
+    },
+    {
+      "name": "reject-close-drain-claim",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-close",
+        "method": "close",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "admissionClosed": true,
+          "pendingReads": 0,
+          "persistenceDrained": true
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-close",
+        "method": "close",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-close-pending",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-close",
+        "method": "close",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "result": {
+          "admissionClosed": true,
+          "pendingReads": 1
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-close",
+        "method": "close",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-bind-source-lease-change",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-bind",
+        "method": "bind",
+        "result": {
+          "lease": {
+            "leaseId": "not-uuid",
+            "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "targets": [
+              {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              }
+            ]
+          },
+          "sourceSerial": "1",
+          "observations": [
+            {
+              "target": {
+                "projectId": "project-a",
+                "taskId": "task-a"
+              },
+              "historyRevision": {
+                "status": "current",
+                "storeGeneration": "33333333-3333-4333-8333-333333333333",
+                "taskId": "task-a",
+                "taskRevision": 0,
+                "databaseEpoch": 0
+              }
+            }
+          ]
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": null
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-bind",
+        "method": "bind",
+        "params": {
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "reject-cause-extra",
+      "kind": "event",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.invalidated",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "sourceSerial": "6",
+        "cause": {
+          "kind": "code-event",
+          "codeRevision": "0",
+          "resync": true,
+          "unchanged": true
+        },
+        "observations": [
+          {
+            "target": {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            "historyRevision": {
+              "status": "current",
+              "storeGeneration": "33333333-3333-4333-8333-333333333333",
+              "taskId": "task-a",
+              "taskRevision": 0,
+              "databaseEpoch": 0
+            }
+          }
+        ]
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        },
+        "expectedCause": {
+          "kind": "code-event",
+          "codeRevision": "0",
+          "resync": true
+        }
+      }
+    },
+    {
+      "name": "reject-cause-mismatch",
+      "kind": "event",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.invalidated",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "sourceSerial": "6",
+        "cause": {
+          "kind": "code-event",
+          "codeRevision": "2",
+          "resync": true
+        },
+        "observations": [
+          {
+            "target": {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            "historyRevision": {
+              "status": "current",
+              "storeGeneration": "33333333-3333-4333-8333-333333333333",
+              "taskId": "task-a",
+              "taskRevision": 0,
+              "databaseEpoch": 0
+            }
+          }
+        ]
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        },
+        "expectedCause": {
+          "kind": "code-event",
+          "codeRevision": "0",
+          "resync": true
+        }
+      }
+    },
+    {
+      "name": "reject-event-extra",
+      "kind": "event",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.invalidated",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "sourceSerial": "6",
+        "cause": {
+          "kind": "code-event",
+          "codeRevision": "0",
+          "resync": true
+        },
+        "observations": [
+          {
+            "target": {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            "historyRevision": {
+              "status": "current",
+              "storeGeneration": "33333333-3333-4333-8333-333333333333",
+              "taskId": "task-a",
+              "taskRevision": 0,
+              "databaseEpoch": 0
+            }
+          }
+        ],
+        "current": true
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        },
+        "expectedCause": {
+          "kind": "code-event",
+          "codeRevision": "0",
+          "resync": true
+        }
+      }
+    },
+    {
+      "name": "reject-event-foreign-lease",
+      "kind": "event",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.invalidated",
+        "leaseId": "22222222-2222-4222-8222-222222222222",
+        "sourceSerial": "6",
+        "cause": {
+          "kind": "code-event",
+          "codeRevision": "0",
+          "resync": true
+        },
+        "observations": [
+          {
+            "target": {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            "historyRevision": {
+              "status": "current",
+              "storeGeneration": "33333333-3333-4333-8333-333333333333",
+              "taskId": "task-a",
+              "taskRevision": 0,
+              "databaseEpoch": 0
+            }
+          }
+        ]
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        },
+        "expectedCause": {
+          "kind": "code-event",
+          "codeRevision": "0",
+          "resync": true
+        }
+      }
+    },
+    {
+      "name": "reject-event-unknown-kind",
+      "kind": "event",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.invalidated",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "sourceSerial": "6",
+        "cause": {
+          "kind": "caller-unchanged",
+          "codeRevision": "0",
+          "resync": true
+        },
+        "observations": [
+          {
+            "target": {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            },
+            "historyRevision": {
+              "status": "current",
+              "storeGeneration": "33333333-3333-4333-8333-333333333333",
+              "taskId": "task-a",
+              "taskRevision": 0,
+              "databaseEpoch": 0
+            }
+          }
+        ]
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        },
+        "expectedCause": {
+          "kind": "code-event",
+          "codeRevision": "0",
+          "resync": true
+        }
+      }
+    },
+    {
+      "name": "reject-error-reason",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "error": {
+          "code": "pending",
+          "message": "Closed source schema error"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "reject-error-extra",
+      "kind": "response",
+      "valid": false,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.response",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "error": {
+          "code": "invalid",
+          "message": "Closed source schema error",
+          "reason": "write-outcome-unknown"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      },
+      "request": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-observe",
+        "method": "observe",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {}
+      }
+    },
+    {
+      "name": "max-safe-current",
+      "kind": "request",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-readPage",
+        "method": "readPage",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "taskId": "task-a",
+          "expectedHistoryRevision": {
+            "status": "current",
+            "storeGeneration": "33333333-3333-4333-8333-333333333333",
+            "taskId": "task-a",
+            "taskRevision": 9007199254740991,
+            "databaseEpoch": 9007199254740991
+          },
+          "pageSize": 1
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "max-u64-ack",
+      "kind": "request",
+      "valid": true,
+      "value": {
+        "protocol": 2,
+        "generation": "ordinary-history-source",
+        "contract": "native-code-history-v1",
+        "endpointVersion": 1,
+        "domain": "code-history",
+        "kind": "history.native.request",
+        "requestId": "request-ack",
+        "method": "ack",
+        "leaseId": "11111111-1111-4111-8111-111111111111",
+        "params": {
+          "sourceSerial": "18446744073709551615"
+        }
+      },
+      "context": {
+        "generation": "ordinary-history-source",
+        "lease": {
+          "leaseId": "11111111-1111-4111-8111-111111111111",
+          "sourceOwnerEpoch": "22222222-2222-4222-8222-222222222222",
+          "storeGeneration": "33333333-3333-4333-8333-333333333333",
+          "targets": [
+            {
+              "projectId": "project-a",
+              "taskId": "task-a"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

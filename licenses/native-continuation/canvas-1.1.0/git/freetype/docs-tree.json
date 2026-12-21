@@ -1,0 +1,168 @@
+)]}'
+{
+  "id": "b502573df92e38a2dead14ea636fbc0e8e5de68c",
+  "entries": [
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b8d05d11a52f543f5fdbd336f9c3cdc3a751f593",
+      "name": ".gitignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "a58230df152ffc01d20d9673d0b973287909b4fe",
+      "name": "CHANGES"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "31237ae15164709f4bc88ed1a8a63d1436d959eb",
+      "name": "CMAKE"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "890c8abdd293b99bbea67beaf24d7aeeee299924",
+      "name": "CUSTOMIZE"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "408b52fbc26a671c9ec915e77994741941d6461f",
+      "name": "DEBUG"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "d031185267d31a8c09e767f4e91a6a47058b2f16",
+      "name": "DOCGUIDE"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b9e8cbd66ffff526113350953f4a2f4252a92f49",
+      "name": "FTL.TXT"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b2fe7b6af3535ebc1e018dd2fe6c993330c031fa",
+      "name": "GPLv2.TXT"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "f576efec85437687be2c5fc4f93aca31bc450e01",
+      "name": "INSTALL"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "d92b27cb504cad034ece99eca1ef73b52e4669e1",
+      "name": "INSTALL.ANY"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "d417fbd12f0711faa788ce5e6032082738e70dd7",
+      "name": "INSTALL.CROSS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "766f6f8a1cccf0650fbd989f9e203cdc4d663347",
+      "name": "INSTALL.GNU"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "2587e24a65c94473492873e6f113a3676440600f",
+      "name": "INSTALL.MAC"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "acbd11e6edba0302a3a10711ac20cc5e2b257771",
+      "name": "INSTALL.UNIX"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "4c9a97de0b2a363954686896d6a81eed04d176d8",
+      "name": "INSTALL.VMS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "4450e4770069e8bcafa180c0458258265d29e7f6",
+      "name": "MAKEPP"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "40bdc35a67629030515b4d7aaa803b5844a4b6a0",
+      "name": "PROBLEMS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "c2b5af865011d6802e44f2406098bdc9c8f79e43",
+      "name": "README"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "7c7987d1dc500e5ab52cacf69d43bf37915a2a64",
+      "name": "TODO"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "4b1c5d7602fcbdbaf527302ca1a9f3b138f50840",
+      "name": "VERSIONS.TXT"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "13b3eb2a297b837ccb0b7630d1e3767811bf78e3",
+      "name": "formats.txt"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "f9ade610bb0538c80ebce68fb992079837b4577f",
+      "name": "freetype-config.1"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "0c9140c50b383e2f2d601e25302bb695aff08558",
+      "name": "freetype-web.txt"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "64866d3f1565773f06b201fc88ad13dc332f4498",
+      "name": "markdown"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "5db0c390cd0153659dd0307e747a6dc5edec87c6",
+      "name": "oldlogs"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "3ba8154fcb79ed87c2e3c359480511c3d76800ab",
+      "name": "raster.txt"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "459f54e9e92eb76deec9164939f0ec9c8365d1a8",
+      "name": "release"
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+#[cfg(windows)]
+fn run_ordinary_code(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+    let exe = std::env::current_exe()?;
+    let inputs=ordinary_payload::OrdinaryPayload::for_window(&exe,args)?;
+    let result = run_ordinary_admitted(args,inputs);
+    if let Err(error) = &result { show_ordinary_start_failure(error.as_ref(),args); }
+    result
+}
+#[cfg(windows)]
+fn direct_migration_recovery(error:&(dyn std::error::Error + 'static)) -> bool {
+    matches!(error.downcast_ref::<musebench_platform::process::ProcessError>(),
+        Some(musebench_platform::process::ProcessError::MigrationRecoveryRequired))
+}
+#[cfg(all(test, windows))]
+mod direct_migration_recovery_tests {
+    use super::*;
+    use musebench_platform::process::ProcessError;
+    #[::core::prelude::v1::test]
+    fn only_migration_recovery_errors_offer_rollback() {
+        assert!(direct_migration_recovery(&ProcessError::MigrationRecoveryRequired));
+        assert!(!direct_migration_recovery(&ProcessError::ProjectCheckRecoveryRequired));
+        assert!(!direct_migration_recovery(&ProcessError::CleanupUnknown));
+        assert!(!direct_migration_recovery(&ProcessError::Rejected));
+    }
+}
+#[cfg(windows)]
+fn run_ordinary_chooser(args:&[String])->Result<(),Box<dyn std::error::Error>> {
+    let exe=std::env::current_exe()?;
+    let inputs=ordinary_payload::OrdinaryPayload::for_window(&exe,args)?;
+    #[cfg(not(feature = "standalone"))]
+    let runtime=inputs.worker().cloned().map(musebench_platform::process::WorkRehomeRuntime::new);
+    #[cfg(feature = "standalone")]
+    let runtime:Option<musebench_platform::process::WorkRehomeRuntime>=None;
+    let Some(selected)=ordinary_profile_chooser::choose(runtime.as_ref())? else{return Ok(());};
+    let result = run_ordinary_admitted(&selected, inputs);
+    if let Err(error) = &result { show_ordinary_start_failure(error.as_ref(),&selected); }
+    result
+}
+#[cfg(windows)]
+fn show_ordinary_start_failure(error:&(dyn std::error::Error + 'static), selected:&[String]) {
+    use musebench_platform::process::ProcessError;
+    if direct_migration_recovery(error) {
+        ordinary_profile_chooser::show_incomplete_migration(selected);
+        return;
+    }
+    match error.downcast_ref::<ProcessError>() {
+        Some(ProcessError::ProjectCheckRecoveryRequired) => ordinary_profile_chooser::show_pending_project_check(),
+        Some(ProcessError::CleanupUnknown) => ordinary_profile_chooser::show_unknown_cleanup(),
+        _ => {
+            #[cfg(feature = "standalone")]
+            if let Some(failure) = error.downcast_ref::<ordinary_startup_view::BootstrapFailure>() {
+                ordinary_profile_chooser::show_bootstrap_failure(*failure);
+                return;
+            }
+            if let Some(profile_error) = error.downcast_ref::<musebench_platform::ordinary_profile::ProfileError>() {
+                ordinary_profile_chooser::show_profile_open_failure(profile_error);
+            } else {
+                ordinary_profile_chooser::show_profile_start_failure();
+            }
+        }
+    }
+}
+include!("ordinary_launch_intent.rs");
+#[cfg(windows)]
+fn run_ordinary_admitted(args:&[String],inputs:ordinary_payload::OrdinaryPayload)->Result<(),Box<dyn std::error::Error>> {
+    use musebench_platform::{ordinary_admission::OrdinaryProfileMode, ordinary_profile::OrdinaryProfile};
+    #[cfg(not(feature = "standalone"))]
+    use ordinary_code_view::OrdinaryCodeView;
+    use ordinary_startup_view::{OrdinaryStartupView, WorkspaceStart};
+    use std::sync::Arc;
+    let intent = ordinary_launch_intent(args)?;
+    let profile=Arc::new(match intent.profile_request().mode(){
+        OrdinaryProfileMode::New=>OrdinaryProfile::create(intent.profile_request(),intent.scope())?,
+        OrdinaryProfileMode::Existing=>OrdinaryProfile::open_existing(intent.profile_request(),intent.scope())?,
+    });
+    let startup=WorkspaceStart::prepare(intent.profile_request().mode(),profile,inputs,intent.owner_generation().to_owned())?;
+    // The actor retains the original validated package, profile and worker.
+    gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(move |cx| {
+        gpui_kit::init(cx);
+        gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Dark,None,cx);
+        if let Some(palette) = settings_destination::SystemContrast::read() {
+            gpui_kit::component::Theme::update(cx, |theme| palette.apply(theme));
+        }
+        cx.on_window_closed(|cx,_|if cx.windows().is_empty(){cx.quit();}).detach();
+        let options=WindowOptions{titlebar:Some(TitlebarOptions{title:Some("MuseBench".into()),..Default::default()}),window_bounds:Some(WindowBounds::Windowed(Bounds::centered(None,size(px(1200.),px(850.)),cx))),app_id:Some(PILOT_ID.into()),..Default::default()};
+        let opened=match startup {
+            #[cfg(not(feature = "standalone"))]
+            WorkspaceStart::Full(actor)=>gpui_kit::open_window(options,cx,|window,cx|cx.new(|cx|OrdinaryCodeView::new(actor,window,cx))).map(|_|()),
+            WorkspaceStart::Saved(saved)=>gpui_kit::open_window(options,cx,|window,cx|cx.new(|cx|OrdinaryStartupView::new(saved,window,cx))).map(|_|()),
+        };
+        if let Err(error)=opened {eprintln!("Ordinary Code window unavailable: {error}");cx.quit();}
+    });
+    // The actor retains the original validated package through worker shutdown.
+    Ok(())
+}

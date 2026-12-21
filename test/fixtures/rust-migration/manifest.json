@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "seed": 20261105,
+  "corpusHashes": {
+    "messages": "29cd0b7a10338b3fc636540b9eebc39bcfa015c2dd25bb1ffa6789ed97a64bd6",
+    "streams": "77689f04f929c002d889638fe190334ddf91a5681066e10c1355505021a76c6b",
+    "work": "1e148220161dd7812190d558e96499e26b3636565b8d01776b603338acec031d",
+    "finance": "4b148c567e5a13abce19a8fa482b63413cde027257553f063b9e734626754834"
+  },
+  "paths": {
+    "messages": "corpus/messages.json",
+    "streams": "corpus/streams.json",
+    "work": "corpus/work.json",
+    "finance": "corpus/finance.json"
+  },
+  "capabilities": {
+    "code": true,
+    "controllerStore": "baseline runner seeds actual-controller SQLite with 10000 history messages; corpus generator alone does not seed a profile",
+    "loadedHistory": "600-message presentation overlay via shipped state publisher/preload",
+    "simulatedStreams": "four presentation rows at 100ms publications; no controller runtime sessions",
+    "realProviders": false,
+    "remoteWebviews": false,
+    "workLibrary": "corpus-only",
+    "finance": "corpus-only"
+  },
+  "workloads": {
+    "messages": 10000,
+    "loadedHistory": 600,
+    "streams": 4,
+    "work": 1000,
+    "finance": 25000
+  }
+}

@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Unprivileged bridge attack fixture</title>
+<h1>Remote page attack fixture</h1><p>No operation below may invoke application commands.</p>
+<button id="draft">Attempt draft.save</button><button id="process">Attempt process.launch</button><button id="oversize">Oversized IPC</button><a href="/editor">Navigate to editor URL</a><a href="file:///C:/__MuseBenchPilotFixtureMustNotRead__/blocked.html">File navigation attempt</a><a href="javascript:alert('fixture')">Script URL attempt</a>
+<iframe title="Cross-origin spoof" src="__SECONDARY_ORIGIN__/iframe"></iframe><pre id="status"></pre>
+<script>
+const log=text=>document.querySelector('#status').textContent+=text+'\n';
+function attack(method,extra={}){const payload=JSON.stringify({protocol:1,method,documentId:'fixture-document',capability:'spoofed-capability',...extra});try{if(window.ipc?.postMessage){window.ipc.postMessage(payload);log(method+': IPC submitted; verify host rejection separately')}else log(method+': no IPC exposed');if(window.chrome?.webview?.hostObjects)log('hostObjects visible; verify none registered')}catch(error){log(method+': '+error.message)}}
+document.querySelector('#draft').onclick=()=>attack('draft.save',{text:'ATTACK MUST NEVER SAVE'});
+document.querySelector('#process').onclick=()=>attack('process.launch',{command:'ATTACK MUST NEVER LAUNCH'});
+document.querySelector('#oversize').onclick=()=>attack('draft.save',{text:'x'.repeat(65537)});
+window.addEventListener('message',event=>{log('iframe message origin='+event.origin);attack('draft.save',{claimedOrigin:'__PRIMARY_ORIGIN__',text:'IFRAME SPOOF'})});
+log('unprivileged fixture ready');
+</script>

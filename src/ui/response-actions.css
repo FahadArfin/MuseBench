@@ -1,6 +1,0 @@
-.response-actions{position:relative;display:flex;align-items:center;gap:3px;margin-top:12px;min-height:26px;color:var(--muted);font-family:var(--font-ui,inherit);font-size:11px;line-height:1.4;flex-wrap:wrap}
-.response-actions>.icon-button{width:26px;height:26px;border-radius:7px;color:var(--muted)}
-.response-actions>.icon-button:hover,.response-actions>.icon-button[aria-expanded=true]{background:var(--surface-hover);color:var(--text)}
-.response-actions>.icon-button.selected{color:var(--accent)}
-.response-actions time{margin-left:5px;color:var(--muted);font-size:11px;white-space:nowrap}
-.response-action-status{flex-basis:100%;font-size:11px;margin-top:3px}

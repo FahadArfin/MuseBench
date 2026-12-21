@@ -1,0 +1,162 @@
+)]}'
+{
+  "id": "606dd7ee4458921c9a7027fc95d12eb86e604f74",
+  "entries": [
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "3ce91d27219304b9ffc3cfabca19d4e9c272eb7a",
+      "name": ".bazelrc"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "0d9585493ef3b89648c64242f521a5952202b871",
+      "name": ".bcr"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "f6cb8ad931f5442a5e2276ed66ba7b5a733b82c6",
+      "name": ".clang-format"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "e0d7d15c4c3b374bfc60ba6447c2f4df205002b2",
+      "name": ".github"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "2e264881afbe6f2cc2571336d49b8840ddda4722",
+      "name": ".gitignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "c825050b0a13ec0417806a825d2043123502a7c3",
+      "name": "BUILD"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "ea8b330c0d7b0567d56cdc2a999838c9504d513f",
+      "name": "CMakeLists.txt"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "a0260b82f7c09d18eb83153cc385432f622db165",
+      "name": "CMakeLists.txt.in"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "24e83ee578dc110bbc8c0627f3d2412ad5b0ef3a",
+      "name": "CONTRIBUTING"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "f49a4e16e68b128803cc2dcea614603632b04eac",
+      "name": "LICENSE"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "51d1bd4b412d3796c53935452c27ff251b9586ce",
+      "name": "LICENSE-BSD3"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "bd798803affb1c1ac6ab4bd4f783d462f58c4fc8",
+      "name": "MODULE.bazel"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "11a1e9100b704df0029635408f55dffed036c7f2",
+      "name": "README.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "8dab288d06127ce3804e985a48db47e6edb15eff",
+      "name": "WORKSPACE"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "a0942e7b8783857923ca78ce201b755cffba13cb",
+      "name": "cmake"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "160ab926e96c9d64cc746f3f3d24b618b5d5e15d",
+      "name": "debian"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "18a4b134c399cc5a0aafd623723b64ba7a0a8256",
+      "name": "docs"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "42a02d1d2d83980a4b7cf367bf0a692420f107f7",
+      "name": "g3doc"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b48aa44310dab096de97985240bd0f75f63e92e5",
+      "name": "hwy.gni"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "12d51766086e717b472dd7b954e8eb2d7efca72e",
+      "name": "hwy"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "89c45f5e42db8312345fffefce4b2f51c51270de",
+      "name": "libhwy-contrib.pc.in"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "0416b10df3a6b31f17e122b6576958505dfb68eb",
+      "name": "libhwy-test.pc.in"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "643989275df8fe1f4c5d3543048b8e61f6225237",
+      "name": "libhwy.pc.in"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "f484a19d2c691587fa6b7039af7e04ceaea36c6b",
+      "name": "preamble.js.lds"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "26600a2c4f7029e6912e48131269e7d561799cae",
+      "name": "run_tests.bat"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "ee8eb41dc4c739cb251c88177d4365e8cd958334",
+      "name": "run_tests.sh"
+    }
+  ]
+}

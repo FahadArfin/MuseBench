@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 2,
+  "acceptanceScope": "adapted-supported-v2-only",
+  "originalCorpusSha256": "d46ac99a720a6677b97d4e8d4c3e7e689414e48ea6cb8111af76c6e966b907ef",
+  "originalCorpusPath": "test/fixtures/rust-work-golden/manifest.json",
+  "runtime": {
+    "node": "v22.14.0",
+    "icu": "76.1",
+    "zlib": "1.3.0.1-motley-82a5fec"
+  },
+  "adaptation": {
+    "sourceSvgSha256": "09701c4951d3fc087417e5703605f261267e914afb935f47d453a67d58258a4c",
+    "outputPngSha256": "92d5e01adfe40d0360a8dbc16e31ac61ba80bd7ecd05693fc7e6af8f1aaec56b",
+    "algorithm": "exact 32x24 RGBA8 integer rect [4,4,24,16], fill [37,68,204,128], transparent exterior; PNG filter0 zlib9",
+    "sourceSvgPreserved": true,
+    "itemIdentity": "deterministic UUID derived from original raw project SHA256; actual managed asset IDs recorded per execution",
+    "generatorSha256": "0ff81c0fcb30e0648c997dc1895a0993195ac1cda380a5df337c41499f620219"
+  },
+  "assets": [
+    {
+      "path": "assets/transparency.png",
+      "sha256": "92d5e01adfe40d0360a8dbc16e31ac61ba80bd7ecd05693fc7e6af8f1aaec56b",
+      "bytes": 101
+    },
+    {
+      "path": "assets/tone.wav",
+      "sha256": "af6d351ebb501dff7a6b053de2b357ef5f873c4962738d7a7fc5c4cd19b98bdc",
+      "bytes": 16044
+    },
+    {
+      "path": "negative/transparency.svg",
+      "sha256": "09701c4951d3fc087417e5703605f261267e914afb935f47d453a67d58258a4c",
+      "bytes": 145
+    },
+    {
+      "path": "negative/corrupt.png",
+      "sha256": "0c5e6d1ce9dbc57c916f976ba802bb3b73a6936ac34810096b2700a1f8297116",
+      "bytes": 21
+    },
+    {
+      "path": "negative/original-design.json",
+      "sha256": "909d09439339e694f332f2f69f82aaaab3d188998c2d1269a1c81506f487e91c",
+      "bytes": 1526
+    },
+    {
+      "path": "negative/original-image.json",
+      "sha256": "978ea38cc3691a3950553cb86731e1b3b38f20d4bbb22a89a7656b6d508769dc",
+      "bytes": 1526
+    },
+    {
+      "path": "negative/original-video.json",
+      "sha256": "eb3ac3e9953129f63c9f44e1eef5f620786cc3088d5957e8d092860fcc4d9ae5",
+      "bytes": 3429
+    }
+  ],
+  "cases": [
+    {
+      "kind": "design",
+      "path": "projects/design.json",
+      "sha256": "84e7e426496214887161836da0d8980fad909fc58edc29b95c66ac1bb8b7cadd",
+      "originalPath": "projects/design.json",
+      "originalSha256": "909d09439339e694f332f2f69f82aaaab3d188998c2d1269a1c81506f487e91c",
+      "originalItemId": "golden-design"
+    },
+    {
+      "kind": "image",
+      "path": "projects/image.json",
+      "sha256": "e36094bf3efa67540a96e6bb0b3db7771b833722b4dba461300f9daa4e718f22",
+      "originalPath": "projects/image.json",
+      "originalSha256": "978ea38cc3691a3950553cb86731e1b3b38f20d4bbb22a89a7656b6d508769dc",
+      "originalItemId": "golden-image"
+    },
+    {
+      "kind": "slides",
+      "path": "projects/slides.json",
+      "sha256": "5de8f17d80a51cd315f49bb65cd2cb9b202f257018d6d6e9a4ec2e21b92325c3",
+      "originalPath": "projects/slides.json",
+      "originalSha256": "eec9b965320fd6257e5aaed02d5e54e9932023d23cc3cac55af75db0e4ef11fb",
+      "originalItemId": "golden-slides"
+    },
+    {
+      "kind": "document",
+      "path": "projects/document.json",
+      "sha256": "9fdf35fd9c9f04c9972b7eb036af978ffb118b750663f3c0f216df3fadf69747",
+      "originalPath": "projects/document.json",
+      "originalSha256": "8376e7216f65fa61c079533bad8cf79eb9e52bd394cd59feb86864aeefd554cb",
+      "originalItemId": "golden-document"
+    },
+    {
+      "kind": "video",
+      "path": "projects/video.json",
+      "sha256": "456f8fb201d96853c14088e701f3e1cc292a6053c55a344d709dea717e6e8158",
+      "originalPath": "projects/video.json",
+      "originalSha256": "eb3ac3e9953129f63c9f44e1eef5f620786cc3088d5957e8d092860fcc4d9ae5",
+      "originalItemId": "golden-video"
+    },
+    {
+      "kind": "motion",
+      "path": "projects/motion.json",
+      "sha256": "97277d52dc10572d618098ba28ba2721d6cfc2d2245939c5b8184ffe3abb9ab1",
+      "originalPath": "projects/motion.json",
+      "originalSha256": "5a64b920c7faf903b37fe8fa64e7d21064d75c8c414ff9ba70bb4e88ba14139e",
+      "originalItemId": "golden-motion"
+    }
+  ],
+  "negativeCases": [
+    {
+      "path": "negative/original-design.json",
+      "sha256": "909d09439339e694f332f2f69f82aaaab3d188998c2d1269a1c81506f487e91c",
+      "expected": "unsupported-svg-managed-import",
+      "originalPath": "projects/design.json"
+    },
+    {
+      "path": "negative/original-image.json",
+      "sha256": "978ea38cc3691a3950553cb86731e1b3b38f20d4bbb22a89a7656b6d508769dc",
+      "expected": "unsupported-svg-managed-import",
+      "originalPath": "projects/image.json"
+    },
+    {
+      "path": "negative/original-video.json",
+      "sha256": "eb3ac3e9953129f63c9f44e1eef5f620786cc3088d5957e8d092860fcc4d9ae5",
+      "expected": "unsupported-svg-managed-import",
+      "originalPath": "projects/video.json"
+    }
+  ],
+  "limitations": [
+    "Different corpus identity; no original-corpus acceptance implied",
+    "Managed import and asset-ID remapping still required",
+    "Native UI, independent outputs, Office and recovery gates remain separate"
+  ]
+}

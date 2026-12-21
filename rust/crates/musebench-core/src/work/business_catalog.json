@@ -1,0 +1,254 @@
+[
+  {
+    "id": "sample-dashboard",
+    "team": "analytics",
+    "kind": "dashboard",
+    "title": "A clearer view of growth",
+    "description": "Metrics, trends, and the detail behind them.",
+    "sample": true,
+    "brief": "Adapt this illustrative dashboard sample for my work. Keep sample data clearly labeled until I attach my own source files. Ask for missing context before making business claims."
+  },
+  {
+    "id": "sample-motion",
+    "team": "marketing",
+    "kind": "motion",
+    "title": "From idea to launch",
+    "description": "A short story, told one scene at a time.",
+    "sample": true,
+    "brief": "Adapt this illustrative motion sample for my work. Keep sample data clearly labeled until I attach my own source files. Ask for missing context before making business claims."
+  },
+  {
+    "id": "sample-document",
+    "team": "operations",
+    "kind": "document",
+    "title": "A brief that gets to the point",
+    "description": "Context, decisions, and concrete next steps.",
+    "sample": true,
+    "brief": "Adapt this illustrative document sample for my work. Keep sample data clearly labeled until I attach my own source files. Ask for missing context before making business claims."
+  },
+  {
+    "id": "sample-slides",
+    "team": "engineering",
+    "kind": "slides",
+    "title": "The next project chapter",
+    "description": "A focused presentation with room to explore.",
+    "sample": true,
+    "brief": "Adapt this illustrative slides sample for my work. Keep sample data clearly labeled until I attach my own source files. Ask for missing context before making business claims."
+  },
+  {
+    "id": "finance-dashboard",
+    "team": "finance",
+    "kind": "dashboard",
+    "title": "Cash flow at a glance",
+    "description": "Track cash in, cash out, and runway.",
+    "brief": "Build a cash flow dashboard from my attached monthly finance data. Show opening and closing cash, inflows, outflows, and net movement by month. Explain each calculation and flag any missing periods. Include a monthly table and a concise summary of the main drivers. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "finance-motion",
+    "team": "finance",
+    "kind": "motion",
+    "title": "Explain the quarter",
+    "description": "Make the financial story easy to follow.",
+    "brief": "Create a 45-second animated explanation of our quarterly financial performance using the provided finance notes. Structure it as context, revenue and cost drivers, cash impact, and decisions for next quarter. Use short captions and make each scene understandable without narration. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "finance-document",
+    "team": "finance",
+    "kind": "document",
+    "title": "Budget variance brief",
+    "description": "Turn actuals versus plan into decisions.",
+    "brief": "Prepare a budget variance brief from the attached actuals and budget. Separate timing differences from persistent changes, show absolute and percentage variances with formulas, and summarize decisions, owners, and open questions. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "finance-slides",
+    "team": "finance",
+    "kind": "slides",
+    "title": "Board finance update",
+    "description": "A concise narrative for the board.",
+    "brief": "Draft a six-slide board finance update from the provided source data: executive summary, revenue, margin, cash, risks, and decisions requested. Keep each slide focused on one takeaway and make uncertainty explicit. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "operations-dashboard",
+    "team": "operations",
+    "kind": "dashboard",
+    "title": "Delivery health",
+    "description": "See throughput, delays, and bottlenecks.",
+    "brief": "Build an operations dashboard from my delivery data. Show completed work, on-time delivery, backlog, and cycle time by period. Document the definition and denominator of each metric, surface bottlenecks, and include a table of exceptions. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "operations-motion",
+    "team": "operations",
+    "kind": "motion",
+    "title": "Show the process",
+    "description": "Explain a workflow one step at a time.",
+    "brief": "Turn my attached process notes into a short animated walkthrough for a new teammate. Explain the trigger, major steps, owners, handoffs, and what to do when a step fails. Keep the sequence under 60 seconds and distinguish documented steps from open questions. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "operations-document",
+    "team": "operations",
+    "kind": "document",
+    "title": "Operating playbook",
+    "description": "Make repeatable work easier to hand off.",
+    "brief": "Create an operating playbook from the attached notes. Include purpose, scope, roles, prerequisites, numbered steps, exception handling, escalation, and a completion checklist. Highlight missing ownership or service targets for review. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "operations-slides",
+    "team": "operations",
+    "kind": "slides",
+    "title": "Weekly operations review",
+    "description": "Bring progress, risks, and next steps together.",
+    "brief": "Create a weekly operations review from the provided status notes and delivery data. Cover outcomes, backlog, incidents, capacity, risks, and the next seven days. Group actions by owner and explain which decisions need leadership input. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "marketing-dashboard",
+    "team": "marketing",
+    "kind": "dashboard",
+    "title": "Campaign performance",
+    "description": "Compare spend, reach, and conversion.",
+    "brief": "Build a campaign performance dashboard from the attached campaign export. Compare spend, impressions, clicks, conversions, and cost per conversion by campaign and period. State attribution windows and conversion definitions where supplied, and flag comparisons that are not like-for-like. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "marketing-motion",
+    "team": "marketing",
+    "kind": "motion",
+    "title": "Product launch story",
+    "description": "Introduce a product in a memorable minute.",
+    "brief": "Create a 45-second animated product launch story using the attached positioning notes. Begin with the audience problem, introduce the product, explain three supported benefits, and end with the provided call to action. Use crisp captions and do not invent customer quotes or performance claims. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "marketing-document",
+    "team": "marketing",
+    "kind": "document",
+    "title": "Campaign brief",
+    "description": "Align the audience, message, and measurement.",
+    "brief": "Create a campaign brief from the provided strategy notes. Include objective, audience, insight, core message, deliverables, channel plan, timeline, measurement, and unresolved questions. Separate confirmed facts from proposed creative ideas. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "marketing-slides",
+    "team": "marketing",
+    "kind": "slides",
+    "title": "Launch plan",
+    "description": "Put the launch story and execution in order.",
+    "brief": "Create a six-slide launch plan using the attached product and marketing notes. Cover audience, positioning, message, channels, rollout timeline, and measurement. Call out owners, dependencies, and any unconfirmed launch dates. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "sales-dashboard",
+    "team": "sales",
+    "kind": "dashboard",
+    "title": "Pipeline overview",
+    "description": "Understand coverage and where deals stall.",
+    "brief": "Create a sales pipeline dashboard from the attached deal export. Show pipeline value and deal count by stage, expected close period, and owner. Explain any weighted-pipeline calculation using supplied stage probabilities and highlight aging deals without inventing forecast certainty. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "sales-motion",
+    "team": "sales",
+    "kind": "motion",
+    "title": "Customer value story",
+    "description": "Bring the buyer’s problem and outcome to life.",
+    "brief": "Build a short animated customer value story from my attached account and product notes. Introduce the buyer problem, show the proposed workflow, explain supported benefits, and end with a next step. Label hypothetical outcomes and do not imply a customer endorsement. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "sales-document",
+    "team": "sales",
+    "kind": "document",
+    "title": "Account plan",
+    "description": "Prepare a clear, actionable account strategy.",
+    "brief": "Create an account plan from the provided account notes. Summarize priorities, stakeholders, current situation, opportunities, risks, open questions, and next actions with owners. Distinguish verified customer statements from our hypotheses. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "sales-slides",
+    "team": "sales",
+    "kind": "slides",
+    "title": "Proposal narrative",
+    "description": "Connect customer needs to a practical next step.",
+    "brief": "Build a sales proposal deck from the attached customer discovery and product notes. Cover the customer challenge, desired outcomes, proposed approach, scope, timeline, success criteria, and next steps. Leave pricing and terms unspecified unless they are present in the sources. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "analytics-dashboard",
+    "team": "analytics",
+    "kind": "dashboard",
+    "title": "Product metrics",
+    "description": "Follow adoption, engagement, and retention.",
+    "brief": "Create a product analytics dashboard from the attached usage data. Show active users, activation, feature adoption, and retention only where the data supports those measures. Specify event definitions, time windows, denominators, and cohort rules, and include a data-quality summary. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "analytics-motion",
+    "team": "analytics",
+    "kind": "motion",
+    "title": "Explain the finding",
+    "description": "Turn an analysis into a clear visual story.",
+    "brief": "Turn the attached analysis notes into a 45-second animated explanation for a nontechnical audience. Present the question, evidence, main finding, limitations, and recommended next step. Distinguish correlation from causation and show uncertainty where reported. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "analytics-document",
+    "team": "analytics",
+    "kind": "document",
+    "title": "Experiment readout",
+    "description": "Document what changed and what you learned.",
+    "brief": "Write an experiment readout from the attached results and design notes. Include hypothesis, assignment, sample size, primary metric, results, uncertainty, guardrails, limitations, and recommendation. Do not calculate significance without the necessary inputs or infer causation from observational data. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "analytics-slides",
+    "team": "analytics",
+    "kind": "slides",
+    "title": "Insight to action",
+    "description": "Make the evidence useful to decision makers.",
+    "brief": "Create a concise decision deck from the provided analysis. Organize it around the question, data and method, findings, caveats, options, and recommended next steps. Tie each recommendation to evidence and identify where more data is needed. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "engineering-dashboard",
+    "team": "engineering",
+    "kind": "dashboard",
+    "title": "Release health",
+    "description": "Track delivery and reliability together.",
+    "brief": "Build a release health dashboard from the attached delivery and incident exports. Show release volume, lead time, deployment failures, and restoration time only where supported. Define each metric, show trends by period, and flag missing or inconsistent timestamps. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "engineering-motion",
+    "team": "engineering",
+    "kind": "motion",
+    "title": "Architecture explainer",
+    "description": "Show how the pieces work together.",
+    "brief": "Create a short animated architecture explanation from my attached system notes. Walk through the user request, main components, data flow, failure handling, and boundaries. Use plain labels and call out any behavior the source notes do not establish. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "engineering-document",
+    "team": "engineering",
+    "kind": "document",
+    "title": "Technical decision brief",
+    "description": "Make tradeoffs and the decision easy to review.",
+    "brief": "Write a technical decision brief from the provided requirements and design notes. Include context, constraints, options, tradeoffs, recommendation, risks, rollout, and validation. Mark assumptions and unresolved questions explicitly. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  },
+  {
+    "id": "engineering-slides",
+    "team": "engineering",
+    "kind": "slides",
+    "title": "Project review",
+    "description": "Share progress, evidence, and technical decisions.",
+    "brief": "Create an engineering project review deck from the attached project notes. Cover the problem, current design, completed milestones, validation evidence, open risks, next milestones, and decisions needed. Separate planned capabilities from implemented and tested behavior. Use only the attached sources and information I provide. Identify missing inputs, label assumptions, and cite the sources for claims and calculations. Do not invent business results.",
+    "sample": false
+  }
+]

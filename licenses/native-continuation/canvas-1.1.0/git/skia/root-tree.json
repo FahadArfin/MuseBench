@@ -1,0 +1,414 @@
+)]}'
+{
+  "id": "a88040d413c74147e3b725252c7576f17d014286",
+  "entries": [
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "9f4502e4644e7d32342779255c7c24e00f8dcb9a",
+      "name": ".bazelignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "fae03818d58feee8758c452dce8a02ce112ea572",
+      "name": ".bazeliskrc"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "79c40fb8d4a56034c0343da0d62e293d191b660f",
+      "name": ".bazelproject"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b2063805861cbdce95b2834ae79d7e9225eb18fb",
+      "name": ".bazelrc"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "797ed2e2702eeec4ee45dc0551e112d296b9a7c9",
+      "name": ".bazelversion"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "6bb0ad3d480c5422cb53f77b50f51b5d5b62a4f7",
+      "name": ".clang-format"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "75b6c5cb7d0d150261438bc923277f92fbf626bf",
+      "name": ".clang-tidy"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "e947ddabfde7f4b5bad0d245b78731f11496247a",
+      "name": ".dockerignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "13a861af06b03174ee84a70bafb6bfe191f5470a",
+      "name": ".gitignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "84bcf156ab4f4ff771a44b458383eff6c13eb608",
+      "name": ".gn"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "bad4ad1f8075236e4038e33cc5a13eca6f08db00",
+      "name": "AUTHORS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "692984b4bbba469200a555a24b50a25ad4240db8",
+      "name": "BUILD.bazel"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b1e29de9151aba92a4a2c4cb8488794c3a3ee5b1",
+      "name": "BUILD.gn"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "62ca1d208469cd1630af847a83eb239db9cd46e7",
+      "name": "CONTRIBUTING"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "4f50c1d2d73ecd050144d7de0edef1efaf80c163",
+      "name": "CQ_COMMITTERS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "8319b85e55beff8da56cd2574668f10115f54955",
+      "name": "DEPS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "3113d08b397718698210acb30cc2f97111415bea",
+      "name": "DIR_METADATA"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "e32636d5668d51ca7a938ae6cef93c795c656d7c",
+      "name": "LICENSE"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "68641e1dafb78a732ef5042539bfbbec5e625f1e",
+      "name": "MODULE.bazel"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "eb3abe8c0d896dfaac97b52701a70ff1070ae959",
+      "name": "MODULE.bazel.lock"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "72e8ffc0db8aad71a934dd11e5968bd5109e54b4",
+      "name": "OWNERS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b014c29748aecc7a1ceb882be1dd40b866cb1732",
+      "name": "OWNERS.android"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "d096aaa60fd68b0662c0d54fbebfdadd32ccaea1",
+      "name": "PRESUBMIT.py"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "4c97e90184f18b25c411d9af24ce8269e241c69b",
+      "name": "PRESUBMIT_test.py"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "102660a8ed68d73fee07dcbc36bbc8a7d2b37986",
+      "name": "PRESUBMIT_test_mocks.py"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b28fb27e8314be5ef560198903720cf05b07f509",
+      "name": "README"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "7835ced9fabf67945ebdbef4facc55d4ed743429",
+      "name": "README.chromium"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "6ad1c987a490839cb83a11d0c9c9c884a12f32ff",
+      "name": "RELEASE_NOTES.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "name": "WORKSPACE.bazel"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "5d122d8b79ecc1e50f1243b72959dfee22d05a19",
+      "name": "agents"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "555281f37aa3ac390ec6c9b8a80994e702de7347",
+      "name": "bazel"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "019c82a6a51134cc36fc9cbfcfe965cd540a7b75",
+      "name": "bench"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "71fea831d9d7cb0b6fb97101774191cc65e6bc5b",
+      "name": "bin"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "cab81840c6f71430a5b9702a45709854e8319011",
+      "name": "build_overrides"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "447b3a817b9b944c600faf232bf0cb2273c2619f",
+      "name": "client_utils"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "69e2308719100ea00c062586d38a4bf876bf8e0a",
+      "name": "codereview.settings"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "f28b69d28d12dadb99dbe510f9e271254b7365da",
+      "name": "demos.skia.org"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "f34e3b79800f297c31ff5b4e38299c13e96e5925",
+      "name": "dm"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "319f487a6eb3e85ab512cc67f30c148b5ceb69b0",
+      "name": "docs"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "5cf0e1b8930a50f7d189a3564ae269c58012d01a",
+      "name": "example"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "376c2bd9c3619695be0773dde63becad981f0b4b",
+      "name": "experimental"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "5fd3bcf599a3834a7b46dccd677f74b0ba4873a6",
+      "name": "fuzz"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "6018ab720e2ec1bfe348b4b808a6f375ba188063",
+      "name": "gm"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "84e64df8496e04f23bdb6b5270c9ca755e1843d9",
+      "name": "gn"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "d7adf1183a5375d15256f5036d83c7d732c1f754",
+      "name": "go.mod"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "df7a13e4e2a698f51fd929b0a49c988d96d7fc72",
+      "name": "go.sum"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "217e8654aa9dee23a5e93cf0acc3a8c6a6a90067",
+      "name": "include"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "bd3f3f59cd903b290a01d85fbffbcc18d7f75dc5",
+      "name": "infra"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "40e3187c13cc029924eea9961f86fb9c6f1c08c0",
+      "name": "libskia_blocklist.txt"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "ae34c44f278abbba7a9199cb260d390dbe68959b",
+      "name": "modules"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "e975098d01ed72337b2037e69323c2c098d7ff20",
+      "name": "package-lock.json"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "276474154c8221ff3c73d8b2609ba30d2a332650",
+      "name": "package.json"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "782a693938a23b96c52e2127346cf62b1f939b78",
+      "name": "platform_tools"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "17cf2aacaed70f43fa54edd198e8bd600af189a8",
+      "name": "relnotes"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "83ca3d4495c1561e2d9e762aaa5c648379379525",
+      "name": "requirements.txt"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "d171a407d9400b46bf91b433328a62d910eb9774",
+      "name": "resources"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "dc15f920ead346b573e6fd6091cc42008c3394b4",
+      "name": "rust"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "4b227bc222caa92f91010cf9d83ba3f5dc2ff3bf",
+      "name": "serve-bazel-test-undeclared-outputs.sh"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "381e32995fd1e0515589e9f50a785041ee6b4b18",
+      "name": "site"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "551fd15684ccbc469932d057dbb2381cc8bd0534",
+      "name": "specs"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "84da886a1c5cc73a8a61019653fb1b1712aed6f7",
+      "name": "src"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "3142f2feda725b28df0ddb43202e5e1070d4aa93",
+      "name": "tests"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "8b16a8e241f5b17ac43d7ed4bdf71e0038feecb3",
+      "name": "third_party"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "66db355129b92dbb52788b5e1a9516f2636b9463",
+      "name": "toolchain"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "a4aa70646e42065cb8e5891da566d1bd2fed9edb",
+      "name": "tools.go"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "0d2e9cd36fbc8d780e0d03b8217f5b4878665a5c",
+      "name": "tools"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "0f2e4c8a38808048066f2f7479a88ddb49710d9b",
+      "name": "vpython.toml"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "0a1c1a939842067f37963ec04e9dc27e3a6e60cd",
+      "name": "whitespace.txt"
+    }
+  ]
+}

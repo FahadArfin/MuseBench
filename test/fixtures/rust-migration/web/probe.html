@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>MuseBench browser fixture</title>
+<style>body{font:18px system-ui;padding:20px;background:#f5f7fa;color:#172238}button,input,textarea{font:inherit;margin:6px;padding:8px}textarea{display:block;width:80%;height:90px}output{display:block;white-space:pre-wrap}a{margin:8px}</style>
+<h1>Browser fixture — no account or provider</h1>
+<p id="origin"></p><label>Retained draft / IME <textarea id="draft" aria-label="Browser fixture draft" placeholder="Type Unicode, compose IME, switch tabs, restore focus"></textarea></label>
+<button id="remember">Save fixture session</button><button id="increment">Increment retained counter</button>
+<button id="popup">Simulated login popup</button><a href="/redirect">Cross-origin redirect</a><a href="/attack">Bridge attacks</a><a href="/permissions">Permissions</a><a href="/download" download>Download fixture</a>
+<label>Upload disposable file <input type="file" id="upload"></label><output id="status" aria-live="polite"></output>
+<script>
+const draft=document.querySelector('#draft'),status=document.querySelector('#status');
+let count=Number(sessionStorage.getItem('counter')||0),composing=false;
+draft.value=localStorage.getItem('draft')||'';
+function show(extra=''){status.textContent=JSON.stringify({origin:location.origin,cookie:document.cookie,stored:localStorage.getItem('draft'),counter:count,composing,focus:document.activeElement.id,extra},null,2)}
+document.querySelector('#origin').textContent=location.origin;
+document.querySelector('#remember').onclick=()=>{localStorage.setItem('draft',draft.value);document.cookie='pilot_session=retained; Max-Age=3600; SameSite=Strict; Path=/';show('saved')};
+document.querySelector('#increment').onclick=()=>{sessionStorage.setItem('counter',String(++count));show('incremented')};
+document.querySelector('#popup').onclick=()=>{window.open('__SECONDARY_ORIGIN__/popup','pilot-login','width=480,height=360');show('popup requested')};
+document.querySelector('#upload').onchange=async event=>{const file=event.target.files[0];if(file)show(await(await fetch('/upload',{method:'POST',body:file})).text())};
+draft.addEventListener('compositionstart',()=>{composing=true;show('compositionstart')});draft.addEventListener('compositionend',()=>{composing=false;show('compositionend')});
+draft.addEventListener('keydown',event=>{if(event.key==='Enter')show(event.isComposing||composing?'IME enter retained':'newline entered')});
+window.addEventListener('focus',()=>show('window focused'));window.addEventListener('message',event=>show({message:event.data,origin:event.origin}));
+show('loaded');
+</script>

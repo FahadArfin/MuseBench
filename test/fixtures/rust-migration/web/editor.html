@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>Trusted editor identity fixture</title>
+<h1>Editor fixture document: fixture-document</h1><p>This URL grants no privilege to a remote-policy view. Navigation invalidates any previously issued capability.</p>
+<textarea id="editor" aria-label="Fixture editor">Disposable document</textarea><button id="save">Attempt bounded document save</button><a href="__SECONDARY_ORIGIN__/probe">Navigate away and invalidate</a><pre id="status"></pre>
+<script>document.querySelector('#save').onclick=()=>{const message={protocol:1,method:'document.save',documentId:'fixture-document',text:document.querySelector('#editor').value};document.querySelector('#status').textContent=window.ipc?.postMessage?'IPC available; host must independently validate origin, frame, document, navigation generation and capability':'No editor bridge is enabled in this P1 fixture';if(window.ipc?.postMessage)window.ipc.postMessage(JSON.stringify(message))}</script>

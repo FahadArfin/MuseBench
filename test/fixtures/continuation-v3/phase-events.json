@@ -1,0 +1,16 @@
+{
+  "purpose":"deterministic-contract-rules-not-runtime-evidence",
+  "boundaries":[
+    {"kind":"startup","measurementProfile":"full120s","durationMs":0,"earlyMs":null,"finishMs":0,"lateMs":5001},
+    {"kind":"interactive","measurementProfile":"diagnostic30s","durationMs":30000,"earlyMs":29999,"finishMs":30000,"lateMs":35001},
+    {"kind":"interactive","measurementProfile":"full120s","durationMs":120000,"earlyMs":119999,"finishMs":120000,"lateMs":125001}
+  ],
+  "readiness":{"lastAcceptedMs":60000,"firstRejectedMs":60001},
+  "activity":{"lastFirstBucketMs":9999,"missedFirstBucketMs":10000},
+  "focusRetries":{"accepted":40,"rejected":41},
+  "traces":[
+    {"id":"diagnostic-idle-relative-origin","options":{"measurementProfile":"diagnostic30s"},"steps":[{"at":500,"call":"ready"},{"at":700,"call":"start"},{"at":30699,"call":"finish","ready":false},{"at":30700,"call":"finish","ready":true}],"status":"complete","phaseOriginMs":700,"actualDurationMs":30000,"events":3},
+    {"id":"unknown-source-before-start","options":{},"steps":[{"at":0,"call":"ready"},{"at":1,"call":"startUnknown","error":"unknown"}],"status":"failed","phaseOriginMs":null,"actualDurationMs":null,"events":2},
+    {"id":"ready-does-not-extend-start-deadline","options":{},"steps":[{"at":60000,"call":"ready"},{"at":60001,"call":"start","error":"readiness"}],"status":"failed","phaseOriginMs":null,"actualDurationMs":null,"events":2}
+  ]
+}

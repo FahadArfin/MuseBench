@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "scope": "reviewed-local-lb-wry-async-initialization-patch",
+  "package": "lb-wry",
+  "version": "0.53.3",
+  "license": "Apache-2.0 OR MIT",
+  "upstream": {
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "archivePath": "_musebench/upstream-lb-wry-0.53.3.crate",
+    "archiveSha256": "d9cfe72bff8acf9af0d6d276569be5b9cb3f313f9882761ada5a50d3044214d4",
+    "vcsCommit": "1a41a3c01cebaffc559b9c038e4446a1ee1de626",
+    "licensePaths": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ]
+  },
+  "localPatch": {
+    "purpose": "Asynchronous Windows editor construction error delivery, cancellation ownership and observed local cleanup; no process-exit claim.",
+    "sourceManifestPath": "_musebench/source-manifest.json",
+    "sourceManifestSha256": "b43a516f567b52be5cf1662db710438d96efa9f55e02186e1f5201b78785a639",
+    "implementationFreezeSha256": "2738cd03d8e99371dc70eec5c7249001b4544bb337ad46cb76db3749036b729d",
+    "patchSha256": "983c710dbcb8cb28f4b22cef385e524a6254cc7cb1e269d06b20e7a7ef748aa5",
+    "changedFiles": [
+      {
+        "path": "src/lib.rs",
+        "upstreamSha256": "806af647712c2656dd28a8e046a8f88726bac169024fedb7f14b86debe9ef9f6",
+        "candidateSha256": "7ea579ae1654cd89b7af66add86fd81434378506f674aebd794a48640e3d9cb7"
+      },
+      {
+        "path": "src/webview2/initialization.rs",
+        "upstreamSha256": null,
+        "candidateSha256": "559021bbf4d38e92e8cd46262c58c37890f493d2e7de6470d1b75d034030d04e"
+      },
+      {
+        "path": "src/webview2/initialization_tests.rs",
+        "upstreamSha256": null,
+        "candidateSha256": "8d27670f80019a582b9884ac2b8536413cf3824d033e507cd6055d99fc858993"
+      },
+      {
+        "path": "src/webview2/mod.rs",
+        "upstreamSha256": "e8366464e2f9fe9fb507c767596cd9095b9dce89e6aee1a2181c93d270029f83",
+        "candidateSha256": "2467eb6fee0b10476a25c6182f0a6d3188d4ec0978827f0417f56f2d6804efa6"
+      }
+    ]
+  }
+}

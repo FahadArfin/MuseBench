@@ -1,0 +1,86 @@
+{
+  "finance": {
+    "title": "Revenue pulse",
+    "metric": "Quarter revenue",
+    "value": "$246k",
+    "change": "+18.3% vs prior quarter",
+    "detail": "Fictional sample: $68k + $79k + $99k = $246k. Prior quarter: $208k. Growth: (246 − 208) / 208 × 100 = 18.3%.",
+    "series": "Monthly revenue",
+    "unit": "$k",
+    "values": [
+      68,
+      79,
+      99
+    ]
+  },
+  "operations": {
+    "title": "Delivery pulse",
+    "metric": "On-time deliveries",
+    "value": "92%",
+    "change": "+8 percentage points",
+    "detail": "Fictional sample: 92 of 100 March deliveries met their promised date. 92 / 100 × 100 = 92%. January: 84%.",
+    "series": "On-time deliveries",
+    "unit": "%",
+    "values": [
+      84,
+      88,
+      92
+    ]
+  },
+  "marketing": {
+    "title": "Campaign pulse",
+    "metric": "Qualified leads",
+    "value": "540",
+    "change": "+20.0% vs January",
+    "detail": "Fictional sample: March recorded 540 qualified leads; January recorded 450. Change: (540 − 450) / 450 × 100 = 20.0%.",
+    "series": "Qualified leads",
+    "unit": "leads",
+    "values": [
+      450,
+      510,
+      540
+    ]
+  },
+  "sales": {
+    "title": "Pipeline pulse",
+    "metric": "Open pipeline",
+    "value": "$1.2m",
+    "change": "+33.3% vs January",
+    "detail": "Fictional sample: March open opportunity values total $1.2m. January total: $900k. Change: (1200 − 900) / 900 × 100 = 33.3%.",
+    "series": "Pipeline value",
+    "unit": "$k",
+    "values": [
+      900,
+      1050,
+      1200
+    ]
+  },
+  "analytics": {
+    "title": "Product pulse",
+    "metric": "Weekly active users",
+    "value": "8,400",
+    "change": "+20.0% vs January",
+    "detail": "Fictional sample: deduplicated weekly active user totals are 7,000, 7,700 and 8,400. Change: (8400 − 7000) / 7000 × 100 = 20.0%.",
+    "series": "Active users",
+    "unit": "users",
+    "values": [
+      7000,
+      7700,
+      8400
+    ]
+  },
+  "engineering": {
+    "title": "Delivery health",
+    "metric": "Successful builds",
+    "value": "98%",
+    "change": "+6 percentage points",
+    "detail": "Fictional sample: 98 of 100 March builds succeeded. 98 / 100 × 100 = 98%. January: 92%.",
+    "series": "Successful builds",
+    "unit": "%",
+    "values": [
+      92,
+      95,
+      98
+    ]
+  }
+}

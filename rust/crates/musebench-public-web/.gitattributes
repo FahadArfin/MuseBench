@@ -1,0 +1,4 @@
+LICENSE-MIT text eol=crlf
+LICENSE-MPL-2.0 text eol=lf
+NOTICE-roots.txt text eol=lf
+src/source-roots.derlist binary

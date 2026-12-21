@@ -1,0 +1,204 @@
+)]}'
+{
+  "id": "240735f4b549d13fbe8bbb4bc143549e0cd8d3f1",
+  "entries": [
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "8fd84906ffb52d57b321a18d1cf968d987bb2414",
+      "name": ".ci"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "de8823dbff2d7bb703ba35a765175e3f7b153226",
+      "name": ".clang-format"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "40928b9325f1f94b001046443eb72a9c837b4d3d",
+      "name": ".codecov.yml"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "cc612b9ba251d8cdb935b8e10b67bd218ddd070c",
+      "name": ".editorconfig"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "618c679428324bc243ca674123b22cfc5de208c8",
+      "name": ".github"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "df503412fe8a35f9f4cb79eba3b89f12643f7765",
+      "name": "AGENTS.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "83c0c66f99e967fa669854f1837f656a705e6ba0",
+      "name": "AUTHORS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "96948fb2cf26731dbcb87f9d89d45d7062fa3c89",
+      "name": "BUILD.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "3ad5e433f2d55aa9a6c1d4e6d8c90b8e7ba0cb8b",
+      "name": "CMakeLists.txt"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "3d6f021fc2ba829a00ed8c1c3f91e24ac4869a5e",
+      "name": "CODE_OF_AI_CONDUCT.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b054bf6def0437327edefe7dede9c35dd970d5ab",
+      "name": "CONFIG.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "1dd917e9f2e72167de69e3b5dadbc4e7db417da1",
+      "name": "COPYING"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "01e87f357f33c1d51f3ab20266e7c7eb29496937",
+      "name": "HarfBuzz.jpg"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "d8564b014a164f5778cfb92324ec785031868241",
+      "name": "HarfBuzz.png"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "015be93be4e8d8f5ad771d9a5bb0c8a513cf5256",
+      "name": "NEWS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "df4d67a9e558bfb2052775fd95bfcbc9b7eb3fb2",
+      "name": "README.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "4f7163e99bba8f46967aee66deb6db9ade1d1fbd",
+      "name": "README.mingw.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "c945d08a826e9b90c3ca192f15f62062bfd38d51",
+      "name": "README.python.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "772b14261ff60822328ff44557be0cf9c371a642",
+      "name": "RELEASING.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "69bb04456caf05dc1a44f5c07916b910b3018034",
+      "name": "SECURITY.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "18d702027edf6cddf6f79914c1e08fd103a0405a",
+      "name": "TESTING.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "88cb7e9ea129c27b2da07dde15fb83191d2011c0",
+      "name": "THANKS"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "e0f4aa197b470ca4908659ba36a548d1243dc17b",
+      "name": "docs"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "2a5c0e62e6e51202790b44cf2272e86bd3654286",
+      "name": "harfbuzz.doap"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "83cb4334dc283d3c90c7bda3fdd997e1157bd00a",
+      "name": "meson.build"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "159dbf8ca49df0d7c5093bf018b805c6c1c031eb",
+      "name": "meson_options.txt"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "c5da8a37f9af2d91a64677ed1c931bda597b710b",
+      "name": "perf"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "42fdbff900206aa00719a63087c89a10debb429a",
+      "name": "replace-enum-strings.cmake"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "b373023ed6d7bac14394d8bf895b8786fd451eb3",
+      "name": "src"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "291a85ad3825a06fdce235478d8a8c787774ef58",
+      "name": "subprojects"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "82c60ea1cb4d83122fb888d21d5471dae152e4b2",
+      "name": "test"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "1bc12a47a19c4938af28f36663757d351d2096e5",
+      "name": "util"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "84256624133d672b18bce3fbebe70545bd568e0a",
+      "name": "xkcd.png"
+    }
+  ]
+}

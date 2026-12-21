@@ -1,0 +1,1487 @@
+{
+  "schemaVersion": 1,
+  "collectionPolicy": "fresh-pinned-tree",
+  "target": "x86_64-pc-windows-msvc",
+  "scope": "missing-selected-windows-metadata",
+  "lockSha256": "3a59f0ce9be7d97eb413a3d4a823d2b5f683e072cef03add2fae49233c5dec5a",
+  "corpusIndexSha256": "fd0188357b4856b79be1c45cb2b794053c5538544c4c872e6c245f5c452ecf57",
+  "packages": [
+    {
+      "name": "accesskit",
+      "version": "0.24.1",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "d3b7f7f85a7e5f68090000ed7622545829afd484d210358702ae4cb97dd0c320",
+      "archiveSha256": "d3b7f7f85a7e5f68090000ed7622545829afd484d210358702ae4cb97dd0c320",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "cd01e2e0c169f5d6c72fdb42e77cf707608dbbb615455676518eba33e8f5bc02",
+      "repository": "https://github.com/AccessKit/accesskit",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/accesskit-0.24.1/LICENSE-APACHE",
+          "bytes": 9723,
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/AccessKit/accesskit/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE-APACHE",
+          "sourceSha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "sourceGitBlobSha1": "1b5ec8b78e237b5c3b3d812a7c0a6589d0f7161d"
+        },
+        {
+          "path": "cargo/accesskit-0.24.1/LICENSE-MIT",
+          "bytes": 1023,
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/AccessKit/accesskit/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE-MIT",
+          "sourceSha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "sourceGitBlobSha1": "31aa79387f27e730e33d871925e152e35e428031"
+        },
+        {
+          "path": "cargo/accesskit-0.24.1/LICENSE.chromium",
+          "bytes": 1559,
+          "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+          "sourcePath": "LICENSE.chromium",
+          "sourceUrl": "https://raw.githubusercontent.com/AccessKit/accesskit/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE.chromium",
+          "sourceSha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+          "sourceGitBlobSha1": "a32e00ce6be3620adca152e53734f7de8fda38cf"
+        }
+      ],
+      "originalManifestSha256": "02750928b55d11d2110957ae426010243e5bd4a93e6453e2b0ebde1df1d87994",
+      "vcsRevision": "a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969",
+      "vcsPath": "common",
+      "vcsMetadataSha256": "daafa1d693ed173c378e2cfb0eb804955b9486e85d2bb7c6606cdc4b5a09dc22",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/AccessKit/accesskit",
+        "archiveManifestSha256": "cd01e2e0c169f5d6c72fdb42e77cf707608dbbb615455676518eba33e8f5bc02"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/AccessKit/accesskit/git/trees/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969?recursive=1",
+        "gitTreeSha1": "a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969",
+        "responseSha256": "7f2c300cb45695eaf2e47acc42dd844e1a5a4ae6e3dfb250ffac57f9981853ae"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "d3b7f7f85a7e5f68090000ed7622545829afd484d210358702ae4cb97dd0c320"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "accesskit_consumer",
+      "version": "0.38.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "5d10a236f96f87d70732e44520046785431ef01d5bcd6b041317bfadd2f88245",
+      "archiveSha256": "5d10a236f96f87d70732e44520046785431ef01d5bcd6b041317bfadd2f88245",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "f75c77dc052103040d9ff95469fe50f94cd327b147fec851a8cb709c8a379774",
+      "repository": "https://github.com/AccessKit/accesskit",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/accesskit_consumer-0.38.0/LICENSE-APACHE",
+          "bytes": 9723,
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-APACHE",
+          "sourceSha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "sourceGitBlobSha1": "1b5ec8b78e237b5c3b3d812a7c0a6589d0f7161d"
+        },
+        {
+          "path": "cargo/accesskit_consumer-0.38.0/LICENSE-MIT",
+          "bytes": 1023,
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-MIT",
+          "sourceSha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "sourceGitBlobSha1": "31aa79387f27e730e33d871925e152e35e428031"
+        },
+        {
+          "path": "cargo/accesskit_consumer-0.38.0/LICENSE.chromium",
+          "bytes": 1559,
+          "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+          "sourcePath": "LICENSE.chromium",
+          "sourceUrl": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE.chromium",
+          "sourceSha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+          "sourceGitBlobSha1": "a32e00ce6be3620adca152e53734f7de8fda38cf"
+        }
+      ],
+      "originalManifestSha256": "4b531b28c87e4e0b463da36f5163318163a240611ca92c5f8d96aa74f6ce8646",
+      "vcsRevision": "c88605b96d04431f9c3c792464a0f2f253480e94",
+      "vcsPath": "consumer",
+      "vcsMetadataSha256": "3272bb704f4ccc9eda927d7b19878684fee12ada387116f5331d1c2e6e95e892",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/AccessKit/accesskit",
+        "archiveManifestSha256": "f75c77dc052103040d9ff95469fe50f94cd327b147fec851a8cb709c8a379774"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/AccessKit/accesskit/git/trees/c88605b96d04431f9c3c792464a0f2f253480e94?recursive=1",
+        "gitTreeSha1": "c88605b96d04431f9c3c792464a0f2f253480e94",
+        "responseSha256": "74c0fdd57e335d85f079550db7301178a7e194890a7bae029f506c948f698c3f"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "5d10a236f96f87d70732e44520046785431ef01d5bcd6b041317bfadd2f88245"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "accesskit_windows",
+      "version": "0.34.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "106c2b961215864d1c2e703ee63269c25c4e80a577ffb2c1017b9c17dcdf83a1",
+      "archiveSha256": "106c2b961215864d1c2e703ee63269c25c4e80a577ffb2c1017b9c17dcdf83a1",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "baad411ffb33b69d13765a538db985128def773bc93e6722183c34efcd5289b2",
+      "repository": "https://github.com/AccessKit/accesskit",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/accesskit_windows-0.34.0/LICENSE-APACHE",
+          "bytes": 9723,
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-APACHE",
+          "sourceSha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "sourceGitBlobSha1": "1b5ec8b78e237b5c3b3d812a7c0a6589d0f7161d"
+        },
+        {
+          "path": "cargo/accesskit_windows-0.34.0/LICENSE-MIT",
+          "bytes": 1023,
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-MIT",
+          "sourceSha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "sourceGitBlobSha1": "31aa79387f27e730e33d871925e152e35e428031"
+        },
+        {
+          "path": "cargo/accesskit_windows-0.34.0/LICENSE.chromium",
+          "bytes": 1559,
+          "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+          "sourcePath": "LICENSE.chromium",
+          "sourceUrl": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE.chromium",
+          "sourceSha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+          "sourceGitBlobSha1": "a32e00ce6be3620adca152e53734f7de8fda38cf"
+        }
+      ],
+      "originalManifestSha256": "71d45e050aab4e968e634c93e161f7fd3609d8b783374ca07e52e3f4b619bd97",
+      "vcsRevision": "c88605b96d04431f9c3c792464a0f2f253480e94",
+      "vcsPath": "platforms/windows",
+      "vcsMetadataSha256": "7b556e30d8d54e863f20727b9547512b6955849fc5d6c1819b01301c8a0bd764",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/AccessKit/accesskit",
+        "archiveManifestSha256": "baad411ffb33b69d13765a538db985128def773bc93e6722183c34efcd5289b2"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/AccessKit/accesskit/git/trees/c88605b96d04431f9c3c792464a0f2f253480e94?recursive=1",
+        "gitTreeSha1": "c88605b96d04431f9c3c792464a0f2f253480e94",
+        "responseSha256": "74c0fdd57e335d85f079550db7301178a7e194890a7bae029f506c948f698c3f"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "106c2b961215864d1c2e703ee63269c25c4e80a577ffb2c1017b9c17dcdf83a1"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "anes",
+      "version": "0.1.6",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299",
+      "archiveSha256": "4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "42baf88fbaa6a98da7fd05e7e5359d5519616c07f3792cd6d706f813081df19b",
+      "repository": "https://github.com/zrzka/anes-rs",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/anes-0.1.6/LICENSE-APACHE",
+          "bytes": 10847,
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/zrzka/anes-rs/378ac7461ecac29fde9e10df7b08359d1315a9ad/LICENSE-APACHE",
+          "sourceSha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "sourceGitBlobSha1": "16fe87b06e802f094b3fbb0894b137bca2b16ef1"
+        },
+        {
+          "path": "cargo/anes-0.1.6/LICENSE-MIT",
+          "bytes": 1023,
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/zrzka/anes-rs/378ac7461ecac29fde9e10df7b08359d1315a9ad/LICENSE-MIT",
+          "sourceSha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "sourceGitBlobSha1": "31aa79387f27e730e33d871925e152e35e428031"
+        }
+      ],
+      "originalManifestSha256": "84671432c1902276ce4b45501e10a7cc0b22f9b32dd0e39457e7968787a6555e",
+      "vcsRevision": "378ac7461ecac29fde9e10df7b08359d1315a9ad",
+      "vcsPath": "",
+      "vcsMetadataSha256": "d45b3789e50d2d00a518a42350e69dacbc2a4cfb53bc094490d0de2664b1a4f8",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/zrzka/anes-rs",
+        "archiveManifestSha256": "42baf88fbaa6a98da7fd05e7e5359d5519616c07f3792cd6d706f813081df19b"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/zrzka/anes-rs/git/trees/378ac7461ecac29fde9e10df7b08359d1315a9ad?recursive=1",
+        "gitTreeSha1": "378ac7461ecac29fde9e10df7b08359d1315a9ad",
+        "responseSha256": "3ad09efc9eaa141ed98d597d0c29380fa503614df65b587a45340addcd2a9dc3",
+        "response": {
+          "path": "provenance/source-trees/f12f607e0b31b44a31a65c640bdc5c06ce944c3c9688e210fe9ca892909cf3ca.json",
+          "bytes": 20651,
+          "sha256": "3ad09efc9eaa141ed98d597d0c29380fa503614df65b587a45340addcd2a9dc3"
+        },
+        "retrieval": {
+          "schemaVersion": 1,
+          "kind": "reviewed-github-repository-transfer",
+          "requestedUrl": "https://api.github.com/repos/zrzka/anes-rs/git/trees/378ac7461ecac29fde9e10df7b08359d1315a9ad?recursive=1",
+          "finalUrl": "https://api.github.com/repositories/217554563/git/trees/378ac7461ecac29fde9e10df7b08359d1315a9ad?recursive=1",
+          "repositoryId": 217554563,
+          "canonicalRepository": "https://github.com/qwandor/anes-rs",
+          "redirect": {
+            "status": 301,
+            "location": "https://api.github.com/repositories/217554563/git/trees/378ac7461ecac29fde9e10df7b08359d1315a9ad?recursive=1",
+            "body": {
+              "path": "provenance/github-transfer/anes-0.1.6/redirect.json",
+              "bytes": 261,
+              "sha256": "254d211a7466eb6ae96025de4f04931bcdc75bd382ee69abee6b443e448c4aae"
+            }
+          },
+          "repositoryIdentity": {
+            "url": "https://api.github.com/repositories/217554563",
+            "response": {
+              "path": "provenance/github-transfer/anes-0.1.6/repository.json",
+              "bytes": 5141,
+              "sha256": "cff40af4913e4596c2e711f53d2d56e27d5d5f33f79c2a9dc6c546ecf6f2739e"
+            }
+          }
+        }
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "gpui-kit",
+      "version": "0.9.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "2c464934b5cdb85dd3fc511e60d09fb446fba422de159a80038368f52893c14b",
+      "archiveSha256": "2c464934b5cdb85dd3fc511e60d09fb446fba422de159a80038368f52893c14b",
+      "declaredLicense": "Apache-2.0",
+      "registryManifestSha256": "df597d297dd1d654df4e5352a3ec665ea9e62b3a389119d079c446c1ed25a621",
+      "repository": "https://github.com/longbridge/gpui-kit",
+      "homepage": "https://gpui-kit.com",
+      "files": [
+        {
+          "path": "cargo/gpui-kit-0.9.0/LICENSE-APACHE",
+          "bytes": 10305,
+          "sha256": "d1b0449e5478c574ba4f686c2656df7fe77d66821a61f8b6ed3378a58ed9a811",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/longbridge/gpui-kit/7591a35eced761e3613c01e71ff04c10129dae1a/LICENSE-APACHE",
+          "sourceSha256": "d1b0449e5478c574ba4f686c2656df7fe77d66821a61f8b6ed3378a58ed9a811",
+          "sourceGitBlobSha1": "1e9e81e7dc6d9c0a7490c9c5debd67697284ee25"
+        }
+      ],
+      "originalManifestSha256": "1ba81933c192e35527aa0c7ee8a28fd1e194f9601fc8abcc34bfae97b95692db",
+      "vcsRevision": "7591a35eced761e3613c01e71ff04c10129dae1a",
+      "vcsPath": "crates/kit",
+      "vcsMetadataSha256": "e5e3185a88c4c723cd711dccfc4e0f06f898652d74888b4e19a6184c61537882",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/longbridge/gpui-kit",
+        "archiveManifestSha256": "df597d297dd1d654df4e5352a3ec665ea9e62b3a389119d079c446c1ed25a621"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/longbridge/gpui-kit/git/trees/7591a35eced761e3613c01e71ff04c10129dae1a?recursive=1",
+        "gitTreeSha1": "7591a35eced761e3613c01e71ff04c10129dae1a",
+        "responseSha256": "6f904783d298d0ca8ff7463499f36b4e7a36b3cfe9a8f3abe15756fbc2916545"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "2c464934b5cdb85dd3fc511e60d09fb446fba422de159a80038368f52893c14b"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "gpui-webview",
+      "version": "0.9.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "10995df6a65620593b2f8281bb8b691893343611faa11d4b6d302d6b9b2503f8",
+      "archiveSha256": "10995df6a65620593b2f8281bb8b691893343611faa11d4b6d302d6b9b2503f8",
+      "declaredLicense": "Apache-2.0",
+      "registryManifestSha256": "e2a9616d639ba65b59d41069e5d12a2b104275da058f6ef04c93a46ef5a285da",
+      "repository": "https://github.com/longbridge/gpui-kit",
+      "homepage": "https://gpui-kit.com",
+      "files": [
+        {
+          "path": "cargo/gpui-webview-0.9.0/LICENSE-APACHE",
+          "bytes": 10305,
+          "sha256": "d1b0449e5478c574ba4f686c2656df7fe77d66821a61f8b6ed3378a58ed9a811",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/longbridge/gpui-kit/7591a35eced761e3613c01e71ff04c10129dae1a/LICENSE-APACHE",
+          "sourceSha256": "d1b0449e5478c574ba4f686c2656df7fe77d66821a61f8b6ed3378a58ed9a811",
+          "sourceGitBlobSha1": "1e9e81e7dc6d9c0a7490c9c5debd67697284ee25"
+        }
+      ],
+      "originalManifestSha256": "156ede29063ce2ea890b1002c2c9947b15fffca3a8b3d3bcfacbdfb653dcb50a",
+      "vcsRevision": "7591a35eced761e3613c01e71ff04c10129dae1a",
+      "vcsPath": "crates/webview",
+      "vcsMetadataSha256": "cb3dcd74aa21e51da841e9f5f31e6e63bbc4c2b98d9a6441b42f3712751b2a79",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/longbridge/gpui-kit/tree/main/crates/webview",
+        "archiveManifestSha256": "e2a9616d639ba65b59d41069e5d12a2b104275da058f6ef04c93a46ef5a285da"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/longbridge/gpui-kit/git/trees/7591a35eced761e3613c01e71ff04c10129dae1a?recursive=1",
+        "gitTreeSha1": "7591a35eced761e3613c01e71ff04c10129dae1a",
+        "responseSha256": "6f904783d298d0ca8ff7463499f36b4e7a36b3cfe9a8f3abe15756fbc2916545"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "10995df6a65620593b2f8281bb8b691893343611faa11d4b6d302d6b9b2503f8"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "lyon",
+      "version": "1.0.19",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "bd0578bdecb7d6d88987b8b2b1e3a4e2f81df9d0ece1078623324a567904e7b7",
+      "archiveSha256": "bd0578bdecb7d6d88987b8b2b1e3a4e2f81df9d0ece1078623324a567904e7b7",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "d0247358d21759f525010d1732021c966e3937d17723896c6d40291aaccf2b4a",
+      "repository": "https://github.com/nical/lyon",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/lyon-1.0.19/LICENSE-APACHE",
+          "bytes": 554,
+          "sha256": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/lyon/56219c95c658d4f39de7b190d98e57d5773ba241/LICENSE-APACHE",
+          "sourceSha256": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+          "sourceGitBlobSha1": "47f4fd0e8982271e9b7662380fae36a1ac007cf1"
+        },
+        {
+          "path": "cargo/lyon-1.0.19/LICENSE-MIT",
+          "bytes": 1080,
+          "sha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/lyon/56219c95c658d4f39de7b190d98e57d5773ba241/LICENSE-MIT",
+          "sourceSha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+          "sourceGitBlobSha1": "e6d4b179949c58d7a4143d661ccdfecabcebcf54"
+        }
+      ],
+      "originalManifestSha256": "f0c70099d53a8e32cda8739e977576060b7e3852478a6081d27949d2f0013375",
+      "vcsRevision": "56219c95c658d4f39de7b190d98e57d5773ba241",
+      "vcsPath": "crates/lyon",
+      "vcsMetadataSha256": "0817d84704983bef636dae6a02068bf392a771d349ef4b74a6ea49cef106e526",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/nical/lyon",
+        "archiveManifestSha256": "d0247358d21759f525010d1732021c966e3937d17723896c6d40291aaccf2b4a"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/nical/lyon/git/trees/56219c95c658d4f39de7b190d98e57d5773ba241?recursive=1",
+        "gitTreeSha1": "56219c95c658d4f39de7b190d98e57d5773ba241",
+        "responseSha256": "d4e8a420bbff379608fbbcad9c0f8731079e41ac808eda1fd8b6550b09ec4911"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "bd0578bdecb7d6d88987b8b2b1e3a4e2f81df9d0ece1078623324a567904e7b7"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "lyon_algorithms",
+      "version": "1.0.22",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "f3a6b9d4e8b48acd531fbf1241ad9b270df6e60b6b92bdea1469f4f40899d805",
+      "archiveSha256": "f3a6b9d4e8b48acd531fbf1241ad9b270df6e60b6b92bdea1469f4f40899d805",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "a3ee89366065fbd929e155f98420210f3ef8abb4e8c690a21c0718afc7c6b3c0",
+      "repository": "https://github.com/nical/lyon",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/lyon_algorithms-1.0.22/LICENSE-APACHE",
+          "bytes": 554,
+          "sha256": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/lyon/db98d26a1a90076a7a894262dcb51117eef643c8/LICENSE-APACHE",
+          "sourceSha256": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+          "sourceGitBlobSha1": "47f4fd0e8982271e9b7662380fae36a1ac007cf1"
+        },
+        {
+          "path": "cargo/lyon_algorithms-1.0.22/LICENSE-MIT",
+          "bytes": 1080,
+          "sha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/lyon/db98d26a1a90076a7a894262dcb51117eef643c8/LICENSE-MIT",
+          "sourceSha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+          "sourceGitBlobSha1": "e6d4b179949c58d7a4143d661ccdfecabcebcf54"
+        }
+      ],
+      "originalManifestSha256": "9d1b1e0fc515c1e53a1d604252c6a45f62666ba769c87485b90b22a27ce8ce1d",
+      "vcsRevision": "db98d26a1a90076a7a894262dcb51117eef643c8",
+      "vcsPath": "crates/algorithms",
+      "vcsMetadataSha256": "b7a00c86b546ad8b4312a5f6ada1a04f44b805c9199061b4b1d9d92c1288c548",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/nical/lyon",
+        "archiveManifestSha256": "a3ee89366065fbd929e155f98420210f3ef8abb4e8c690a21c0718afc7c6b3c0"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/nical/lyon/git/trees/db98d26a1a90076a7a894262dcb51117eef643c8?recursive=1",
+        "gitTreeSha1": "db98d26a1a90076a7a894262dcb51117eef643c8",
+        "responseSha256": "500c97716c5ee105df899515eb7501117457873087f280d55d7e88ff6b2a61d6"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "f3a6b9d4e8b48acd531fbf1241ad9b270df6e60b6b92bdea1469f4f40899d805"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "lyon_geom",
+      "version": "1.0.20",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "d82dd26aa4dc0b5b70b9115de59824842bcb43cf4a28e1b1e6d0ad148c93f93e",
+      "archiveSha256": "d82dd26aa4dc0b5b70b9115de59824842bcb43cf4a28e1b1e6d0ad148c93f93e",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "c4ad1fab0b0e6a64cad01ee392a2ca41bf1bc89e6895ef12b79d8452ed9f2522",
+      "repository": "https://github.com/nical/lyon",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/lyon_geom-1.0.20/LICENSE-APACHE",
+          "bytes": 554,
+          "sha256": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/lyon/db98d26a1a90076a7a894262dcb51117eef643c8/LICENSE-APACHE",
+          "sourceSha256": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+          "sourceGitBlobSha1": "47f4fd0e8982271e9b7662380fae36a1ac007cf1"
+        },
+        {
+          "path": "cargo/lyon_geom-1.0.20/LICENSE-MIT",
+          "bytes": 1080,
+          "sha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/lyon/db98d26a1a90076a7a894262dcb51117eef643c8/LICENSE-MIT",
+          "sourceSha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+          "sourceGitBlobSha1": "e6d4b179949c58d7a4143d661ccdfecabcebcf54"
+        }
+      ],
+      "originalManifestSha256": "7312cd6146fe6a06dbbb854078e5899fd0ed543f119727faf658057d65cc89b5",
+      "vcsRevision": "db98d26a1a90076a7a894262dcb51117eef643c8",
+      "vcsPath": "crates/geom",
+      "vcsMetadataSha256": "020cea44447d9d22bfd03a4fb7d6ea0de72b79b1905959290a44b65968bdec74",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/nical/lyon",
+        "archiveManifestSha256": "c4ad1fab0b0e6a64cad01ee392a2ca41bf1bc89e6895ef12b79d8452ed9f2522"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/nical/lyon/git/trees/db98d26a1a90076a7a894262dcb51117eef643c8?recursive=1",
+        "gitTreeSha1": "db98d26a1a90076a7a894262dcb51117eef643c8",
+        "responseSha256": "500c97716c5ee105df899515eb7501117457873087f280d55d7e88ff6b2a61d6"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "d82dd26aa4dc0b5b70b9115de59824842bcb43cf4a28e1b1e6d0ad148c93f93e"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "lyon_path",
+      "version": "1.0.19",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "5c463f9c428b7fc5ec885dcd39ce4aa61e29111d0e33483f6f98c74e89d8621e",
+      "archiveSha256": "5c463f9c428b7fc5ec885dcd39ce4aa61e29111d0e33483f6f98c74e89d8621e",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "f37569f37541593a26986d3fa5fa6d62a0a2ceb9793607bd88ec0a909bbc17ec",
+      "repository": "https://github.com/nical/lyon",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/lyon_path-1.0.19/LICENSE-APACHE",
+          "bytes": 554,
+          "sha256": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/lyon/56219c95c658d4f39de7b190d98e57d5773ba241/LICENSE-APACHE",
+          "sourceSha256": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+          "sourceGitBlobSha1": "47f4fd0e8982271e9b7662380fae36a1ac007cf1"
+        },
+        {
+          "path": "cargo/lyon_path-1.0.19/LICENSE-MIT",
+          "bytes": 1080,
+          "sha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/lyon/56219c95c658d4f39de7b190d98e57d5773ba241/LICENSE-MIT",
+          "sourceSha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+          "sourceGitBlobSha1": "e6d4b179949c58d7a4143d661ccdfecabcebcf54"
+        }
+      ],
+      "originalManifestSha256": "f32c18792650c570d5751f9a7b4748931aafa96b88c08565a9a5c23fa3bd73c5",
+      "vcsRevision": "56219c95c658d4f39de7b190d98e57d5773ba241",
+      "vcsPath": "crates/path",
+      "vcsMetadataSha256": "7332c8538553197480afd9a72955203fadc9ee52bf9103fbaed9b741a42b056d",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/nical/lyon",
+        "archiveManifestSha256": "f37569f37541593a26986d3fa5fa6d62a0a2ceb9793607bd88ec0a909bbc17ec"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/nical/lyon/git/trees/56219c95c658d4f39de7b190d98e57d5773ba241?recursive=1",
+        "gitTreeSha1": "56219c95c658d4f39de7b190d98e57d5773ba241",
+        "responseSha256": "d4e8a420bbff379608fbbcad9c0f8731079e41ac808eda1fd8b6550b09ec4911"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "5c463f9c428b7fc5ec885dcd39ce4aa61e29111d0e33483f6f98c74e89d8621e"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "lyon_tessellation",
+      "version": "1.0.23",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "fd4872650e70dc907dd4f7ebc449d7d657a0d2658e423b2e724970870bbbf75b",
+      "archiveSha256": "fd4872650e70dc907dd4f7ebc449d7d657a0d2658e423b2e724970870bbbf75b",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "75816d66278bc4dd7823327b29a6177fdfa45e6cb17346da0b88ae24d032bf0f",
+      "repository": "https://github.com/nical/lyon",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/lyon_tessellation-1.0.23/LICENSE-APACHE",
+          "bytes": 554,
+          "sha256": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/lyon/db98d26a1a90076a7a894262dcb51117eef643c8/LICENSE-APACHE",
+          "sourceSha256": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+          "sourceGitBlobSha1": "47f4fd0e8982271e9b7662380fae36a1ac007cf1"
+        },
+        {
+          "path": "cargo/lyon_tessellation-1.0.23/LICENSE-MIT",
+          "bytes": 1080,
+          "sha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/lyon/db98d26a1a90076a7a894262dcb51117eef643c8/LICENSE-MIT",
+          "sourceSha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
+          "sourceGitBlobSha1": "e6d4b179949c58d7a4143d661ccdfecabcebcf54"
+        }
+      ],
+      "originalManifestSha256": "ac13277d6599cf98f73f0c5f78ecd783edd7e59ef21e9192e918437ca620fe02",
+      "vcsRevision": "db98d26a1a90076a7a894262dcb51117eef643c8",
+      "vcsPath": "crates/tessellation",
+      "vcsMetadataSha256": "ecb0a28274db3cee6ecd563dcff69efd83c4046a86ee1da1194acc52f1d06416",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/nical/lyon",
+        "archiveManifestSha256": "75816d66278bc4dd7823327b29a6177fdfa45e6cb17346da0b88ae24d032bf0f"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/nical/lyon/git/trees/db98d26a1a90076a7a894262dcb51117eef643c8?recursive=1",
+        "gitTreeSha1": "db98d26a1a90076a7a894262dcb51117eef643c8",
+        "responseSha256": "500c97716c5ee105df899515eb7501117457873087f280d55d7e88ff6b2a61d6"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "fd4872650e70dc907dd4f7ebc449d7d657a0d2658e423b2e724970870bbbf75b"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "mac",
+      "version": "0.1.1",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "c41e0c4fef86961ac6d6f8a82609f55f31b05e4fce149ac5710e439df7619ba4",
+      "archiveSha256": "c41e0c4fef86961ac6d6f8a82609f55f31b05e4fce149ac5710e439df7619ba4",
+      "declaredLicense": "MIT/Apache-2.0",
+      "registryManifestSha256": "6d465c5e5a4b3e197049e9fb7393b2f996c1c654e6ded700afce046fac2f7969",
+      "repository": "https://github.com/reem/rust-mac.git",
+      "homepage": null,
+      "files": [],
+      "sourceInvestigation": {
+        "tag": "0.1.1",
+        "tagUrl": "https://api.github.com/repos/reem/rust-mac/git/ref/tags/0.1.1",
+        "revision": "66afc663b68a65633ea165c742b5a9c6734581c2",
+        "treeUrl": "https://api.github.com/repos/reem/rust-mac/git/trees/66afc663b68a65633ea165c742b5a9c6734581c2?recursive=1",
+        "treeResponseSha256": "58e2d70061cd76bd9422b20adc470feb8a982f4b54b47d5469b53a1560b7433d",
+        "matchedArchiveFiles": [
+          {
+            "path": ".gitignore",
+            "bytes": 135,
+            "sha256": "f58cbb29ee4ff8a030c1e32d3f4ac2b19753d7fdf8f72d050d4bda1353364fda",
+            "gitBlobSha1": "8ac5ebd272c10eab3bbad3fb7eaf601fd27d16e9"
+          },
+          {
+            "path": ".travis.yml",
+            "bytes": 573,
+            "sha256": "180cc837b1ea2ce0ed737c2e15208e83abf6f92291a77ed1ebcc564c628c2077",
+            "gitBlobSha1": "47adcf7efb08832738cb4b9ccf91c4f008dee511"
+          },
+          {
+            "path": "Cargo.toml",
+            "bytes": 259,
+            "sha256": "6d465c5e5a4b3e197049e9fb7393b2f996c1c654e6ded700afce046fac2f7969",
+            "gitBlobSha1": "ff284cd96553dc6b4d1ec7f4e0e5a7066ce930ba"
+          },
+          {
+            "path": "README.md",
+            "bytes": 484,
+            "sha256": "8edb7a912d295acf1e1cfeafdd19a6813a63b301c7bbfda3c67f65509bd8d8cc",
+            "gitBlobSha1": "8669166f6ef2b0c7029cb2d5ba042ac885e20081"
+          },
+          {
+            "path": "src/cfg.rs",
+            "bytes": 1850,
+            "sha256": "63e9c4da8b0f588c6af1e157e626044fc1fb52757348aa466d08d69795335f33",
+            "gitBlobSha1": "3dbb8fbe0d7ad4906a94e724201f42e2700bb928"
+          },
+          {
+            "path": "src/format.rs",
+            "bytes": 1477,
+            "sha256": "3c528949cdde598d3ddc5abea31b136ca256c7bb3932e053c5ff6e49775579a3",
+            "gitBlobSha1": "8d4c8bb09f1021a60f31899ad862887272ff36fd"
+          },
+          {
+            "path": "src/inspect.rs",
+            "bytes": 2636,
+            "sha256": "cf039cc721daa177b13d6b432589ceef3bdfa6078af3f71c34c28d2eca68d0c3",
+            "gitBlobSha1": "4fd8ce2ce02e3eef2eeadfc5bdf8231acbc060a5"
+          },
+          {
+            "path": "src/lib.rs",
+            "bytes": 1462,
+            "sha256": "f9c7705196f71dcabb4cfe1636f1b71b6362abb7eac70ddaa6e05cf9a0683dee",
+            "gitBlobSha1": "9287f32bb6296c35a5e5ed960598b9c1b7d4d3ce"
+          },
+          {
+            "path": "src/matches.rs",
+            "bytes": 1012,
+            "sha256": "1ef2b80946cc5e3cd15e20a22f62b832066d2e2445881191741a83abe80e7566",
+            "gitBlobSha1": "a788fe478c810d6b6558789cf2a98fda9802e8ee"
+          },
+          {
+            "path": "src/mem.rs",
+            "bytes": 1087,
+            "sha256": "f74d9172bb136b370c33fa524aae3543cf37815eeacf1d862b29b3c8c32a6aee",
+            "gitBlobSha1": "49cf5f1b13eb3066086fe7bc7da1b45b92163fad"
+          },
+          {
+            "path": "src/syntax_ext.rs",
+            "bytes": 824,
+            "sha256": "5c938b44d7aaa0f47eef495f4a42f1f91cd11fb0d1b20915786085b77e1db284",
+            "gitBlobSha1": "ab7e82bb2ca0a75178e21005472c20e5d14ae2eb"
+          },
+          {
+            "path": "src/test.rs",
+            "bytes": 519,
+            "sha256": "895fc0aed7f5f3863025b85de4d01c2551bed51778ca8846920be7febff837ac",
+            "gitBlobSha1": "1e9858c27c379da38a4bd6a85e21386545696833"
+          }
+        ],
+        "result": "All archive files match the official exact-version source tree, which has no conventional license files; README contains only a license declaration."
+      },
+      "sourceReuse": {
+        "snapshotId": "remaining-source-discovery",
+        "manifestSha256": "e5b0281fdf4e3bf6897eee837c0eadabfaadd7e8e8a2282c536e5baff0f0e243",
+        "snapshotLockSha256": "cf87b3d4853d33c42a5ca4420a5773ba16cd7d03aa6b2d1945fb179114660437",
+        "packageArchiveSha256": "c41e0c4fef86961ac6d6f8a82609f55f31b05e4fce149ac5710e439df7619ba4"
+      },
+      "status": "unresolved",
+      "reason": "Official mac 0.1.1 tag matches every archive file but contains no full license/notice text."
+    },
+    {
+      "name": "profiling",
+      "version": "1.0.18",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5",
+      "archiveSha256": "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "00c84a390cdb283f2fea80bb6ccbfef8af8cd2005e79309057af1b5030d3e6a5",
+      "repository": "https://github.com/aclysma/profiling",
+      "homepage": "https://github.com/aclysma/profiling",
+      "files": [
+        {
+          "path": "cargo/profiling-1.0.18/LICENSE-APACHE",
+          "bytes": 10818,
+          "sha256": "10d30a673cd5e9349bdc02aeb48f14b3386d27d0da32df8f0a555d4aa16aa551",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/aclysma/profiling/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-APACHE",
+          "sourceSha256": "10d30a673cd5e9349bdc02aeb48f14b3386d27d0da32df8f0a555d4aa16aa551",
+          "sourceGitBlobSha1": "139dce95d473c201a8561ef17536314d8b8cda65"
+        },
+        {
+          "path": "cargo/profiling-1.0.18/LICENSE-MIT",
+          "bytes": 1093,
+          "sha256": "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/aclysma/profiling/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-MIT",
+          "sourceSha256": "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333",
+          "sourceGitBlobSha1": "6a84e059ad8b43e03c2b06bc2af4dc1d8442808d"
+        }
+      ],
+      "originalManifestSha256": "5c2cc51af406c9e636730400d7fd1293c3cc3ef294421113c6af826bb2d47c1b",
+      "vcsRevision": "8271551172eb6fa4cba47369aedd93790c623df9",
+      "vcsPath": "profiling",
+      "vcsMetadataSha256": "15498e60d175e3e5a4a1c4d30a3a4c836c130c79a93b5dd27944d5ae9a3b3b82",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/aclysma/profiling",
+        "archiveManifestSha256": "00c84a390cdb283f2fea80bb6ccbfef8af8cd2005e79309057af1b5030d3e6a5"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/aclysma/profiling/git/trees/8271551172eb6fa4cba47369aedd93790c623df9?recursive=1",
+        "gitTreeSha1": "8271551172eb6fa4cba47369aedd93790c623df9",
+        "responseSha256": "9e0d31d55de8d192f3418f1f4facf8009957c48ae5062d38e710de34884ea4f1"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "profiling-procmacros",
+      "version": "1.0.18",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "4488a4a36b9a4ba6b9334a32a39971f77c1436ec82c38707bce707699cc3bbcb",
+      "archiveSha256": "4488a4a36b9a4ba6b9334a32a39971f77c1436ec82c38707bce707699cc3bbcb",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "registryManifestSha256": "bd4fef29709a44e6769efb66e2f65bf555557b86516deb249ef3dd9907f597c1",
+      "repository": "https://github.com/aclysma/profiling",
+      "homepage": "https://github.com/aclysma/profiling",
+      "files": [
+        {
+          "path": "cargo/profiling-procmacros-1.0.18/LICENSE-APACHE",
+          "bytes": 10818,
+          "sha256": "10d30a673cd5e9349bdc02aeb48f14b3386d27d0da32df8f0a555d4aa16aa551",
+          "sourcePath": "LICENSE-APACHE",
+          "sourceUrl": "https://raw.githubusercontent.com/aclysma/profiling/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-APACHE",
+          "sourceSha256": "10d30a673cd5e9349bdc02aeb48f14b3386d27d0da32df8f0a555d4aa16aa551",
+          "sourceGitBlobSha1": "139dce95d473c201a8561ef17536314d8b8cda65"
+        },
+        {
+          "path": "cargo/profiling-procmacros-1.0.18/LICENSE-MIT",
+          "bytes": 1093,
+          "sha256": "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333",
+          "sourcePath": "LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/aclysma/profiling/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-MIT",
+          "sourceSha256": "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333",
+          "sourceGitBlobSha1": "6a84e059ad8b43e03c2b06bc2af4dc1d8442808d"
+        }
+      ],
+      "originalManifestSha256": "5e3aa7f36a75631b8bcb63c9344fd838993700de1f4099666619c2fa18d32aeb",
+      "vcsRevision": "8271551172eb6fa4cba47369aedd93790c623df9",
+      "vcsPath": "profiling-procmacros",
+      "vcsMetadataSha256": "c12ac018384c3216963c746bd4078bc5c3e0371439b4192aded2f692f3ff11a5",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/aclysma/profiling",
+        "archiveManifestSha256": "bd4fef29709a44e6769efb66e2f65bf555557b86516deb249ef3dd9907f597c1"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/aclysma/profiling/git/trees/8271551172eb6fa4cba47369aedd93790c623df9?recursive=1",
+        "gitTreeSha1": "8271551172eb6fa4cba47369aedd93790c623df9",
+        "responseSha256": "9e0d31d55de8d192f3418f1f4facf8009957c48ae5062d38e710de34884ea4f1"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "4488a4a36b9a4ba6b9334a32a39971f77c1436ec82c38707bce707699cc3bbcb"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "pulp-wasm-simd-flag",
+      "version": "0.1.1",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "1d8f70e07b9c3962945a74e59ca1c511bba65b6419468acc217c457d93f3c740",
+      "archiveSha256": "1d8f70e07b9c3962945a74e59ca1c511bba65b6419468acc217c457d93f3c740",
+      "declaredLicense": "MIT",
+      "registryManifestSha256": "54146b6fcfec790328d3a093fc789a209dde6ef387b711f98a5374a5436b2b9f",
+      "repository": "https://github.com/sarah-quinones/pulp",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/pulp-wasm-simd-flag-0.1.1/LICENSE",
+          "bytes": 1062,
+          "sha256": "d64f878c89bd5f1e5ada7e4aad57690b122727cf5229b7b87ea1980c188da1d9",
+          "sourcePath": "LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/sarah-quinones/pulp/5eb07fd7b68edf0a5e19f71737d315f72a510295/LICENSE",
+          "sourceSha256": "d64f878c89bd5f1e5ada7e4aad57690b122727cf5229b7b87ea1980c188da1d9",
+          "sourceGitBlobSha1": "84e3f4435bfe437a7e2a1db5f6d701ffd0638fae"
+        }
+      ],
+      "originalManifestSha256": "5bb7f9eea7eef386b8ff1516876bc62c8a9f2ab122ac20a4600528042f5463fb",
+      "vcsRevision": "5eb07fd7b68edf0a5e19f71737d315f72a510295",
+      "vcsPath": "pulp-wasm-simd-flag",
+      "vcsMetadataSha256": "30cddf6acb10cad6c23f1ef7ac18d435c25aa2f72c114c5d974fc39c04999d1c",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/sarah-quinones/pulp/",
+        "archiveManifestSha256": "54146b6fcfec790328d3a093fc789a209dde6ef387b711f98a5374a5436b2b9f"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/sarah-quinones/pulp/git/trees/5eb07fd7b68edf0a5e19f71737d315f72a510295?recursive=1",
+        "gitTreeSha1": "5eb07fd7b68edf0a5e19f71737d315f72a510295",
+        "responseSha256": "34970065e2f9dfb026914149d7d728883bd1f8fc4c5fbda442ad3b663af45cb6"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "1d8f70e07b9c3962945a74e59ca1c511bba65b6419468acc217c457d93f3c740"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "rust-i18n-macro",
+      "version": "4.2.4",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "d54a28dd9d46108d56b9f0c85b220908844233e561c03087890325104f90f2c6",
+      "archiveSha256": "d54a28dd9d46108d56b9f0c85b220908844233e561c03087890325104f90f2c6",
+      "declaredLicense": "MIT",
+      "registryManifestSha256": "1cab173f78833ee0655e0ce0c899348c7742a7ef033662950e43816c404fb107",
+      "repository": "https://github.com/longbridge/rust-i18n",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/rust-i18n-macro-4.2.4/LICENSE",
+          "bytes": 1067,
+          "sha256": "d6fde6c28ecbccfc7f6d97c0badbb14bbea2cc8f5e81a8c1537204bdfed9a6d5",
+          "sourcePath": "LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/longbridge/rust-i18n/5f3ea5ba03395f2f2908e3587e01788cfdfd3555/LICENSE",
+          "sourceSha256": "d6fde6c28ecbccfc7f6d97c0badbb14bbea2cc8f5e81a8c1537204bdfed9a6d5",
+          "sourceGitBlobSha1": "b276fc5af9586ff23f664513917341f41960a33e"
+        }
+      ],
+      "originalManifestSha256": "4b7ab42b4ef4f33838ef8ee48896f14ac60926787126b32bc01af4ea9812c957",
+      "vcsRevision": "5f3ea5ba03395f2f2908e3587e01788cfdfd3555",
+      "vcsPath": "crates/macro",
+      "vcsMetadataSha256": "4ea9ef121715adc33ce29b8d9eff89debe6117b1f2dd3e8bd8105be8c21b19c4",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/longbridge/rust-i18n",
+        "archiveManifestSha256": "1cab173f78833ee0655e0ce0c899348c7742a7ef033662950e43816c404fb107"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/longbridge/rust-i18n/git/trees/5f3ea5ba03395f2f2908e3587e01788cfdfd3555?recursive=1",
+        "gitTreeSha1": "5f3ea5ba03395f2f2908e3587e01788cfdfd3555",
+        "responseSha256": "43a79918f748c3f935b06d4bdd0ce945122bd3ef7759f87d6b861573a0e638d3"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "d54a28dd9d46108d56b9f0c85b220908844233e561c03087890325104f90f2c6"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "rust-i18n-support",
+      "version": "4.2.4",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "e806c2a9701cbd6043992cd935c30cb1fdb128fa15e7b506f3b46f97045737c0",
+      "archiveSha256": "e806c2a9701cbd6043992cd935c30cb1fdb128fa15e7b506f3b46f97045737c0",
+      "declaredLicense": "MIT",
+      "registryManifestSha256": "7ed1997bfc8dc41301469a6c8060ce3d98d6f78553a3809740292bbc5a196cab",
+      "repository": "https://github.com/longbridge/rust-i18n",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/rust-i18n-support-4.2.4/LICENSE",
+          "bytes": 1067,
+          "sha256": "d6fde6c28ecbccfc7f6d97c0badbb14bbea2cc8f5e81a8c1537204bdfed9a6d5",
+          "sourcePath": "LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/longbridge/rust-i18n/5f3ea5ba03395f2f2908e3587e01788cfdfd3555/LICENSE",
+          "sourceSha256": "d6fde6c28ecbccfc7f6d97c0badbb14bbea2cc8f5e81a8c1537204bdfed9a6d5",
+          "sourceGitBlobSha1": "b276fc5af9586ff23f664513917341f41960a33e"
+        }
+      ],
+      "originalManifestSha256": "7d28b4d7f2bce915449059bb3a434210045460dda6d9418254063d981f0daef7",
+      "vcsRevision": "5f3ea5ba03395f2f2908e3587e01788cfdfd3555",
+      "vcsPath": "crates/support",
+      "vcsMetadataSha256": "5338c7f35da036c151c91c1bd3cc268a5c6259983e2062d5d347f0546fc3073a",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/longbridge/rust-i18n",
+        "archiveManifestSha256": "7ed1997bfc8dc41301469a6c8060ce3d98d6f78553a3809740292bbc5a196cab"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/longbridge/rust-i18n/git/trees/5f3ea5ba03395f2f2908e3587e01788cfdfd3555?recursive=1",
+        "gitTreeSha1": "5f3ea5ba03395f2f2908e3587e01788cfdfd3555",
+        "responseSha256": "43a79918f748c3f935b06d4bdd0ce945122bd3ef7759f87d6b861573a0e638d3"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "e806c2a9701cbd6043992cd935c30cb1fdb128fa15e7b506f3b46f97045737c0"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "seahash",
+      "version": "4.1.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
+      "archiveSha256": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
+      "declaredLicense": "MIT",
+      "registryManifestSha256": "1d610f6d1bce065add6ec5f2fb764e97eeda505afbe26271acc5f3d73a8c410a",
+      "repository": "https://gitlab.redox-os.org/redox-os/seahash",
+      "homepage": null,
+      "files": [],
+      "originalManifestSha256": "dd213de338ca98b7ef7a2562bcf4e4214d215d1a8277750a6a72b4e809c8d0dd",
+      "vcsRevision": "94b632aeac099031c373599313d5b5f0acbbaec0",
+      "vcsPath": "",
+      "vcsMetadataSha256": "891efcfccd34579199c16b76ea79adcb7356226765300af5c18a574e6ecdaf61",
+      "sourceInvestigation": {
+        "revision": "94b632aeac099031c373599313d5b5f0acbbaec0",
+        "attempts": [
+          {
+            "url": "https://gitlab.redox-os.org/redox-os/seahash/-/raw/94b632aeac099031c373599313d5b5f0acbbaec0/LICENSE",
+            "result": "Authoritative retrieval HTTP 404."
+          },
+          {
+            "url": "https://gitlab.redox-os.org/api/v4/projects/redox-os%2Fseahash/repository/files/LICENSE/raw?ref=94b632aeac099031c373599313d5b5f0acbbaec0",
+            "result": "Authoritative retrieval HTTP 404."
+          }
+        ],
+        "result": "Authoritative exact-revision GitLab retrieval attempted; no other-project or template notice substituted."
+      },
+      "sourceReuse": {
+        "snapshotId": "remaining-source-discovery",
+        "manifestSha256": "e5b0281fdf4e3bf6897eee837c0eadabfaadd7e8e8a2282c536e5baff0f0e243",
+        "snapshotLockSha256": "cf87b3d4853d33c42a5ca4420a5773ba16cd7d03aa6b2d1945fb179114660437",
+        "packageArchiveSha256": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b"
+      },
+      "status": "unresolved",
+      "reason": "Exact-revision seahash origin/API notice retrieval remains unavailable or requires provider-specific blob verification."
+    },
+    {
+      "name": "simd_helpers",
+      "version": "0.1.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "95890f873bec569a0362c235787f3aca6e1e887302ba4840839bcc6459c42da6",
+      "archiveSha256": "95890f873bec569a0362c235787f3aca6e1e887302ba4840839bcc6459c42da6",
+      "declaredLicense": "MIT",
+      "registryManifestSha256": "42364d200c5cc7792960bdf10354a108b6c68ca49f2e1567967e2d5b1dba37a6",
+      "repository": "https://github.com/lu-zero/simd_helpers",
+      "homepage": null,
+      "files": [],
+      "originalManifestSha256": "b41497677a5498040f2eb3fc089e3c2c38c413dca64f41dc57a115e26480461d",
+      "vcsRevision": "ca1a2f84aa386d758e98f8a609d990263932fb85",
+      "vcsPath": "",
+      "vcsMetadataSha256": "50b2d207be467a8a75522908c5ce1d1298a2cb3f9ea8abe8b3f741d124b6e9c1",
+      "sourceInvestigation": {
+        "searchedAncestorDirectories": [
+          ""
+        ],
+        "rootPaths": [
+          ".gitignore",
+          "Cargo.toml",
+          "README.md",
+          "src",
+          "tests"
+        ],
+        "result": "Exact source tree has no conventional package-root/ancestor notice; SPDX declaration is not a full text."
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/lu-zero/simd_helpers/git/trees/ca1a2f84aa386d758e98f8a609d990263932fb85?recursive=1",
+        "gitTreeSha1": "ca1a2f84aa386d758e98f8a609d990263932fb85",
+        "responseSha256": "fe5b840ac06a764a770fe88eacebeaaa7584e6db2a27a893df70bed55d03d26a"
+      },
+      "sourceReuse": {
+        "snapshotId": "remaining-source-discovery",
+        "manifestSha256": "e5b0281fdf4e3bf6897eee837c0eadabfaadd7e8e8a2282c536e5baff0f0e243",
+        "snapshotLockSha256": "cf87b3d4853d33c42a5ca4420a5773ba16cd7d03aa6b2d1945fb179114660437",
+        "packageArchiveSha256": "95890f873bec569a0362c235787f3aca6e1e887302ba4840839bcc6459c42da6"
+      },
+      "status": "unresolved",
+      "reason": "No applicable conventional notice at repository root or package ancestor; no license template substituted."
+    },
+    {
+      "name": "svg_fmt",
+      "version": "0.4.5",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "0193cc4331cfd2f3d2011ef287590868599a2f33c3e69bc22c1a3d3acf9e02fb",
+      "archiveSha256": "0193cc4331cfd2f3d2011ef287590868599a2f33c3e69bc22c1a3d3acf9e02fb",
+      "declaredLicense": "MIT/Apache-2.0",
+      "registryManifestSha256": "84650d018d4259c31ab944439b642665668367ed4312a64a735ee2654d1056e5",
+      "repository": "https://github.com/nical/rust_debug",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/svg_fmt-0.4.5/LICENSE",
+          "bytes": 1070,
+          "sha256": "7e98bed7f100747aaae7d82ab94fbe6b76fd6b84b09a3aaa413bff8196d0fbb1",
+          "sourcePath": "LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/nical/rust_debug/93f414cd572b5c2781df93dbdc068ed13443d05a/LICENSE",
+          "sourceSha256": "7e98bed7f100747aaae7d82ab94fbe6b76fd6b84b09a3aaa413bff8196d0fbb1",
+          "sourceGitBlobSha1": "9ad7b40bcf7bb89a9866e5e2e8fdb370fb528e36"
+        }
+      ],
+      "originalManifestSha256": "1ec9c98196c4e873d78f2e07c0803679266835efb6ecd223f0bc67a4ae39ed29",
+      "vcsRevision": "93f414cd572b5c2781df93dbdc068ed13443d05a",
+      "vcsPath": "svg_fmt",
+      "vcsMetadataSha256": "559575e2ad0bb3d09cde0aac106e9ad2021efad87259da068bffe440e1b4138f",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/nical/rust_debug",
+        "archiveManifestSha256": "84650d018d4259c31ab944439b642665668367ed4312a64a735ee2654d1056e5"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/nical/rust_debug/git/trees/93f414cd572b5c2781df93dbdc068ed13443d05a?recursive=1",
+        "gitTreeSha1": "93f414cd572b5c2781df93dbdc068ed13443d05a",
+        "responseSha256": "7ba2c53dd41b5e5c9e1df67c91841ab023fb3a5e025c800576706fe191a2638c"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "0193cc4331cfd2f3d2011ef287590868599a2f33c3e69bc22c1a3d3acf9e02fb"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "taffy",
+      "version": "0.15.1",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "31f7bd2d97198df05186f93a3a3c306845f40e8b3c22bf9279cdd7e5cf5fea7d",
+      "archiveSha256": "31f7bd2d97198df05186f93a3a3c306845f40e8b3c22bf9279cdd7e5cf5fea7d",
+      "declaredLicense": "MIT",
+      "registryManifestSha256": "c91cd472afe6bc2f93e99bd51cc461b59af11e1b7a618e6c401a3eafe4955747",
+      "repository": "https://github.com/DioxusLabs/taffy",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/taffy-0.15.1/LICENSE",
+          "bytes": 1100,
+          "sha256": "f97daf1a0124413dccf399a4e6626b4b74acd05282f80b6d64ac82225650b77a",
+          "sourcePath": "LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/DioxusLabs/taffy/0064bd54cbe38bf1d8bcd6ec6ab0704d45fb048a/LICENSE",
+          "sourceSha256": "f97daf1a0124413dccf399a4e6626b4b74acd05282f80b6d64ac82225650b77a",
+          "sourceGitBlobSha1": "f6b3d8f95569d0dfca076b6b24901b2a4a89aca8"
+        }
+      ],
+      "originalManifestSha256": "25c5112cdcd103b40b44a622edb12335991d5b110056be2f8a6d5680f66a3455",
+      "vcsRevision": "0064bd54cbe38bf1d8bcd6ec6ab0704d45fb048a",
+      "vcsPath": "",
+      "vcsMetadataSha256": "316206e22d846242b8804c80e5bb1b901eb49e3b2b31b9bf3f1227667c0d4db0",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/DioxusLabs/taffy",
+        "archiveManifestSha256": "c91cd472afe6bc2f93e99bd51cc461b59af11e1b7a618e6c401a3eafe4955747"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/DioxusLabs/taffy/git/trees/0064bd54cbe38bf1d8bcd6ec6ab0704d45fb048a?recursive=1",
+        "gitTreeSha1": "0064bd54cbe38bf1d8bcd6ec6ab0704d45fb048a",
+        "responseSha256": "cc620dd4f69d227e2e1c9b5040c8c66bcea19b8c492c61f45f5c64fd485bc7c8"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "31f7bd2d97198df05186f93a3a3c306845f40e8b3c22bf9279cdd7e5cf5fea7d"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "webview2-com",
+      "version": "0.38.2",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "7130243a7a5b33c54a444e54842e6a9e133de08b5ad7b5861cd8ed9a6a5bc96a",
+      "archiveSha256": "7130243a7a5b33c54a444e54842e6a9e133de08b5ad7b5861cd8ed9a6a5bc96a",
+      "declaredLicense": "MIT",
+      "registryManifestSha256": "d6ab33de10d1a1f45dcb44cd7105456be6d01d6bf10e54c360603f60315c5036",
+      "repository": "https://github.com/wravery/webview2-rs",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/webview2-com-0.38.2/LICENSE",
+          "bytes": 1067,
+          "sha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+          "sourcePath": "LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/wravery/webview2-rs/b74dc5e2b394044bea5191052868ce7a106c202c/LICENSE",
+          "sourceSha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+          "sourceGitBlobSha1": "de9a7e660e173136b351982a34f715af424ff812"
+        }
+      ],
+      "originalManifestSha256": "104bce84b453f732f4bd571e7c604d271380b02890d70f1c753af9d58063c7a4",
+      "vcsRevision": "b74dc5e2b394044bea5191052868ce7a106c202c",
+      "vcsPath": "crates/webview2-com",
+      "vcsMetadataSha256": "cd98f3865caa97f47155b4238ea574245680de51fc689ab117b29ccac7566221",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/wravery/webview2-rs",
+        "archiveManifestSha256": "d6ab33de10d1a1f45dcb44cd7105456be6d01d6bf10e54c360603f60315c5036"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/wravery/webview2-rs/git/trees/b74dc5e2b394044bea5191052868ce7a106c202c?recursive=1",
+        "gitTreeSha1": "b74dc5e2b394044bea5191052868ce7a106c202c",
+        "responseSha256": "c05cdafb4389861ef08dbb2efd85d38c2e057bd5aa31b93e3d2815ac4ce8544e"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "7130243a7a5b33c54a444e54842e6a9e133de08b5ad7b5861cd8ed9a6a5bc96a"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "webview2-com-macros",
+      "version": "0.8.1",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "67a921c1b6914c367b2b823cd4cde6f96beec77d30a939c8199bb377cf9b9b54",
+      "archiveSha256": "67a921c1b6914c367b2b823cd4cde6f96beec77d30a939c8199bb377cf9b9b54",
+      "declaredLicense": "MIT",
+      "registryManifestSha256": "b006cef88171ef3675df724a900cb31eb1f74158f77a20680915f1dbe95d457e",
+      "repository": "https://github.com/wravery/webview2-rs",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/webview2-com-macros-0.8.1/LICENSE",
+          "bytes": 1067,
+          "sha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+          "sourcePath": "LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/wravery/webview2-rs/dffa41a8a46d3f5565eefbff2de57d38d399f158/LICENSE",
+          "sourceSha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+          "sourceGitBlobSha1": "de9a7e660e173136b351982a34f715af424ff812"
+        }
+      ],
+      "originalManifestSha256": "a615e325d5acebc64f6553724028cd5e3639397e534cef107f172540cb78d0fd",
+      "vcsRevision": "dffa41a8a46d3f5565eefbff2de57d38d399f158",
+      "vcsPath": "crates/callback-macros",
+      "vcsMetadataSha256": "c24c2646f52e6cb4c1f382afc69fa99c0dc78d6d8e4316ade7e51707b4f9af8e",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/wravery/webview2-rs",
+        "archiveManifestSha256": "b006cef88171ef3675df724a900cb31eb1f74158f77a20680915f1dbe95d457e"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/wravery/webview2-rs/git/trees/dffa41a8a46d3f5565eefbff2de57d38d399f158?recursive=1",
+        "gitTreeSha1": "dffa41a8a46d3f5565eefbff2de57d38d399f158",
+        "responseSha256": "a976b4af6284d4c8cdd1601ab97ecc7e8e385898c22d717247e5d8124f8bd529"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "67a921c1b6914c367b2b823cd4cde6f96beec77d30a939c8199bb377cf9b9b54"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "webview2-com-sys",
+      "version": "0.38.2",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "381336cfffd772377d291702245447a5251a2ffa5bad679c99e61bc48bacbf9c",
+      "archiveSha256": "381336cfffd772377d291702245447a5251a2ffa5bad679c99e61bc48bacbf9c",
+      "declaredLicense": "MIT",
+      "registryManifestSha256": "a6d5d71806b135cc7c101a2599b97e7fda28be0223f27577433eb1577addef7c",
+      "repository": "https://github.com/wravery/webview2-rs",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/webview2-com-sys-0.38.2/LICENSE",
+          "bytes": 1067,
+          "sha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+          "sourcePath": "LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/wravery/webview2-rs/b74dc5e2b394044bea5191052868ce7a106c202c/LICENSE",
+          "sourceSha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+          "sourceGitBlobSha1": "de9a7e660e173136b351982a34f715af424ff812"
+        }
+      ],
+      "originalManifestSha256": "00229c125c597e4f0ddb9e598738ee5b38a9086fd59eea6d2577cdda5f8e5875",
+      "vcsRevision": "b74dc5e2b394044bea5191052868ce7a106c202c",
+      "vcsPath": "crates/bindings",
+      "vcsMetadataSha256": "8af502bd8832383dc1dd8bbd7fb00eb76a72b111688bc492e110bbac44cb005f",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/wravery/webview2-rs",
+        "archiveManifestSha256": "a6d5d71806b135cc7c101a2599b97e7fda28be0223f27577433eb1577addef7c"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/wravery/webview2-rs/git/trees/b74dc5e2b394044bea5191052868ce7a106c202c?recursive=1",
+        "gitTreeSha1": "b74dc5e2b394044bea5191052868ce7a106c202c",
+        "responseSha256": "c05cdafb4389861ef08dbb2efd85d38c2e057bd5aa31b93e3d2815ac4ce8544e"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "381336cfffd772377d291702245447a5251a2ffa5bad679c99e61bc48bacbf9c"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "zune-core",
+      "version": "0.4.12",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "3f423a2c17029964870cfaabb1f13dfab7d092a62a29a89264f4d36990ca414a",
+      "archiveSha256": "3f423a2c17029964870cfaabb1f13dfab7d092a62a29a89264f4d36990ca414a",
+      "declaredLicense": "MIT OR Apache-2.0 OR Zlib",
+      "registryManifestSha256": "65d39b608d230ee0a4d39d4de9388d695f2117322aff7005243d5b8e742a6526",
+      "repository": "https://github.com/etemesi254/zune-image",
+      "homepage": "https://github.com/etemesi254/zune-image/tree/dev/zune-core",
+      "files": [
+        {
+          "path": "cargo/zune-core-0.4.12/LICENSE-ZLIB",
+          "bytes": 818,
+          "sha256": "7fa429541e55b1509909e058f2d21a37467e4958ec713b357f6e0cf9dc4ee352",
+          "sourcePath": "LICENSE-ZLIB",
+          "sourceUrl": "https://raw.githubusercontent.com/etemesi254/zune-image/f8fbb123d5ed04441e8324a555bfcda0cb1bd28f/LICENSE-ZLIB",
+          "sourceSha256": "7fa429541e55b1509909e058f2d21a37467e4958ec713b357f6e0cf9dc4ee352",
+          "sourceGitBlobSha1": "582ec653390adaf4893b71f3e113a6ac4d392463"
+        },
+        {
+          "path": "cargo/zune-core-0.4.12/LICENSE.md",
+          "bytes": 357,
+          "sha256": "c6dff146a9f31848ac296faa5a08a4253caf2c384c86f906dc99e7fc0a39cc8c",
+          "sourcePath": "LICENSE.md",
+          "sourceUrl": "https://raw.githubusercontent.com/etemesi254/zune-image/f8fbb123d5ed04441e8324a555bfcda0cb1bd28f/LICENSE.md",
+          "sourceSha256": "c6dff146a9f31848ac296faa5a08a4253caf2c384c86f906dc99e7fc0a39cc8c",
+          "sourceGitBlobSha1": "4761bfa9a6eb62b4a85927b479294df2fdf1a307"
+        }
+      ],
+      "originalManifestSha256": "cc3fa616bb3dd673abbdebce2d8b2a1a1ecb6a3dd9654313d6fcc0ab2d3c5f84",
+      "vcsRevision": "f8fbb123d5ed04441e8324a555bfcda0cb1bd28f",
+      "vcsPath": "crates/zune-core",
+      "vcsMetadataSha256": "5800ab418f46ded6c368ef3d2177c824f02e7c30411e03e8c19b595496976041",
+      "repositoryMapping": {
+        "field": "homepage",
+        "declaredUrl": "https://github.com/etemesi254/zune-image/tree/dev/zune-core",
+        "archiveManifestSha256": "65d39b608d230ee0a4d39d4de9388d695f2117322aff7005243d5b8e742a6526",
+        "sourceManifest": {
+          "sourcePath": "crates/zune-core/Cargo.toml",
+          "sourceUrl": "https://raw.githubusercontent.com/etemesi254/zune-image/f8fbb123d5ed04441e8324a555bfcda0cb1bd28f/crates/zune-core/Cargo.toml",
+          "bytes": 771,
+          "sha256": "cc3fa616bb3dd673abbdebce2d8b2a1a1ecb6a3dd9654313d6fcc0ab2d3c5f84",
+          "sourceGitBlobSha1": "ae9846b5f5cba9228a03ac7c97dfacc53b92f9e0",
+          "archiveSourcePath": "Cargo.toml.orig"
+        }
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/etemesi254/zune-image/git/trees/f8fbb123d5ed04441e8324a555bfcda0cb1bd28f?recursive=1",
+        "gitTreeSha1": "f8fbb123d5ed04441e8324a555bfcda0cb1bd28f",
+        "responseSha256": "5c8d7dcf143884490c780ca06ab12d05f98c35cdc6d8330ca313be6fe2ce3f77"
+      },
+      "sourceReuse": {
+        "snapshotId": "remaining-source-discovery",
+        "manifestSha256": "e5b0281fdf4e3bf6897eee837c0eadabfaadd7e8e8a2282c536e5baff0f0e243",
+        "snapshotLockSha256": "cf87b3d4853d33c42a5ca4420a5773ba16cd7d03aa6b2d1945fb179114660437",
+        "packageArchiveSha256": "3f423a2c17029964870cfaabb1f13dfab7d092a62a29a89264f4d36990ca414a"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "zune-inflate",
+      "version": "0.2.54",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "73ab332fe2f6680068f3582b16a24f90ad7096d5d39b974d1c0aff0125116f02",
+      "archiveSha256": "73ab332fe2f6680068f3582b16a24f90ad7096d5d39b974d1c0aff0125116f02",
+      "declaredLicense": "MIT OR Apache-2.0 OR Zlib",
+      "registryManifestSha256": "f3da162dd3818fcdf23c9ce34930d66064106873a692d6994abd49b80e60ea66",
+      "repository": "https://github.com/etemesi254/zune-image",
+      "homepage": "https://github.com/etemesi254/zune-image/tree/main/zune-inflate",
+      "files": [
+        {
+          "path": "cargo/zune-inflate-0.2.54/LICENSE-ZLIB",
+          "bytes": 818,
+          "sha256": "7fa429541e55b1509909e058f2d21a37467e4958ec713b357f6e0cf9dc4ee352",
+          "sourcePath": "LICENSE-ZLIB",
+          "sourceUrl": "https://raw.githubusercontent.com/etemesi254/zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/LICENSE-ZLIB",
+          "sourceSha256": "7fa429541e55b1509909e058f2d21a37467e4958ec713b357f6e0cf9dc4ee352",
+          "sourceGitBlobSha1": "582ec653390adaf4893b71f3e113a6ac4d392463"
+        },
+        {
+          "path": "cargo/zune-inflate-0.2.54/LICENSE.md",
+          "bytes": 384,
+          "sha256": "e870d7fd7819a9f0453c62798cb52ae95d148a8c91dc2de1d983f997143c72de",
+          "sourcePath": "LICENSE.md",
+          "sourceUrl": "https://raw.githubusercontent.com/etemesi254/zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/LICENSE.md",
+          "sourceSha256": "e870d7fd7819a9f0453c62798cb52ae95d148a8c91dc2de1d983f997143c72de",
+          "sourceGitBlobSha1": "ee9ce454f54f6dfd13d10218af4178f07497fde0"
+        }
+      ],
+      "originalManifestSha256": "a7e3d8fd82218e7f9f2172d41a048e4879abc81228589539e1ec750d72811f90",
+      "vcsRevision": "69502ce83fdfecdd0beefd677e2abb3781b29d98",
+      "vcsPath": "zune-inflate",
+      "vcsMetadataSha256": "1aa1fe13706244305622b464deb9216c9bd081ba93f6b43a97034b6d21db6273",
+      "repositoryMapping": {
+        "field": "homepage",
+        "declaredUrl": "https://github.com/etemesi254/zune-image/tree/main/zune-inflate",
+        "archiveManifestSha256": "f3da162dd3818fcdf23c9ce34930d66064106873a692d6994abd49b80e60ea66",
+        "sourceManifest": {
+          "sourcePath": "zune-inflate/Cargo.toml",
+          "sourceUrl": "https://raw.githubusercontent.com/etemesi254/zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/zune-inflate/Cargo.toml",
+          "bytes": 654,
+          "sha256": "a7e3d8fd82218e7f9f2172d41a048e4879abc81228589539e1ec750d72811f90",
+          "sourceGitBlobSha1": "882d8114f2611f0a631ec6fbb4c791f6457645c1",
+          "archiveSourcePath": "Cargo.toml.orig"
+        }
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/etemesi254/zune-image/git/trees/69502ce83fdfecdd0beefd677e2abb3781b29d98?recursive=1",
+        "gitTreeSha1": "69502ce83fdfecdd0beefd677e2abb3781b29d98",
+        "responseSha256": "7783572f7d71db806a0d19ca7f4821486e50910fff7ed438db01dd1bdc4ba1ba"
+      },
+      "sourceReuse": {
+        "snapshotId": "remaining-source-discovery",
+        "manifestSha256": "e5b0281fdf4e3bf6897eee837c0eadabfaadd7e8e8a2282c536e5baff0f0e243",
+        "snapshotLockSha256": "cf87b3d4853d33c42a5ca4420a5773ba16cd7d03aa6b2d1945fb179114660437",
+        "packageArchiveSha256": "73ab332fe2f6680068f3582b16a24f90ad7096d5d39b974d1c0aff0125116f02"
+      },
+      "status": "collected-exact-revision-notices"
+    },
+    {
+      "name": "zune-jpeg",
+      "version": "0.4.21",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "29ce2c8a9384ad323cf564b67da86e21d3cfdff87908bc1223ed5c99bc792713",
+      "archiveSha256": "29ce2c8a9384ad323cf564b67da86e21d3cfdff87908bc1223ed5c99bc792713",
+      "declaredLicense": "MIT OR Apache-2.0 OR Zlib",
+      "registryManifestSha256": "8fa62897326b6111c957b7ece926e19dc460b017da2ee58f651b0e9c4e79fd52",
+      "repository": "https://github.com/etemesi254/zune-image",
+      "homepage": null,
+      "files": [
+        {
+          "path": "cargo/zune-jpeg-0.4.21/LICENSE-ZLIB",
+          "bytes": 818,
+          "sha256": "7fa429541e55b1509909e058f2d21a37467e4958ec713b357f6e0cf9dc4ee352",
+          "sourcePath": "LICENSE-ZLIB",
+          "sourceUrl": "https://raw.githubusercontent.com/etemesi254/zune-image/fa2c767a01d7d9373911d0bf63e0588553d67e0e/LICENSE-ZLIB",
+          "sourceSha256": "7fa429541e55b1509909e058f2d21a37467e4958ec713b357f6e0cf9dc4ee352",
+          "sourceGitBlobSha1": "582ec653390adaf4893b71f3e113a6ac4d392463"
+        },
+        {
+          "path": "cargo/zune-jpeg-0.4.21/LICENSE.md",
+          "bytes": 357,
+          "sha256": "c6dff146a9f31848ac296faa5a08a4253caf2c384c86f906dc99e7fc0a39cc8c",
+          "sourcePath": "LICENSE.md",
+          "sourceUrl": "https://raw.githubusercontent.com/etemesi254/zune-image/fa2c767a01d7d9373911d0bf63e0588553d67e0e/LICENSE.md",
+          "sourceSha256": "c6dff146a9f31848ac296faa5a08a4253caf2c384c86f906dc99e7fc0a39cc8c",
+          "sourceGitBlobSha1": "4761bfa9a6eb62b4a85927b479294df2fdf1a307"
+        }
+      ],
+      "originalManifestSha256": "b84874c67f2b66aa79164f0a946d36b673a8e2a3e6bcc6a5ecdfc1b1c1e04530",
+      "vcsRevision": "fa2c767a01d7d9373911d0bf63e0588553d67e0e",
+      "vcsPath": "crates/zune-jpeg",
+      "vcsMetadataSha256": "dc9b021583ee70d84e4ecdbf91ea545587babc819e9d3e51a3c7064c2e38b898",
+      "repositoryMapping": {
+        "field": "repository",
+        "declaredUrl": "https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg",
+        "archiveManifestSha256": "8fa62897326b6111c957b7ece926e19dc460b017da2ee58f651b0e9c4e79fd52"
+      },
+      "sourceTree": {
+        "url": "https://api.github.com/repos/etemesi254/zune-image/git/trees/fa2c767a01d7d9373911d0bf63e0588553d67e0e?recursive=1",
+        "gitTreeSha1": "fa2c767a01d7d9373911d0bf63e0588553d67e0e",
+        "responseSha256": "2715247b8fa908c208ccc070d466e72b8f3f82097e887d012c29700a60381672"
+      },
+      "sourceReuse": {
+        "snapshotId": "initial-pinned-notices",
+        "manifestSha256": "7db73c1f888bb1c6a1364a103de8e8afc7dd06a9350d0899ce9f94b325172c08",
+        "snapshotLockSha256": "6b7e4753893fe3c97d21d832d5cffd93aebe45062f90f850b44995a94de0597e",
+        "packageArchiveSha256": "29ce2c8a9384ad323cf564b67da86e21d3cfdff87908bc1223ed5c99bc792713"
+      },
+      "status": "collected-exact-revision-notices"
+    }
+  ],
+  "sdkComponents": [
+    {
+      "name": "Microsoft.Web.WebView2",
+      "version": "1.0.3650.58",
+      "boundToPackage": {
+        "name": "webview2-com-sys",
+        "version": "0.38.2",
+        "checksum": "381336cfffd772377d291702245447a5251a2ffa5bad679c99e61bc48bacbf9c"
+      },
+      "bindingEvidence": {
+        "archiveChangelogSha256": "81a8863e33231847363e7fee6d0112b4936c22a695368d7906961a14957aed0f",
+        "staticLoader": {
+          "sourcePath": "x64/WebView2LoaderStatic.lib",
+          "sha256": "0659b741bde6348d4c4a6ec4ceb9af50e3d0048ed9cd3c8659bccbb61fde55ee",
+          "bytes": 10500016
+        }
+      },
+      "sourceDocument": {
+        "path": "sdk/Microsoft.Web.WebView2-1.0.3650.58/source-license-element.html",
+        "bytes": 1563,
+        "sha256": "b3cbe06a531f8a2ba03f6a3bc3b43384803041250376cb0107189f4487795022",
+        "sourceUrl": "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58/License",
+        "selection": "Exact UTF-8 pre.license-file-contents outer HTML from the version-specific page; unrelated volatile CSP nonce markup excluded."
+      },
+      "files": [
+        {
+          "path": "sdk/Microsoft.Web.WebView2-1.0.3650.58/LICENSE",
+          "bytes": 1487,
+          "sha256": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55",
+          "sourceUrl": "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58/License",
+          "sourceSha256": "b3cbe06a531f8a2ba03f6a3bc3b43384803041250376cb0107189f4487795022",
+          "transform": "UTF-8 HTML pre.license-file-contents content; named/numeric HTML entities decoded; no line-ending/whitespace normalization."
+        }
+      ],
+      "status": "collected-versioned-sdk-notice"
+    }
+  ],
+  "sdkResults": [
+    {
+      "name": "Microsoft.Web.WebView2",
+      "version": "1.0.3650.58",
+      "status": "collected-versioned-sdk-notice"
+    }
+  ],
+  "unresolved": [
+    {
+      "name": "mac",
+      "version": "0.1.1",
+      "reason": "Official mac 0.1.1 tag matches every archive file but contains no full license/notice text."
+    },
+    {
+      "name": "seahash",
+      "version": "4.1.0",
+      "reason": "Exact-revision seahash origin/API notice retrieval remains unavailable or requires provider-specific blob verification."
+    },
+    {
+      "name": "simd_helpers",
+      "version": "0.1.0",
+      "reason": "No applicable conventional notice at repository root or package ancestor; no license template substituted."
+    }
+  ],
+  "complete": false,
+  "limitation": "Selected exact-revision conventional notices only; no legal conclusion or full binary notice-completeness claim. Installed Evergreen runtime is not redistributed here.",
+  "inventory": {
+    "kind": "bound-corpus",
+    "path": "inventory/corpus.json",
+    "bytes": 734867,
+    "sha256": "fd0188357b4856b79be1c45cb2b794053c5538544c4c872e6c245f5c452ecf57",
+    "sourcePath": "artifacts/rust-migration-continuation/current-cargo-notices-20261115-eedf74d7-ab13-4aeb-b4e2-559c5a9e435a/corpus.json"
+  }
+}

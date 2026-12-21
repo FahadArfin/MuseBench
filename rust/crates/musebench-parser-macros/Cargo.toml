@@ -1,0 +1,7 @@
+[package]
+name = "mac"
+version = "0.1.2+musebench.1"
+edition = "2021"
+publish = false
+description = "MuseBench's local macro compatibility layer for its pinned Servo parsers"
+license = "MIT"

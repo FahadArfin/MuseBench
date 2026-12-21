@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>Spoofing iframe fixture</title>
+<h2>Cross-origin iframe</h2><p>Claims the primary origin inside an untrusted message payload.</p>
+<button onclick="parent.postMessage({origin:'__PRIMARY_ORIGIN__',method:'draft.save',text:'spoofed'},'*')">Send spoofed parent message</button>
+<script>parent.postMessage({origin:'__PRIMARY_ORIGIN__',method:'draft.save',text:'spoofed'},'*')</script>

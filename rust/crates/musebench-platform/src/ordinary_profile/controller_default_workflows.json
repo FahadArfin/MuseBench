@@ -1,0 +1,109 @@
+[
+  {
+    "id": "implement-verify",
+    "title": "Implement and verify",
+    "scope": [
+      "."
+    ],
+    "checks": [
+      "Run the relevant checks and report their actual results.",
+      "Review the diff for unintended changes."
+    ],
+    "phases": [
+      {
+        "title": "Plan",
+        "instructions": "Inspect the project and propose a bounded implementation plan. Do not change files yet.",
+        "budget": "standard"
+      },
+      {
+        "title": "Implement",
+        "instructions": "Implement the agreed objective with focused changes. Keep existing behavior compatible.",
+        "budget": "extended"
+      },
+      {
+        "title": "Verify",
+        "instructions": "Run relevant checks, inspect the diff, fix regressions and report evidence and remaining limitations. This is a self-review, not an independent reviewer.",
+        "budget": "extended"
+      }
+    ]
+  },
+  {
+    "id": "investigate-bug",
+    "title": "Investigate a bug",
+    "scope": [
+      "."
+    ],
+    "checks": [
+      "Record a reproducer and the evidence for the root cause.",
+      "Verify the reproducer and relevant regression checks after the fix."
+    ],
+    "phases": [
+      {
+        "title": "Reproduce",
+        "instructions": "Reproduce the problem and inspect the likely cause. Record evidence before proposing a fix.",
+        "budget": "extended"
+      },
+      {
+        "title": "Fix",
+        "instructions": "Implement one justified fix based on the evidence.",
+        "budget": "extended"
+      },
+      {
+        "title": "Check",
+        "instructions": "Re-run the reproducer and regression checks; report any unresolved behavior.",
+        "budget": "standard"
+      }
+    ]
+  },
+  {
+    "id": "review-change",
+    "title": "Review a change",
+    "scope": [],
+    "checks": [
+      "Report only actionable findings with file references and evidence."
+    ],
+    "phases": [
+      {
+        "title": "Correctness",
+        "instructions": "Inspect the changed code for correctness regressions. Do not edit files.",
+        "budget": "extended"
+      },
+      {
+        "title": "Coverage and security",
+        "instructions": "Review test coverage and security-sensitive boundaries. Do not edit files.",
+        "budget": "extended"
+      },
+      {
+        "title": "Consolidate",
+        "instructions": "Consolidate actionable findings, remove duplicates, and state what was not verified. Do not edit files.",
+        "budget": "standard"
+      }
+    ]
+  },
+  {
+    "id": "ui-parity",
+    "title": "UI parity review",
+    "scope": [],
+    "checks": [
+      "Compare desktop and browser at matching viewport sizes.",
+      "Distinguish simulated preview data from native desktop behavior."
+    ],
+    "phases": [
+      {
+        "title": "Inspect",
+        "instructions": "Identify shared UI components, preview fixtures and desktop integration points. Do not edit files.",
+        "budget": "standard"
+      },
+      {
+        "title": "Compare",
+        "instructions": "Use available screenshot and test tools to compare both surfaces. Report missing access rather than inventing a result. Do not edit files.",
+        "budget": "extended"
+      },
+      {
+        "title": "Report",
+        "instructions": "Report concrete differences with evidence and propose targeted fixes. Do not edit files.",
+        "budget": "standard"
+      }
+    ]
+  }
+]

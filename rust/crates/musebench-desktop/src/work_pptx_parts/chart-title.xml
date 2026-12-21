@@ -1,0 +1,25 @@
+<c:title>
+      <c:tx>
+        <c:rich>
+          <a:bodyPr/>
+          <a:lstStyle/>
+          <a:p>
+            <a:pPr>
+            <a:defRPr sz="1800" b="0" i="0" u="none" strike="noStrike">
+              @@TEXT@@
+              <a:latin typeface="@@FONT@@"/>
+            </a:defRPr>
+          </a:pPr>
+          <a:r>
+            <a:rPr sz="1800" b="0" i="0" u="none" strike="noStrike">
+              @@TEXT@@
+              <a:latin typeface="@@FONT@@"/>
+            </a:rPr>
+            <a:t>@@TITLE@@</a:t>
+          </a:r>
+        </a:p>
+        </c:rich>
+      </c:tx>
+      <c:layout/>
+      <c:overlay val="0"/>
+    </c:title>

@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {createController} from '../../src/controller/index.mjs';
+import {createHistoryStore} from '../../src/controller/chat-history.mjs';
+import {exportTranscript} from '../../src/shared/chat-transcript.mjs';
+
+const [dataDir,projectsDir]=process.argv.slice(2);
+const dir=join(projectsDir,'HistoryProject');await mkdir(dir);
+const c=await createController({dataDir,projectsDir,newProjectsDir:projectsDir,executionPolicy:'ordinary-code-only-v1',schedulePollMs:0});
+for(const action of [{type:'openProject',path:dir},{type:'newTask',request:'History tools',mode:'manual'}])assert.equal((await c.dispatch(action)).error,null);
+const state=c.getState(),project=state.activeProject.id,taskId=state.task.id;
+await c.close();
+const db=new DatabaseSync(join(dataDir,'musebench.sqlite'));
+const task=JSON.parse(db.prepare('SELECT json FROM tasks WHERE id=?').get(taskId).json);
+task.title='Title 月 \udfff';task.request='Req \ud800';
+const at=new Date().toISOString();
+const a={id:'retained-a',role:'assistant',text:'🌙'+'x'.repeat(299)+'İstanbul — Ω and Ω',at};
+const hidden={id:'legacy-history-message',role:'assistant',text:'Old\r\nheading.\n\n月',at};
+const first={id:'visible-1',role:'user',text:'Req �',at};
+const second={id:'visible-2',role:'assistant',text:'zero\0inside',at};
+const sys={id:'visible-sys',role:'system',text:'system contents',at};
+task.messages=[first,sys,second,{...a,text:'display excerpt'}];
+const store=createHistoryStore(db);
+for(const m of [hidden,first,sys,second,a])store.put(taskId,m);
+const raw=JSON.stringify(task);
+db.prepare('UPDATE tasks SET json=? WHERE id=?').run(raw,taskId);
+db.prepare("UPDATE app SET json=json_set(json,'$.task',json(?)) WHERE id=1").run(raw);
+const actual=store.find({projectId:project,taskId,query:'İstanbul',direction:'next'});
+const {excerpt,...rest}=actual.hit;
+const hit={...rest,excerptUnits:Array.from({length:excerpt.length},(_,i)=>excerpt.charCodeAt(i))};
+const retained=db.prepare('SELECT role,cast(text as blob) as body FROM chat_history WHERE task_id=? ORDER BY seq').all(taskId)
+    .map(row=>({role:row.role,text:Buffer.from(row.body).toString('utf8')}));
+const encode=state=>Buffer.from(exportTranscript(state)).toString('base64');
+const result={project,taskId,visible:encode({task}),retained:encode({task:{...task,messages:retained}}),hit};
+db.close();
+console.log(JSON.stringify(result));

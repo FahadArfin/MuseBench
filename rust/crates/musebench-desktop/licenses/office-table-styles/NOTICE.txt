@@ -1,0 +1,20 @@
+Predefined PowerPoint table styles
+
+The accompanying source.xml contains the 74 declarative DrawingML table style definitions
+returned by the original @aiden0z/pptx-renderer 1.4.0 reader. The renderer is distributed
+under the Apache License, Version 2.0. Its predefinedTableStyles API documents that
+these definitions derive from LibreOffice’s predefined-table-styles.cxx under the
+Mozilla Public License, Version 2.0. Both full license texts accompany this source.
+The LibreOffice definitions are part of the LibreOffice project, credited to the
+LibreOffice contributors. The source and the corresponding definitions remain available
+under their original terms. MuseBench renders the supplied DrawingML using Rust.
+
+Exact upstream package: https://registry.npmjs.org/@aiden0z/pptx-renderer/-/pptx-renderer-1.4.0.tgz
+npm package integrity: sha512-GUQbdJCYjTfXkJWtSgo5pIYXZYQjOQLlnjfRYE5ycpWgPa8rIK711wQa0kAl71H++vYnFYUp9fjQkKB8K/6ShA==
+Upstream renderer source: https://github.com/aiden0z/pptx-renderer
+Upstream LibreOffice source: https://git.libreoffice.org/core
+Original package module: dist/aiden0z-pptx-renderer.es.js
+Module SHA-256: 4cd4b466a622bb0fbecee258e05ad1f574cb6f4f202091515de30bcef63e4e14
+Original API notice: dist/types/renderer/predefinedTableStyles.d.ts
+Declarative source.xml SHA-256: a21171f60529126b3729a878e0e44dd990352488be6953ebfdda66429532e099
+Reproduction: node scripts/rust-migration/derive-slide-table-styles.mjs --verify

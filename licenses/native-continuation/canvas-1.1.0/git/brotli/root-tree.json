@@ -1,0 +1,204 @@
+)]}'
+{
+  "id": "aa8c71a20c8144165e0e4288c23b8a53c4922cbf",
+  "entries": [
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "17ed3c197a72458bc6393bb6d9564c35608a7e59",
+      "name": ".editorconfig"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "8915918cfc71f59b268e3230c6149cccc87ef68c",
+      "name": ".gitattributes"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "041d802c5d32466acb68c2fef1c2c131286f7479",
+      "name": ".github"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "1e269cbf05ee8dbd28a894b906dbdd8848d6d99c",
+      "name": ".gitignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "07a6793054ffa41c031e68dc50a2fa12797a8043",
+      "name": "BUILD"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "e86b13ba624caf5d758087bf6106b296f9371101",
+      "name": "CMakeLists.txt"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "a00e37d17f250217030bfcb245eed53fd284b42d",
+      "name": "CONTRIBUTING.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "33b7cdd2dbaeddce1e35aa1a13f63d71154dc42f",
+      "name": "LICENSE"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "ff8d600656f309ea660dfa48d566f73d02d49eee",
+      "name": "MANIFEST.in"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "48909409079abbab5e8ef53423d278a663aaeca2",
+      "name": "Makefile"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "ace7a8506eca67c1e6ad4d65f820c26903fbdf1d",
+      "name": "Makefile.am"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "dea7291306fd2fe85379e6353fe722df0fd07e0e",
+      "name": "README"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "6d8219e2aa6a3b5234597926d36defc37f63ad2c",
+      "name": "README.md"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "75f376828fb41dfa45ec6bd5e30da0bf48806d16",
+      "name": "WORKSPACE"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "63129533cff7ac57dd8c00c467b2d89f2da2e3f0",
+      "name": "bootstrap"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "a295507dc0b0ba9a35d9c4033c885233af444851",
+      "name": "c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "572032bf7e07c99e87c8a31f767f4a651bef6dcd",
+      "name": "compiler_config_setting.bzl"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "d96129a444a1c9bebfc5d2adf8bb65cd5d657c97",
+      "name": "configure"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "6dfb92c4e4616690538278f34597e10b6cee2cb7",
+      "name": "configure-cmake"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "9a3b2859797659de64b1489ecb9f41e6add241dc",
+      "name": "configure.ac"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "9faaa47f88453c85f291052c8128e4a9882cd760",
+      "name": "csharp"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "2a41024ec65eebe7442d47a048145f1ec598ce14",
+      "name": "docs"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "6eaaec282bcd935bfd8da22d993159267797de4c",
+      "name": "fetch-spec"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "16fa164ca7ef0d3111196c822dd776c299b410a7",
+      "name": "go"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "469c351299ca82b9180ee50bb0f0322a5c975be9",
+      "name": "java"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "6cf1eacfe30db3dd89515e3a1b3857ca84d11e72",
+      "name": "js"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "555263e008d2d3594e7a68cc03539bc28d76d550",
+      "name": "premake5.lua"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "71beae1ff56bd757fd38c59ebe22f5403b60399f",
+      "name": "python"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "bc8a8cdf56d0f20f950b04e148814bd890716651",
+      "name": "research"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "18629a707fccda2b40d7a6dcedf3d6cc7522c6d0",
+      "name": "scripts"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "16da438a72a4117e4419bdcaa607c040e7fbe019",
+      "name": "setup.cfg"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "3afb0351d70248d8fb18fe300c793945bb37c6ac",
+      "name": "setup.py"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "6b7eb1b97587c46f8ea4d2f3c6f4491d1ee57a87",
+      "name": "tests"
+    }
+  ]
+}

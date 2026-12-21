@@ -1,0 +1,58 @@
+test/fixtures/rust-migration/finance-domain/*.json text eol=lf
+# The standalone package verifies the exact Cargo lock and notice bytes.
+/rust/Cargo.lock text eol=lf
+/rust/crates/musebench-desktop/src/work_artboard_fonts/LICENSE text eol=lf
+/rust/crates/musebench-desktop/NOTICE-Adobe-*.txt text eol=lf
+/rust/crates/musebench-desktop/licenses/office-table-styles/* -text
+/rust/crates/musebench-desktop/LICENSE text eol=crlf
+/LICENSE text eol=crlf
+/rust/crates/musebench-parser-macros/LICENSE text eol=crlf
+test/fixtures/rust-migration/work-domain/*.json text eol=lf
+docs/validation/rust-gpui/licenses/npm/lazy-val-1.0.5/** -text
+rust/vendor/lb-wry-0.53.3/** -text
+rust/vendor/gpui-pre-windows-0.3.11/** -text
+rust/vendor/gpui-base-0.9.0/LICENSE-APACHE text eol=lf
+native/windows-speech.cs text eol=lf
+docs/validation/rust-gpui/licenses/evidence/anes-0.1.6/** -text
+# Byte-pinned protocol fixtures and deterministic generated outputs.
+src/shared/native-host-protocol.mjs text eol=crlf
+src/shared/native-code-protocol.mjs text eol=crlf
+src/shared/native-code-protocol.d.mts text eol=lf
+src/shared/native-code-results.d.mts text eol=lf
+rust/crates/musebench-core/src/code_protocol.rs text eol=lf
+rust/crates/musebench-core/src/protocol.rs text eol=lf
+test/rust-code-protocol.test.mjs text eol=crlf
+scripts/rust-migration/generate-code-result-types.mjs text eol=crlf
+test/fixtures/rust-code-golden.json text eol=lf
+test/fixtures/rust-code-method-evidence.json text eol=lf
+test/fixtures/rust-code-responses.json text eol=crlf
+test/fixtures/rust-host-controller-contract.json text eol=lf
+test/fixtures/rust-host-golden.json text eol=lf
+src/shared/native-ordinary-code-protocol.mjs text eol=lf
+src/shared/native-ordinary-code-protocol.d.mts text eol=lf
+src/shared/native-ordinary-code-results.d.mts text eol=lf
+rust/crates/musebench-core/src/ordinary_code_protocol.rs text eol=lf
+test/fixtures/native-ordinary-code-golden.json text eol=lf
+docs/validation/rust-gpui/licenses/evidence/seahash-4.1.0/debian/** -text
+docs/validation/rust-gpui/licenses/evidence/seahash-4.1.0/** -text
+docs/validation/rust-gpui/licenses/evidence/simd_helpers-0.1.0/** -text
+
+# The Windows Work corpus records the exact on-disk bytes of these sources.
+src/shared/work-documents.mjs text eol=crlf
+src/shared/work-artifacts.mjs text eol=crlf
+src/shared/work-video-schema.mjs text eol=crlf
+src/shared/work-video-operations.mjs text eol=crlf
+src/shared/work-motion-schema.mjs text eol=crlf
+src/shared/work-document-blocks.mjs text eol=crlf
+src/shared/work-slides-schema.mjs text eol=crlf
+src/shared/work-limits.mjs text eol=crlf
+src/work/legacy-conversions.mjs text eol=crlf
+src/shared/work-legacy-document.mjs text eol=crlf
+scripts/rust-work-golden-adaptation.mjs text eol=crlf
+
+# Keep MPL source and notice hashes stable on Windows checkouts.
+rust/vendor/symphonia-*-0.5.5/** -text
+# The pinned upstream MPL blob includes a trailing space on line 38.
+rust/vendor/symphonia-*-0.5.5/LICENSE -whitespace
+rust/vendor/SYMPHONIA-LICENSE -text -whitespace
+rust/vendor/waveform-provenance.json text eol=lf

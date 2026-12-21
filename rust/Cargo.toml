@@ -1,0 +1,32 @@
+[workspace]
+members = ["crates/musebench-core", "crates/musebench-platform", "crates/musebench-desktop", "crates/musebench-bridge", "crates/musebench-public-web"]
+exclude = ["vendor/gpui-base-0.9.0", "vendor/lb-wry-0.53.3", "vendor/gpui-pre-windows-0.3.11"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.149"
+gpui-kit = "=0.9.0"
+gpui-webview = "=0.9.0"
+wry = { package = "lb-wry", version = "=0.53.3" }
+
+
+[patch.crates-io]
+# Paste one classified clipboard snapshot with native multi-cursor and undo handling.
+gpui-base = { path = "vendor/gpui-base-0.9.0" }
+lb-wry = { path = "vendor/lb-wry-0.53.3" }
+gpui-pre-windows = { path = "vendor/gpui-pre-windows-0.3.11" }
+# The pinned Servo parsers import this crate by its Cargo name.
+mac = { path = "crates/musebench-parser-macros" }
+
+# Pinned waveform-only allocation limits; upstream receipts in vendor/waveform-provenance.json.
+symphonia-core = { path = "vendor/symphonia-core-0.5.5" }
+symphonia-codec-vorbis = { path = "vendor/symphonia-codec-vorbis-0.5.5" }
+symphonia-format-mkv = { path = "vendor/symphonia-format-mkv-0.5.5" }
+symphonia-format-ogg = { path = "vendor/symphonia-format-ogg-0.5.5" }

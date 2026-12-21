@@ -1,0 +1,14 @@
+{
+  "count": 10000,
+  "kinds": [
+    "design",
+    "image",
+    "slides",
+    "document",
+    "video",
+    "motion"
+  ],
+  "idPrefix": "synthetic-library-",
+  "pageSize": 100,
+  "selectedIndex": 9999
+}

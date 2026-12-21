@@ -1,0 +1,42 @@
+{
+  "package": "seahash",
+  "version": "4.1.0",
+  "commit": "94b632aeac099031c373599313d5b5f0acbbaec0",
+  "tree": "0903f041ae9759df8be982b638be18bd3790df63",
+  "mirror": "https://github.com/redox-unofficial-mirrors/seahash.git",
+  "cargoManifestGitBlob": "70505b2e1801019eb6068204091fc526ce5db3ac",
+  "paths": [
+    ".gitignore",
+    ".gitlab-ci.yml",
+    "Cargo.toml",
+    "README.md",
+    "benches/bench.rs",
+    "logo.png",
+    "src/buffer.rs",
+    "src/helper.rs",
+    "src/impl_std.rs",
+    "src/lib.rs",
+    "src/reference.rs",
+    "src/stream.rs",
+    "tests/chunking.rs",
+    "tests/quickchecks.rs"
+  ],
+  "licenseTermMatches": [],
+  "publicationLicenseClearance": false,
+  "treeEntries": [
+    "100644 blob ca98cd96efdc228b0c0d0e264bfc0ce9ddadfdd7\t.gitignore",
+    "100644 blob a18ea28b27f7f595e1a9199a304d905996c023c6\t.gitlab-ci.yml",
+    "100644 blob 70505b2e1801019eb6068204091fc526ce5db3ac\tCargo.toml",
+    "100644 blob db664b102872a984e22904837ae3984ab42c0b71\tREADME.md",
+    "100644 blob ae2206817e5e46dcd00f91f7dc92a4a72011cd0f\tbenches/bench.rs",
+    "100644 blob 6656ffa60bf4c2e34e73564fd1c06a8a19601120\tlogo.png",
+    "100644 blob 72dcacef358bc2f27858911abe7da705f7b324d0\tsrc/buffer.rs",
+    "100644 blob 567880ac6b7ff7e180b3ae9d1fad2461d1c3e053\tsrc/helper.rs",
+    "100644 blob bec348345adf73fbc358988b9789416d056d0e8a\tsrc/impl_std.rs",
+    "100644 blob 45799d87f8d27cde786edb39f3b1f32d5f40351f\tsrc/lib.rs",
+    "100644 blob 2585014d89f11915d69d201475ea265d937e1340\tsrc/reference.rs",
+    "100644 blob cf35ebcaa38e85b9c0432c377b39a8294d7c6a79\tsrc/stream.rs",
+    "100644 blob 4416f1fe916a20a98ada1ec6de64a3bbbabb4f3f\ttests/chunking.rs",
+    "100644 blob f9f11a8c22d7ce1994b56867e4b42f192d99c47d\ttests/quickchecks.rs"
+  ]
+}

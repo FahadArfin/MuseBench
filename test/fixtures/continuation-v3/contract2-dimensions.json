@@ -1,0 +1,124 @@
+{
+  "scope": "contract-only-vectors-not-runtime-proof",
+  "contractId": "continuation-measurement-v3-contract-2",
+  "sourcePolicy": {
+    "id": "code-source-v3-guard4-cadence250-policy-1",
+    "sha256": "f179b320c2c24052d9c7e3067499f7e7c5393dcf3874b994082372ccf377ebe3"
+  },
+  "preparationRecipeSha256": "59bf35ab0974e1fdeba37670c11813a95b918eac303c303dcf736509f0d57abc",
+  "matrixPairs": 60,
+  "startupPairsPerCondition": 20,
+  "interactivePairsPerProfile": 5,
+  "profiles": [
+    {
+      "id": "code-active120",
+      "actions": 24,
+      "buckets": 12,
+      "counts": {
+        "history": 10000,
+        "historyWindow": 600,
+        "streams": 4
+      }
+    },
+    {
+      "id": "work-finance-active120",
+      "actions": 42,
+      "buckets": 12,
+      "counts": {
+        "work": 1000,
+        "finance": 25000
+      }
+    },
+    {
+      "id": "mixed-edit-personal120",
+      "actions": 60,
+      "buckets": 12,
+      "counts": {
+        "work": 1,
+        "personalViews": 3
+      }
+    },
+    {
+      "id": "code-idle120",
+      "actions": 0,
+      "buckets": 0,
+      "counts": {
+        "history": 10000,
+        "historyWindow": 600,
+        "streams": 0
+      }
+    }
+  ],
+  "measurementLabels": [
+    "steady-ui-phase-median-private-bytes",
+    "peak-sampled-private-bytes",
+    "whole-owned-lifetime-cpu-ms",
+    "ui-phase-cpu-ms",
+    "input-handler-entry-to-matching-application-update"
+  ],
+  "unsupported": [
+    "displayed-frame-interaction",
+    "frame-misses",
+    "physical-keyboard-origin"
+  ],
+  "phaseDispatch": {
+    "startup": {
+      "owner": "prepared-ui-local",
+      "coordinator": "none",
+      "requiredSourceSlots": [],
+      "readiness": "prepared-composer-condition"
+    },
+    "code-active120": {
+      "owner": "guarded-code-source",
+      "coordinator": "code-source-3c2",
+      "requiredSourceSlots": [
+        "ACTIVE",
+        "START",
+        "END",
+        "terminal"
+      ],
+      "readiness": "prepared-code-and-four-active-source-bodies"
+    },
+    "code-idle120": {
+      "owner": "prepared-ui-local",
+      "coordinator": "none",
+      "requiredSourceSlots": [],
+      "readiness": "prepared-idle-code"
+    },
+    "work-finance-active120": {
+      "owner": "prepared-ui-local",
+      "coordinator": "none",
+      "requiredSourceSlots": [],
+      "readiness": "prepared-work-finance-views"
+    },
+    "mixed-edit-personal120": {
+      "owner": "prepared-ui-local",
+      "coordinator": "none",
+      "requiredSourceSlots": [],
+      "readiness": "prepared-editor-and-three-personal-views"
+    }
+  },
+  "phaseDuration": {
+    "measuredMs": [
+      30000,
+      120000
+    ],
+    "terminalObservationAllowanceMs": 5000,
+    "codeSourceDurationMs": [
+      34000,
+      124000
+    ]
+  },
+  "applicationCoverage": {
+    "contentHashMethod": "sha256-raw-utf8-no-normalization",
+    "required": "all finite input actions once in declared order",
+    "partial": "descriptive-only"
+  },
+  "phaseTiming": {
+    "activeWindow": "fixed-plan-duration",
+    "endObservation": "raw-ui-local-monotonic-elapsed-no-normalization",
+    "observationAllowance": "phaseObservationAllowanceMs",
+    "resourcePhaseWindow": "fixed-active-window-only",
+    "authority": "supplied-consistency-only"
+  }
+}

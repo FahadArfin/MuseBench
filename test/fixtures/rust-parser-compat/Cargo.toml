@@ -1,0 +1,20 @@
+# Standalone so testing Wry's other-target parser cannot expand the Windows build.
+[workspace]
+
+[package]
+name = "musebench-parser-consumer-check"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dev-dependencies]
+futf = "=0.1.5"
+tendril = "=0.4.3"
+html5ever = "=0.27.0"
+wry-html = { package = "html5ever", version = "=0.29.1" }
+xml5ever = "=0.18.1"
+markup5ever_rcdom = "=0.3.0"
+mac = "=0.1.2"
+
+[patch.crates-io]
+mac = { path = "../../../rust/crates/musebench-parser-macros" }

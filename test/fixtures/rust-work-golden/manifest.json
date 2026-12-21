@@ -1,0 +1,312 @@
+{
+  "schemaVersion": 1,
+  "purpose": "synthetic-source-corpus-not-product-evidence",
+  "runtime": {
+    "node": "v22.14.0",
+    "icu": "76.1"
+  },
+  "sources": {
+    "src/shared/work-documents.mjs": "5fa517e78fe34f65267fcda3c3bbe3b04432bbd3fe472d656d9ddbd090645187",
+    "src/shared/work-artifacts.mjs": "182f08c47c7ee865aab1af30b273fcdcc4e2df30f891e3a98ed5f19b5f0e5075",
+    "src/shared/work-video-schema.mjs": "c60ff124fc23e126bc1cbeb01cf370072baef4900e9bdab7f142a99871c0c148",
+    "src/shared/work-video-operations.mjs": "73b6650ab85a50821dbcce57849854a1f3e89828711951725f74c9ef6d7cd684",
+    "src/shared/work-motion-schema.mjs": "ddb57664f8466f3930e227322928a7bc8e30e1a1219054e8cc3692c553769784",
+    "src/shared/work-document-blocks.mjs": "47a68651f86995e3bb65e324c5dced8b4ae4de5f84ad48a0947ea6d074beafec",
+    "src/shared/work-slides-schema.mjs": "dde6aff6b76a132278febf8830e60fa589209b44a6af1d79d8b2103cbeb1265c",
+    "src/shared/work-limits.mjs": "188366a81c8bb59a2614e051f77925921715797734b70949238948f40390fc8f",
+    "src/work/legacy-conversions.mjs": "54445f8593094b9c41daf14a6b5f2c7ea1db462e5c6d2a269c20c29677fad2ab",
+    "src/shared/work-legacy-document.mjs": "6ab77a998d33dcb63d8f6d7af3b49564ead3bb0aa1b41f5bb34428d70cf69f5a"
+  },
+  "assets": [
+    {
+      "path": "assets/transparency.svg",
+      "sha256": "09701c4951d3fc087417e5703605f261267e914afb935f47d453a67d58258a4c",
+      "bytes": 145,
+      "mediaType": "image/svg+xml"
+    },
+    {
+      "path": "assets/tone.wav",
+      "sha256": "af6d351ebb501dff7a6b053de2b357ef5f873c4962738d7a7fc5c4cd19b98bdc",
+      "bytes": 16044,
+      "mediaType": "audio/wav"
+    },
+    {
+      "path": "assets/corrupt.png",
+      "sha256": "0c5e6d1ce9dbc57c916f976ba802bb3b73a6936ac34810096b2700a1f8297116",
+      "mediaType": "image/png",
+      "intentionallyCorrupt": true
+    }
+  ],
+  "cases": [
+    {
+      "id": "design",
+      "category": "editor",
+      "path": "projects/design.json",
+      "sha256": "909d09439339e694f332f2f69f82aaaab3d188998c2d1269a1c81506f487e91c",
+      "expected": {
+        "validation": "valid",
+        "editable": true,
+        "text": "Golden source café"
+      },
+      "kind": "design",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "settings": {
+        "width": 320,
+        "height": 180,
+        "fps": 15
+      }
+    },
+    {
+      "id": "missing-asset",
+      "category": "missing-asset",
+      "path": "projects/missing-asset.json",
+      "sha256": "11fcdea616c22b4b0ac436ead66b70b33fbb9a4a1c7444b5ebd16ef97658ff1f",
+      "expected": {
+        "validation": "valid",
+        "assetStatus": "missing"
+      },
+      "kind": "design"
+    },
+    {
+      "id": "corrupt-asset",
+      "category": "corrupt-asset",
+      "path": "projects/corrupt-asset.json",
+      "sha256": "0dbd7b1cd42e09967225030c6fe4f0578b8c172637604206ea9523a4dcfe9509",
+      "expected": {
+        "validation": "valid",
+        "assetStatus": "hash-mismatch"
+      },
+      "kind": "design"
+    },
+    {
+      "id": "font-substitution",
+      "category": "font-substitution",
+      "path": "projects/font-substitution.json",
+      "sha256": "fee62a4004cfcea9427ac62f0c76434685837d86479d4ad6cc3f5da9b061afd6",
+      "expected": {
+        "validation": "valid",
+        "fallbackMustBeDisclosed": true
+      },
+      "kind": "design"
+    },
+    {
+      "id": "invalid-dimension",
+      "category": "invalid",
+      "path": "projects/invalid-dimension.json",
+      "sha256": "2223cd01db546b3db83fbb7d227198504c63cd20c326f77e92c214c0f155be80",
+      "expected": {
+        "validation": "invalid"
+      },
+      "kind": "design"
+    },
+    {
+      "id": "recovery",
+      "category": "recovery",
+      "path": "projects/recovery.json",
+      "sha256": "91c038a41656aa9593832fd9759cde108922df8d860e07f75de9c3563f5e8030",
+      "expected": {
+        "lastValidRevision": 0,
+        "noPublishedPartial": true,
+        "noDuplicateProviderRequests": true,
+        "ownedChildrenClosed": true
+      }
+    },
+    {
+      "id": "image",
+      "category": "editor",
+      "path": "projects/image.json",
+      "sha256": "978ea38cc3691a3950553cb86731e1b3b38f20d4bbb22a89a7656b6d508769dc",
+      "expected": {
+        "validation": "valid",
+        "editable": true,
+        "text": "Golden source café"
+      },
+      "kind": "image",
+      "exports": [
+        "png",
+        "pdf"
+      ],
+      "settings": {
+        "width": 320,
+        "height": 180,
+        "fps": 15
+      }
+    },
+    {
+      "id": "slides",
+      "category": "editor",
+      "path": "projects/slides.json",
+      "sha256": "eec9b965320fd6257e5aaed02d5e54e9932023d23cc3cac55af75db0e4ef11fb",
+      "expected": {
+        "validation": "valid",
+        "editable": true,
+        "text": "Golden source café"
+      },
+      "kind": "slides",
+      "exports": [
+        "pdf",
+        "pptx"
+      ],
+      "settings": {
+        "width": 320,
+        "height": 180,
+        "fps": 15
+      }
+    },
+    {
+      "id": "document",
+      "category": "editor",
+      "path": "projects/document.json",
+      "sha256": "8376e7216f65fa61c079533bad8cf79eb9e52bd394cd59feb86864aeefd554cb",
+      "expected": {
+        "validation": "valid",
+        "editable": true,
+        "text": "Golden source café"
+      },
+      "kind": "document",
+      "exports": [
+        "pdf",
+        "docx"
+      ],
+      "settings": {
+        "width": 320,
+        "height": 180,
+        "fps": 15
+      }
+    },
+    {
+      "id": "video",
+      "category": "editor",
+      "path": "projects/video.json",
+      "sha256": "eb3ac3e9953129f63c9f44e1eef5f620786cc3088d5957e8d092860fcc4d9ae5",
+      "expected": {
+        "validation": "valid",
+        "editable": true,
+        "text": "Golden caption café"
+      },
+      "kind": "video",
+      "exports": [
+        "mp4",
+        "srt",
+        "vtt"
+      ],
+      "settings": {
+        "width": 320,
+        "height": 180,
+        "fps": 15
+      }
+    },
+    {
+      "id": "motion",
+      "category": "editor",
+      "path": "projects/motion.json",
+      "sha256": "5a64b920c7faf903b37fe8fa64e7d21064d75c8c414ff9ba70bb4e88ba14139e",
+      "expected": {
+        "validation": "valid",
+        "editable": true,
+        "text": null
+      },
+      "kind": "motion",
+      "exports": [
+        "mp4",
+        "gif"
+      ],
+      "settings": {
+        "width": 320,
+        "height": 180,
+        "fps": 15
+      }
+    },
+    {
+      "id": "legacy-document",
+      "category": "legacy",
+      "path": "projects/legacy-document.json",
+      "sha256": "1b9ab6cffb5bf7cd8daba70c52ba938d04a29e9a20f1ad25713f26de2790d8f9",
+      "expected": {
+        "validation": "legacy-valid",
+        "conversionMustPreserveSource": true
+      }
+    },
+    {
+      "id": "legacy-slides",
+      "category": "legacy",
+      "path": "projects/legacy-slides.json",
+      "sha256": "e2d95f3c107f6dc8258e49416974c4b488140d2a67c7dc320462ec380c3fb7e7",
+      "expected": {
+        "validation": "legacy-valid",
+        "conversionMustPreserveSource": true
+      }
+    },
+    {
+      "id": "legacy-motion",
+      "category": "legacy",
+      "path": "projects/legacy-motion.json",
+      "sha256": "f67ff6aa8e29193aa76c9d645b6e34be7340892a28bcf2766998c3a3765c5c42",
+      "expected": {
+        "validation": "legacy-valid",
+        "conversionMustPreserveSource": true
+      }
+    },
+    {
+      "id": "legacy-dashboard",
+      "category": "legacy",
+      "path": "projects/legacy-dashboard.json",
+      "sha256": "b8a4d58d118b7921708bee47bff091b92465db025fe2e1b57e2906f33f2265f9",
+      "expected": {
+        "validation": "legacy-valid",
+        "conversionMustPreserveSource": true
+      }
+    },
+    {
+      "id": "unsupported-office",
+      "category": "unsupported-office",
+      "path": "projects/unsupported-office.json",
+      "sha256": "ace83533a5d74b7e658b5accdca1ee87d6a692d1f0235a528b2aeb20fc3eb566",
+      "expected": {
+        "import": "rejected",
+        "sourceUnchanged": true
+      }
+    },
+    {
+      "id": "large-library",
+      "category": "large-library",
+      "path": "projects/large-library.json",
+      "sha256": "a9a6adfbe69b3f9b03316f69bc3461b7beb58d47032c66f920988567a0f19f43",
+      "expected": {
+        "uniqueItems": 10000,
+        "selectedId": "synthetic-library-9999"
+      }
+    },
+    {
+      "id": "large-finance",
+      "category": "large-finance",
+      "path": "projects/large-finance.json",
+      "sha256": "19545650b069e26cd5fb89384133b577851045ffc9a07a6ae7cfdfb293cbceb7",
+      "expected": {
+        "count": 10000,
+        "totalMinor": 1230000,
+        "realAccounts": false
+      }
+    }
+  ],
+  "fonts": [
+    {
+      "family": "Arial",
+      "version": "record-at-runtime",
+      "substitution": "must-record-actual-face-and-file-hash"
+    },
+    {
+      "family": "MuseBenchDeliberatelyMissingFont",
+      "version": "absent-by-design",
+      "substitution": "must-record-fallback"
+    }
+  ],
+  "limitations": [
+    "No provider/account data.",
+    "Source validation is not native UI acceptance.",
+    "Office ZIP structure does not prove independent Office edit/save."
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "getState": {"activeProject": true, "activeTask": true, "draftText": "Contract fixture"},
+  "readChatHistory": {"roles": ["system", "system"], "coverage": "app-received"},
+  "saveCodeDraft": "void",
+  "subscribe": {"initialPush": false, "draftSavePush": false},
+  "close": "void"
+}

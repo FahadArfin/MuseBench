@@ -1,0 +1,468 @@
+)]}'
+{
+  "id": "a28bb962645843af84063c77f574f6d88da79f76",
+  "entries": [
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "2db991877db8c2c1178388a587fdb14ecdf2ccf2",
+      "name": ".appveyor.yml"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "67c53d2db1ee9cfa4ca02d62f659b6272ff14151",
+      "name": ".cmake-format.yaml"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "4181a3796b850dba4391da1adbc57b2ac20e2cdc",
+      "name": ".editorconfig"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "70eb654b5cba427ecf04f40f2cadb40211be6c0a",
+      "name": ".editorconfig-checker.json"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "a79e1ee817ed0bb2f049212475c4cc89947cebb5",
+      "name": ".github"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "1a969fd4b9a3f676c4f62f5491a551435aa5ac8e",
+      "name": ".gitignore"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "5072a317923c8d2e3cc4ff80936072710aff9989",
+      "name": ".markdownlint.yml"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "9b7af5f2c372bee85c1373ded9b278135a5583d7",
+      "name": ".yamllint.yml"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "924c61312c2a289e27cbab99fe92f8bd51c3bccb",
+      "name": "ANNOUNCE"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "8278a447dcc957fe25cce57a8478aeb3ed7af704",
+      "name": "AUTHORS"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "673d4d50420f55e1593788d67c2aadbef18d03d6",
+      "name": "CHANGES"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "fde2a323cfda657a12647ba95de7c2745c63af8a",
+      "name": "CMakeLists.txt"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "1557fbded484e3bb92f3331cdddbd2b0d084e01b",
+      "name": "INSTALL"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "1b765ae9f96abea77d3d9a88c543e3b5f4725813",
+      "name": "LICENSE"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "88f7ab62864f2b54e9e811b5a717ecec4ac619a7",
+      "name": "Makefile.am"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "55a7396c50c993c7084d31bf4709764db04ecb6c",
+      "name": "Makefile.in"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "d0b085f793340b0ba70c2ab2a2c269b382f059dc",
+      "name": "README"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "83b123753b74b308d98771dffcb1f89f9410d763",
+      "name": "TODO"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "ac667187d67ffb97110e0b0df339859c0bd0f752",
+      "name": "TRADEMARK"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "60f3217351715cd58a3421f22a1647d64b7dec69",
+      "name": "aclocal.m4"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "23aea9b1bc5f5521e491689068c81ce7d185a9cc",
+      "name": "arm"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "4ac8f4b9e5d9515f533f933e6de45741942d07ec",
+      "name": "autogen.sh"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "181b090721d860286f54c9ebc5c68a7182b372a5",
+      "name": "ci"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "02ff093c33c755cd36ae69a501bbebafe4f483b1",
+      "name": "compile"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "a9d01fde461761d5843d56cb11e1a7156ddfe977",
+      "name": "config.guess"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "ff2e3aad41af9afb2a3d18869016e1997f33039e",
+      "name": "config.h.in"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "3d35cde174de9cd9788e4bff9b5391c1b06a2fbe",
+      "name": "config.sub"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "cadbb907d95f61c8bf8c016b61968e13f8abd37c",
+      "name": "configure"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "88a3d88b4fd465f9347b608a9a3e04b9b9843367",
+      "name": "configure.ac"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "f363bafcbe97826e4be37a185d44a59cff638342",
+      "name": "contrib"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "9f6725b9e0f5d699b10591f32af4bdf2b8516ff6",
+      "name": "depcomp"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "6af8f6f90dcce1301049b47a1cefbfaa0d74beed",
+      "name": "example.c"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "1d8d96696466c7db04a23ee3f3b2562e1c16f9c6",
+      "name": "install-sh"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "d42def12d025beda842f9e4132f45cb4ff4df9b0",
+      "name": "intel"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "69bf8e33f0b16b73f331ec6cc98b40cddb58826c",
+      "name": "libpng-config.in"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "1377e177f8825a8a96ff24851ee8be66e8b4a834",
+      "name": "libpng-manual.txt"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "9c79dc9a5986678410a497cae49809149bf411fd",
+      "name": "libpng.3"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "de127d4f8efefdc8c0dedb3c7f7a846d84361be8",
+      "name": "libpng.pc.in"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "85839648bb43fa1dd47402aecdd8a2b86de6ff86",
+      "name": "libpngpf.3"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "ca4f39a64d1b1642e5d57c13ba73d402701854c3",
+      "name": "loongarch"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "3e6a3db3a5a1d1527e98272823cbce852374c2e1",
+      "name": "ltmain.sh"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "d4266660b0887ebfbf729993b54e9983ed2bb6da",
+      "name": "mips"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "5e450bab3cdf4808973786e8f51d0a820b5afafe",
+      "name": "missing"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "7859b7ec7ff73ec8772489bb306a57370eb67ee0",
+      "name": "png.5"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "fda0a8e6ae06b42c672d9e5ae476a4259a29e357",
+      "name": "png.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "385de4b42d4ef87b37be39f263f0e777846ad9f9",
+      "name": "png.h"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "70ba8d817ce433788c7933dbe3c29c3e384b2b0a",
+      "name": "pngbar.jpg"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "49798c8ed957b407692306792a73df4312f80cbb",
+      "name": "pngbar.png"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "d878ee84143a07eee964bae40087c5ed1d43f5b1",
+      "name": "pngconf.h"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "0337918aec379f81ef2d7f7fa652abc8513818cc",
+      "name": "pngdebug.h"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "72dc20ea874d232d373021b7d4af06de311b47f4",
+      "name": "pngerror.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "9c7e8a12df6ad31b58c833000b61a655e2108b9d",
+      "name": "pngget.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "584a42f9568280cbcdbe358ac2a0373242031fbd",
+      "name": "pnginfo.h"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b7adff82f520716008f9c185df02497d027089e9",
+      "name": "pngmem.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "82793ebddb7863266a66ffc6ab2c01ca32100808",
+      "name": "pngnow.png"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "37aa432aeca91b2bf89ef39e4750a336b178421c",
+      "name": "pngpread.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "a6c91ac2c7a8ca226cd03cf781c1d461ad255291",
+      "name": "pngpriv.h"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "24199689a76b2cac8e75ca8bb37fd67e62d9f53b",
+      "name": "pngread.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b4a216161be0abee2d61739143a346de52085021",
+      "name": "pngrio.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "978dac588801a111ebd9917a74179e081ea39290",
+      "name": "pngrtran.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "3a35fe9de2d9e09a15e1ea32a45d558f09f05952",
+      "name": "pngrutil.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "b9ccb7fb156d134265133541209be1ab12034366",
+      "name": "pngset.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "5cd7ddb45a433c2b2a070340cc1c1f8c74a09465",
+      "name": "pngstruct.h"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "418be4fe5494d71f2cb92015e12912600261de98",
+      "name": "pngtest.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "7dc251c1fed0f2e5edde96e32fe7df71cf0206bd",
+      "name": "pngtest.png"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "32a5fd3c0f4b094389c8d6e374430da39165de47",
+      "name": "pngtrans.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "83067c38c07c40c6f31f12a4ed859c2495c56c83",
+      "name": "pngusr.dfa"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "96a3187ff0139172f7274e2db630f4f47314fce6",
+      "name": "pngwio.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "2c95eb66ca74963dc84b377f0728f2e28605079d",
+      "name": "pngwrite.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "a20847023fbe15431a36421d08907fc7939c1089",
+      "name": "pngwtran.c"
+    },
+    {
+      "mode": 33188,
+      "type": "blob",
+      "id": "e16c387c209f889bc4889d8e20858e79b05f9772",
+      "name": "pngwutil.c"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "b3f7777b0508effc6b5c616f42d765958ed2a7e5",
+      "name": "powerpc"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "9f5619ea4cb4f139f280431a760c452fc4b352fe",
+      "name": "projects"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "7689f9857a467ff0a90b32e0da0a227dff6203ef",
+      "name": "riscv"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "6f58d0c9204816a5221d202b570009e42a6fb0d6",
+      "name": "scripts"
+    },
+    {
+      "mode": 33261,
+      "type": "blob",
+      "id": "d81fba79cdfeb2c8d12661222d0e5079a2cc72b2",
+      "name": "test-driver"
+    },
+    {
+      "mode": 16384,
+      "type": "tree",
+      "id": "a83108b00b1ca99a6a2b316ff4e5813a9b657063",
+      "name": "tests"
+    }
+  ]
+}

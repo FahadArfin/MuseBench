@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "id": "golden-slides",
+  "kind": "slides",
+  "title": "Golden slides café",
+  "revision": 0,
+  "createdAt": "2026-11-06T00:00:00.000Z",
+  "updatedAt": "2026-11-06T00:00:00.000Z",
+  "assets": [],
+  "data": {
+    "width": 960,
+    "height": 540,
+    "slides": [
+      {
+        "id": "slides-object-1",
+        "name": "Untitled slide",
+        "background": "#FFFFFF",
+        "notes": "",
+        "nodes": [
+          {
+            "id": "editable-text",
+            "type": "text",
+            "x": 20,
+            "y": 20,
+            "width": 200,
+            "height": 80,
+            "rotation": 0,
+            "opacity": 1,
+            "locked": false,
+            "hidden": false,
+            "text": "Golden source café",
+            "style": {
+              "color": "#123456",
+              "fontSize": 24,
+              "fontFamily": "Arial"
+            }
+          }
+        ]
+      }
+    ],
+    "theme": {
+      "name": "Classic",
+      "fontFamily": "Arial",
+      "accent": "#5168E8",
+      "background": "#FFFFFF",
+      "color": "#172033"
+    }
+  }
+}

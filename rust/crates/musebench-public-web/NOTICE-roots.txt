@@ -1,0 +1,19 @@
+Windows public web reader
+
+The MuseBench Rust source is licensed under the MIT license in LICENSE-MIT.
+src/source-roots.derlist contains the 149 public TLS trust anchors from the
+Mozilla NSS 3.107 root store selected by Node.js v22.14.0. This data is
+subject to the Mozilla Public License, version 2.0, in LICENSE-MPL-2.0.
+
+The original Mozilla root store and Node.js certificate selection are
+available in the following source files at the revision used for this build.
+
+https://raw.githubusercontent.com/nodejs/node/82a9000e9e4b0e64aa565f3a9a54ca13cae74180/tools/certdata.txt
+https://raw.githubusercontent.com/nodejs/node/82a9000e9e4b0e64aa565f3a9a54ca13cae74180/src/node_root_certs.h
+
+MuseBench changes the encoding of the selected certificates. Each unchanged
+DER certificate follows its length as a four-byte big-endian unsigned
+integer, in the original order. scripts/generate-native-public-web-roots.mjs
+in the MuseBench source tree reproduces the file from Node.js v22.14.0.
+The resulting file has SHA-256
+5a980788b7595bf69224f022cb3b67661a236caa455a4f60fe6a1f3fb4be9c99.

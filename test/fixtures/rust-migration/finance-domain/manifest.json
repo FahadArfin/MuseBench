@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "source": "src/shared/finance-model.mjs",
+  "sourceSha256": "2989ee2691dcb343dbbf33affda9924fcc872a1e8fea8a5c9e55810aeb7e9084",
+  "runtime": {
+    "node": "v22.14.0",
+    "icu": "76.1"
+  },
+  "today": "2026-11-06",
+  "exports": [
+    "currencyDigits",
+    "moneyMinor",
+    "formatMoney",
+    "financeDate",
+    "parseFinanceCsv",
+    "financeSummary",
+    "financeQuestion",
+    "financeSample"
+  ],
+  "rustImplementedExports": [
+    "currencyDigits",
+    "moneyMinor",
+    "financeDate",
+    "parseFinanceCsv",
+    "financeSummary",
+    "financeQuestion",
+    "financeSample"
+  ],
+  "exportClassification": {
+    "currencyDigits": "Rust validation with injected current-JS Intl metadata; complete test snapshot",
+    "moneyMinor": "Rust exact integer parser; documented JS-only boundary retained",
+    "formatMoney": "Rust delegation to src/compat/finance-intl-adapter.mjs; no native formatter",
+    "financeDate": "Rust fixed-width Gregorian round-trip validation",
+    "parseFinanceCsv": "Rust parser; unpaired UTF-16 truncation retained in JavaScript",
+    "financeSummary": "Rust checked calculation on summaryBoundary; malformed/unsafe data retained in JavaScript",
+    "financeQuestion": "Rust exact text composition with current-JS Intl capability; malformed summary/coercions retained in JavaScript",
+    "financeSample": "Rust deterministic supplied-clock sample"
+  },
+  "retainedIntlAdapter": "src/compat/finance-intl-adapter.mjs",
+  "formatterBoundary": "finite numeric minor values and string currency; coercion-only values and non-finite numbers remain JavaScript",
+  "questionBoundary": "string question and branch-consumed typed summary fields; malformed raw summaries and question coercions remain JavaScript (UNSUPPORTED_FINANCE_QUESTION)",
+  "summaryBoundary": {
+    "code": "UNSUPPORTED_FINANCE_DATA",
+    "disposition": "retained JavaScript",
+    "aggregateBoundary": {
+      "code": "UNSUPPORTED_FINANCE_TOTAL",
+      "reason": "checked integer aggregates must stay within Number.MAX_SAFE_INTEGER; unsafe totals remain JavaScript, never rounded native totals"
+    },
+    "reasons": {
+      "shape": "accounts/transactions must be arrays of records; consumed fields have string types",
+      "money": "amountMinor and non-null balanceMinor must be JSON safe integers; no service value or record caps are applied",
+      "date": "transaction dates must round-trip as YYYY-MM-DD; raw malformed dates remain JavaScript",
+      "pending": "pending accepts boolean, null, or omission; other raw coercions remain JavaScript",
+      "budgets": "budgets accepts omission, null, or an object with safe integer/null values; the service 1e12 budget remains admitted"
+    },
+    "examples": [
+      null,
+      {},
+      {
+        "accounts": [],
+        "transactions": [
+          {}
+        ]
+      },
+      {
+        "accounts": [
+          {
+            "currency": "USD",
+            "type": "credit"
+          }
+        ],
+        "transactions": []
+      },
+      {
+        "accounts": [],
+        "transactions": [
+          {
+            "currency": "USD",
+            "date": "garbage",
+            "merchant": "Shop",
+            "accountId": "a",
+            "amountMinor": 1,
+            "category": "Food",
+            "flow": "expense",
+            "pending": false
+          }
+        ]
+      }
+    ]
+  },
+  "currencyCodeCoverage": 17576,
+  "boundaryCoverage": [
+    "NaN",
+    "Infinity",
+    "-Infinity",
+    "undefined",
+    "accessors",
+    "cycles",
+    "sparse arrays",
+    "symbols",
+    "unpaired UTF-16 surrogates in inputs or CSV truncated outputs (retained in JavaScript; Rust UTF16_SURROGATE_BOUNDARY)",
+    "non-JSON prototypes (including null prototypes and array subclasses)"
+  ],
+  "files": {
+    "cases.json": "b8894dedd5b2ce59e85b0598efb596f83fa428440df93032d0422c41755dfa73",
+    "currency-metadata.json": "4af734bbf86b6379bd1ec11c696b32a1091d6ec9562946c89d7208780e8c5018"
+  }
+}
