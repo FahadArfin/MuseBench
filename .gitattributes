@@ -56,3 +56,4 @@ rust/vendor/symphonia-*-0.5.5/** -text
 rust/vendor/symphonia-*-0.5.5/LICENSE -whitespace
 rust/vendor/SYMPHONIA-LICENSE -text -whitespace
 rust/vendor/waveform-provenance.json text eol=lf
+/licenses/standalone/** -text

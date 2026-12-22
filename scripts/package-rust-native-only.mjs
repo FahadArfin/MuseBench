@@ -92,6 +92,58 @@ async function standaloneNotices(sourceRoot, directory, cargoMetadataFile, resol
     return { index, sources, mapping, stable: cargo.assertStable };
 }
 
+// Registry archives sometimes omit upstream license files. The reviewed
+// fallback is limited to exact package identities and the pinned WebView2 SDK.
+// The final index, including every notice hash, must match the compiled pin.
+export async function reviewedNotices(sourceRoot, cargo) {
+    const directory = path.join(sourceRoot, 'licenses/standalone');
+    const file = path.join(directory, 'supplement.json');
+    await noLinks(file);
+    const supplement = JSON.parse(await readFile(file, 'utf8'));
+    const selection = await selectWindowsPackages(sourceRoot);
+    assert.equal(selection.lockSha256, cargo.manifest.lockSha256);
+    const available = new Map(cargo.manifest.packages.map(p => [key(p), p]));
+    const missing = new Map(supplement.packages.map(p => [key(p), p]));
+    const sources = new Map(), mapping = new Map();
+    function add(notice, source) {
+        assert.match(notice.sha256, /^[0-9a-f]{64}$/);
+        assert.ok(notice.bytes > 0 && notice.bytes < 4 * 1024 * 1024);
+        sources.set(notice.sha256, notice.sha256);
+        mapping.set(notice.sha256, source ?? path.join(directory, notice.sha256 + '.txt'));
+        return notice;
+    }
+    const packages = [...selection.packages].sort((a, b) => key(a) < key(b) ? -1 : 1).map(selected => {
+        const p = available.get(key(selected));
+        assert.ok(p);
+        const entry = { ...selected, checksum: p.checksum, license: p.declaredLicense };
+        if (!p.files.length) {
+            const prior = missing.get(key(selected));
+            assert.ok(prior?.notices?.length && p.checksum && prior.checksum === p.checksum
+                && prior.license === entry.license, 'No reviewed notice for ' + selected.name);
+            missing.delete(key(selected));
+            return { ...entry, notices: prior.notices.map(n => add(n)) };
+        }
+        const notices = p.files.map(f => add({ name: f.sourcePath, bytes: f.bytes, sha256: f.sha256 },
+            cargo.mapping.get(f.path)));
+        return { ...entry, notices };
+    });
+    assert.equal(missing.size, 0);
+    assert.equal(supplement.sdk.length, 1);
+    for (const sdk of supplement.sdk) {
+        assert.ok(packages.some(p => p.name === sdk.boundToPackage.name &&
+            p.version === sdk.boundToPackage.version && p.checksum === sdk.boundToPackage.checksum));
+        assert.ok(sdk.notices.length);
+        for (const n of sdk.notices) add(n);
+    }
+    for (const [hash, src] of mapping) {
+        await noLinks(src);
+        assert.equal(sha256(await readFile(src)), hash);
+    }
+    return { index: { schemaVersion: 1, target: TARGET, cargoLockSha256: selection.lockSha256,
+        packages, sdk: supplement.sdk }, sources, mapping, stable: cargo.assertStable };
+}
+
+
 export async function previewNativeNoticePins({ sourceRoot = ROOT, supplementalLicenses }) {
     const { index } = await standaloneNotices(path.resolve(sourceRoot), supplementalLicenses);
     return { cargoLockSha256: index.cargoLockSha256, indexSha256: sha256(json(index)),
@@ -105,7 +157,7 @@ export async function packageNativeOnly({ sourceRoot = ROOT, destination, buildR
     if (supplementalLicenses !== undefined) {
         assert.ok(path.isAbsolute(supplementalLicenses) && noticePackage === undefined && noticeManifestSha256 === undefined,
             'Supply a bound supplemental collection or a validated notice package, never both');
-    } else {
+    } else if (noticePackage !== undefined || noticeManifestSha256 !== undefined) {
         assert.match(noticeManifestSha256, /^[0-9a-f]{64}$/);
     }
     destination = path.resolve(destination);
@@ -144,6 +196,8 @@ export async function packageNativeOnly({ sourceRoot = ROOT, destination, buildR
     if (supplementalLicenses) {
         notices = await standaloneNotices(sourceRoot, supplementalLicenses, metadataFile, build.cargoResolution);
         assert.ok(notices.mapping && notices.stable);
+    } else if (noticePackage === undefined) {
+        notices = await reviewedNotices(sourceRoot, await cargoLicenses({ sourceRoot, cargoMetadataFile: metadataFile, resolutionProof: build.cargoResolution }));
     } else {
         donor = await validatePilotPackage({ directory: noticePackage, expectedManifestSha256: noticeManifestSha256 });
         assert.equal(donor.source.rustBuildMatches, true);
