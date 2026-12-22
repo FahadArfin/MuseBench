@@ -71,11 +71,10 @@ pub(super) fn filtered(kind: &str, query: &str, topic: &str) -> Vec<&'static Ent
 
 pub(super) fn mark(entry: &Entry, cx: &App) -> AnyElement {
     macro_rules! logo {
-        ($file:literal) => {{
+        ($svg:expr) => {{
             static ICON: OnceLock<Arc<Image>> = OnceLock::new();
             let mark = ICON.get_or_init(|| {
-                let svg =
-                    include_str!(concat!("../../../../src/ui/assets/extension-icons/", $file));
+                let svg = $svg;
                 Arc::new(Image::from_bytes(ImageFormat::Svg, svg.as_bytes().to_vec()))
             });
             return div()
@@ -103,20 +102,48 @@ pub(super) fn mark(entry: &Entry, cx: &App) -> AnyElement {
     }
     let key = entry.title.to_ascii_lowercase().replace([' ', '-'], "");
     match key.as_str() {
-        "ghfixci" | "ghaddresscomments" => logo!("github.svg"),
-        "asana" => logo!("asana.svg"),
-        "atlassian" => logo!("atlassian.svg"),
-        "cloudflare" | "cloudflaredocs" => logo!("cloudflare.svg"),
-        "figma" => logo!("figma.svg"),
-        "github" => logo!("github.svg"),
-        "hubspot" => logo!("hubspot.svg"),
-        "linear" => logo!("linear.svg"),
-        "notion" => logo!("notion.svg"),
-        "sentry" => logo!("sentry.svg"),
-        "stripe" => logo!("stripe.svg"),
-        "supabase" => logo!("supabase.svg"),
-        "todoist" => logo!("todoist.svg"),
-        "vercel" => logo!("vercel.svg"),
+        "ghfixci" | "ghaddresscomments" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/github.svg"
+        )),
+        "asana" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/asana.svg"
+        )),
+        "atlassian" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/atlassian.svg"
+        )),
+        "cloudflare" | "cloudflaredocs" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/cloudflare.svg"
+        )),
+        "figma" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/figma.svg"
+        )),
+        "github" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/github.svg"
+        )),
+        "hubspot" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/hubspot.svg"
+        )),
+        "linear" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/linear.svg"
+        )),
+        "notion" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/notion.svg"
+        )),
+        "sentry" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/sentry.svg"
+        )),
+        "stripe" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/stripe.svg"
+        )),
+        "supabase" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/supabase.svg"
+        )),
+        "todoist" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/todoist.svg"
+        )),
+        "vercel" => logo!(include_str!(
+            "../../../../src/ui/assets/extension-icons/vercel.svg"
+        )),
         _ => {}
     }
     let color = match entry.category.as_str() {
