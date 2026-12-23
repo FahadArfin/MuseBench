@@ -552,6 +552,13 @@ impl Pane {
             },
         }
         let view = gpui_webview::WebView::new(raw, window, cx);
+        // Wry creates this child hidden, but gpui-webview initializes its
+        // visibility flag to true. Align both before tick checks retained
+        // children, which runs before the selected tab's first prepaint.
+        // set_visible can report a focus error even after hiding the child.
+        // Check the actual wrapper, HWND, controller and focus below.
+        let _ = view.set_visible(false);
+        let hidden = personal_geometry::verified_hidden(&view);
         self.tabs.push(Tab {
             kind,
             hidden: None,
@@ -563,6 +570,11 @@ impl Pane {
             state,
             _context: context,
         });
+        if !hidden {
+            // Keep the admitted controller under the normal close/drain guard.
+            self.fail_visibility(cx);
+            return Ok(());
+        }
         self.appearance = None;
         if kind == Kind::MuseSettings {
             self.message = "Opening Muse settings…".into();

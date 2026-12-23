@@ -915,22 +915,25 @@ impl Render for OrdinaryStartupView {
 // In particular, closing must still pass through the application's close guard.
 fn window_caption(window: &Window, cx: &App) -> Div {
     let maximized = window.is_maximized();
-    let mut caption = div().flex().items_center().flex_shrink_0().h(px(32.)).w_full()
-        .text_color(cx.theme().foreground)
+    let caption = div().flex().items_center().flex_shrink_0().h(px(32.)).w_full()
+        .text_color(cx.theme().muted_foreground)
         .child(div().flex_1().h_full().window_control_area(WindowControlArea::Drag));
+    let mut controls = div().flex().items_center().flex_shrink_0().mr(px(5.))
+        .rounded(px(10.)).bg(cx.theme().muted.opacity(0.62))
+        .border_1().border_color(cx.theme().border.opacity(0.6));
     for (id, label, glyph, area) in [
         ("window.minimize", "Minimize", "\u{E921}", WindowControlArea::Min),
         ("window.zoom", if maximized {"Restore"} else {"Maximize"}, if maximized {"\u{E923}"} else {"\u{E922}"}, WindowControlArea::Max),
         ("window.close", "Close", "\u{E8BB}", WindowControlArea::Close),
     ] {
-        let hover = if id == "window.close" { rgb(0xc42b1c).into() } else { cx.theme().secondary_hover };
-        caption = caption.child(div().id(id).role(Role::Button).aria_label(label)
+        controls = controls.child(div().id(id).role(Role::Button).aria_label(label)
             .window_control_area(area).flex().items_center().justify_center()
-            .w(px(42.)).h_full().font_family("Segoe MDL2 Assets").text_size(px(10.))
-            .hover(move |s| if id == "window.close" {s.bg(hover).text_color(rgb(0xffffff))} else {s.bg(hover)})
+            .w(px(38.)).h(px(26.)).rounded(px(9.)).font_family("Segoe MDL2 Assets").text_size(px(10.))
+            .hover(move |s| if id == "window.close" {s.bg(rgb(0xc93646)).text_color(rgb(0xffffff))}
+                else {s.bg(rgba(0x378bff32)).text_color(rgb(0x529fff))})
             .child(glyph));
     }
-    caption
+    caption.child(controls)
 }
 
 impl OrdinaryStartupView {

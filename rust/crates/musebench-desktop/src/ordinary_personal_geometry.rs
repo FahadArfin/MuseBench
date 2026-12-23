@@ -19,7 +19,7 @@ fn owns_focus(child: HWND) -> bool {
     !focus.is_invalid() && (focus == child || unsafe { IsChild(child, focus) }.as_bool())
 }
 
-fn verified_hidden(native: &gpui_webview::WebView) -> bool {
+pub(super) fn verified_hidden(native: &gpui_webview::WebView) -> bool {
     let Some(child) = child_window(native) else { return false };
     let mut visible = windows::core::BOOL::default();
     !native.visible()
