@@ -11,6 +11,8 @@ mod sharing { include!("ordinary_spaces_private_window_test.rs"); }
 struct Fixture {
     port: u16,
     #[serde(default)]
+    viewport_only: bool,
+    #[serde(default)]
     spaces_host: bool,
     #[serde(default)]
     voice: bool,
@@ -134,6 +136,10 @@ impl Journey {
         let Some(tab) = pane.tab(kind) else {
             return Ok(false);
         };
+        // Script execution alone also succeeds inside an invisible WebView.
+        if !tab.state.borrow().visible || !tab.view.read(cx).visible() {
+            return Ok(false);
+        }
         if tab.state.borrow().failed {
             return Err("fixture navigation failed".into());
         }
@@ -461,7 +467,7 @@ fn private_personal_window_phase() {
                             let mut speech = spec.voice.then(composer::SpeechCheck::default);
                             let clock = Instant::now();
                             let mut run = Journey {
-                                step: Step::Draft,
+                                step: if spec.viewport_only { Step::OpenBot } else { Step::Draft },
                                 reading: false,
                                 answer: Default::default(),
                                 reopen,
