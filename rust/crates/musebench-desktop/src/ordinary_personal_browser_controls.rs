@@ -1,4 +1,4 @@
-use gpui_kit::component::{button::ButtonVariants as _, Icon};
+use gpui_kit::component::Icon;
 
 // A completed preparation belongs to the session that started it, even if
 // the user switches away and later returns to the same profile object.
@@ -366,15 +366,15 @@ impl OrdinaryStartupView {
         let pane = &mut self.personal_browser;
         let selecting_blocked = busy || pane.tab(Kind::Account).is_some()
             || pane.signals.borrow().popup.is_some() || pane.signals.borrow().invalidate.is_some();
-        let mut bar = div().id("ordinary.personal.native.navigation").role(Role::Group)
+        let bar = div().id("ordinary.personal.native.navigation").role(Role::Group)
             .aria_label("Personal navigation. Ctrl+F6 returns here from the browser.")
             .track_focus(&crate::accessibility::tab_target(&self.keyboard.section_navigation, true))
             .border_b_1().border_color(cx.theme().border).focus_visible(|style| style.border_color(cx.theme().ring))
-            .pb_2().flex().flex_col().gap_2();
+            .pb_1().flex().flex_col().gap_2();
         let selected_destination = pane.selected.and_then(Kind::destination);
         let mut destinations = div().flex().flex_wrap().items_center().gap_1()
             .child(Button::new("ordinary.personal.home.return").ghost().icon(ShellIcon::House)
-                .label("Muse AI home").on_activate(selecting_blocked,
+                .compact().tooltip("Muse AI home").accessibility_label("Muse AI home").on_activate(selecting_blocked,
                     cx.listener(|view, _, w, cx| { view.personal_home(w, cx); })));
         for (id, label, destination, icon) in [
             (
@@ -414,7 +414,8 @@ impl OrdinaryStartupView {
                 .role(Role::Status).text_sm().text_color(cx.theme().muted_foreground)
                 .child("Use Ctrl+V in the message box. Review before sending."));
         }
-        bar = bar.child(destinations);
+        let expanded = pane.tools_open || pane.collections.panel_open() || editing_profile
+            || pane.selected == Some(Kind::MetaApps);
         let mut tools = div().flex().flex_wrap().items_center().gap_1()
             .children(layout).children(live_tabs);
         if !original_layout {
@@ -428,7 +429,11 @@ impl OrdinaryStartupView {
                 })));
             }
         }
-        bar = bar.child(tools);
+        let extras = expanded.then(|| div().id("personal.browser.extras")
+            .max_h(px((f32::from(window.viewport_size().height)*0.42).max(100.)))
+            .overflow_y_scroll().flex().flex_col().gap_2().py_2()
+            .child(tools).children(settings).children(pins_export).children(collections).children(meta)
+            .children(local_profile).children(timeline));
         let mut panel = div()
             .id("ordinary.personal.destinations")
             .aria_label("Personal")
@@ -455,11 +460,7 @@ impl OrdinaryStartupView {
             .min_h_0()
             .flex()
             .flex_col()
-            .gap_3()
-            .child(div().id("ordinary.personal.destinations.heading").role(Role::Heading)
-                .text_xl().font_weight(FontWeight::BOLD).text_color(cx.theme().foreground).child("Personal"))
-            .child(bar.children(settings)).children(pins_export).children(collections).children(meta);
-        panel = panel.children(local_profile);
+            .gap_1();
         if let Some(tab) = pane.tab(Kind::Account) {
             let focus_target = tab.state.clone();
             let close_target = tab.state.clone();
@@ -498,12 +499,12 @@ impl OrdinaryStartupView {
             } else {
                 &pane.message
             };
-            return panel.children(recovery).child(div().flex_1().min_h_0().flex().items_center().justify_center()
+            return panel.child(bar.child(destinations)).children(recovery).child(div().flex_1().min_h_0().flex().items_center().justify_center()
                 .child(div().w_full().max_w(px(520.)).flex().flex_col().items_center().gap_3().p_4()
                     .child(div().size(px(48.)).rounded_xl().bg(cx.theme().muted).flex().items_center().justify_center()
                         .child(Icon::new(ShellIcon::Globe).size(px(23.)).text_color(cx.theme().muted_foreground)))
                     .child(div().text_lg().font_weight(FontWeight::SEMIBOLD)
-                        .child(if pane.message.is_empty() { "Choose a destination" } else { "Personal status" }))
+                        .child(if pane.message.is_empty() { "Opening Muse" } else { "Muse AI" }))
                     .child(div().id("ordinary.personal.status").role(Role::Status).text_sm().text_center()
                         .text_color(cx.theme().muted_foreground).child(message.to_owned()))));
         };
@@ -538,7 +539,7 @@ impl OrdinaryStartupView {
         let kind = tab.kind;
         let epoch = state.navigation;
         let history = state.history_epoch;
-        let mut navigation = div().flex().flex_wrap().gap_2();
+        let mut navigation = destinations;
         for (id, label, action, allowed) in [
             ("ordinary.personal.back", "Back", 0, state.back),
             ("ordinary.personal.forward", "Forward", 1, state.forward),
@@ -546,7 +547,8 @@ impl OrdinaryStartupView {
                 !(matches!(kind, Kind::Tool(_)) && (state.failed || state.expired))),
         ] {
             let document = tab.state.clone();
-            navigation = navigation.child(Button::new(id).ghost().label(label).on_activate(
+            navigation = navigation.child(Button::new(id).ghost().compact().tooltip(label).accessibility_label(label)
+                .icon(match action {0=>ShellIcon::ArrowLeft,1=>ShellIcon::ArrowRight,_=>ShellIcon::RefreshCw}).on_activate(
                 busy || !allowed || !state.visible,
                 cx.listener(move |this, _, _, cx| {
                     let pane = &mut this.personal_browser;
@@ -593,12 +595,16 @@ impl OrdinaryStartupView {
                 }),
             ));
         }
+        navigation = navigation.child(div().id("ordinary.personal.destinations.heading").role(Role::Heading)
+            .flex_1().min_w_0().truncate().text_sm().text_color(cx.theme().muted_foreground)
+            .child(state.origin.clone()));
         let provider = personal_external_destination(kind, pane.account_opener);
         if let Some(destination) = provider {
             let document = tab.state.clone();
             navigation = navigation.child(
                 Button::new("ordinary.personal.external")
-                    .label("Open provider in default browser")
+                    .ghost().compact().icon(ShellIcon::Globe).tooltip("Open provider in default browser")
+                    .accessibility_label("Open provider in default browser")
                     .on_activate(
                         busy,
                         cx.listener(move |this, _, _, cx| {
@@ -635,13 +641,18 @@ impl OrdinaryStartupView {
                     ),
             );
         }
+        // A blocked subframe does not imply that the main page failed.
+        // Keep the document from moving under the pointer as frames load.
+        let frame_notice = message == BLOCKED_FRAME;
         if download || permission || (!pane.unknown && !state.loading && !state.failed && !state.auth && !state.expired
             && (!pane.message.is_empty() || !pane.signals.borrow().notice.is_empty()))
         {
             let document = tab.state.clone();
             navigation = navigation.child(
                 Button::new("ordinary.personal.notice.dismiss")
-                    .label("Dismiss notice")
+                    .ghost().compact().icon(if frame_notice {ShellIcon::LockKeyhole} else {ShellIcon::X})
+                    .tooltip(if frame_notice {"Embedded content blocked · Click to dismiss"} else {"Dismiss notice"})
+                    .accessibility_label(if frame_notice {"Embedded content blocked. Dismiss notice"} else {"Dismiss notice"})
                     .on_activate(busy, cx.listener(move |view, _, _, cx| {
                         let pane = &mut view.personal_browser;
                         if view.section == Section::Personal
@@ -663,20 +674,25 @@ impl OrdinaryStartupView {
                     })),
             );
         }
+        navigation = navigation.child(Button::new("personal.browser.tools").ghost().compact()
+            .icon(ShellIcon::SlidersHorizontal).label("Tools").selected(pane.tools_open)
+            .on_activate(false,cx.listener(|v,_,_,cx|{
+                v.personal_browser.tools_open = !v.personal_browser.tools_open;
+                cx.notify();
+            })));
         panel
-            .child(navigation.children(recovery).children(timeline).children(close_chat))
+            .child(bar.child(navigation.children(recovery).children(close_chat)).children(extras))
             .children(download.then(|| div().id("ordinary.personal.download.blocked")
                 .role(Role::Status)
                 .child("Downloads are blocked in Personal. Choose “Open provider in default browser”, sign in there if needed, and start the download again. The browser opens a fixed provider page; your current address and download are not passed to it.")))
             .children(permission.then(|| div().id("ordinary.personal.permission.blocked")
                 .role(Role::Status)
                 .child("Website permission requests are denied in Personal. To use this feature, choose “Open provider in default browser”, sign in there if needed, and review the browser’s permission prompt. The browser opens a fixed provider page without passing your current address.")))
-            .child(
+            .children((!message.is_empty() && message != state.origin && !frame_notice).then(||
                 div()
                     .id("ordinary.personal.status")
                     .role(Role::Status).text_xs().text_color(cx.theme().muted_foreground)
-                    .child(message),
-            )
+                    .child(message)))
             .child(div().flex_1().min_h_0().child(personal_geometry::Viewport {
                 owner: cx.weak_entity(),
                 view: tab.view.clone(),

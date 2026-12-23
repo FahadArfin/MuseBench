@@ -78,6 +78,7 @@ impl OrdinaryStartupView {
             || !self.personal_browser.same_personal_profile(&self.saved.profile)
         { return false; }
         let pane = &mut self.personal_browser;
+        pane.tools_open = false;
         pane.timeline = None;
         pane.meta.reset();
         pane.collections.hide();
@@ -247,6 +248,21 @@ impl OrdinaryStartupView {
                 .child(div().id("ordinary.personal.destinations.heading").role(Role::Heading)
                     .text_size(px(30.)).font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().foreground)
                     .child("What can I help you with?"))
-                .child(composer).child(links))
+                .child(composer).child(links)
+                .children((!has_text && f32::from(w.viewport_size().height) > 440.).then(|| {
+                    let visited = !self.personal_browser.tabs.is_empty();
+                    div().w_full().mt_3().flex().flex_wrap().items_center().gap_3()
+                        .rounded(px(18.)).border_1().border_color(rgba(0x438dff35)).bg(rgba(0x438dff10)).p_4()
+                        .child(div().size(px(38.)).rounded_full().bg(rgba(0x438dff24)).flex().items_center().justify_center()
+                            .child(gpui_kit::component::Icon::new(ShellIcon::LockKeyhole).size(px(18.)).text_color(rgb(0x529fff))))
+                        .child(div().flex().flex_col().flex_1().min_w(px(180.)).gap_1()
+                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD)
+                                .child(if visited { "Continue on Muse" } else { "Sign in to Muse" }))
+                            .child(div().text_xs().text_color(cx.theme().muted_foreground)
+                                .child("Choose your sign-in method on Meta’s own page.")))
+                        .child(Button::new("personal.home.signin").primary().rounded_full()
+                            .label(if visited { "Open Muse" } else { "Continue to Muse" }).icon(ShellIcon::ArrowRight)
+                            .on_activate(blocked,cx.listener(|view,_,w,cx|view.select_personal(PersonalDestination::Bot,w,cx))))
+                })))
     }
 }

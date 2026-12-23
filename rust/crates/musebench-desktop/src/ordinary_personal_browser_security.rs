@@ -236,9 +236,10 @@ fn frame_navigation_allowed(policy: &Routes, url: &str, kind: Kind) -> bool {
     url == "about:blank" || policy.document(url, kind)
 }
 
+pub(super) const BLOCKED_FRAME: &str = "An embedded address was blocked in Personal.";
 fn blocked_frame_notice(tab: &TabState, kind: Kind, events: &BrowserSignals) -> &'static str {
     if tab.download_notice_allowed(kind, events) {
-        "An embedded address was blocked in Personal."
+        BLOCKED_FRAME
     } else {
         ""
     }
