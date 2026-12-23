@@ -32,7 +32,11 @@ fn drain(cli: &mut LocalCli, owners: &Owners) -> bool {
                     &c.item_id == id && anchor.current(c)
                 ));
                 live.children = children;
-                live.page = live.page.min(live.children.len().saturating_sub(1) / 8);
+                live.departments.retain(|(parent,id),_|live.children.iter().any(|child|child.parent_session==*parent && child.item_id==*id));
+                let floors = view::child_overview::floors(live);
+                let selected=live.office_selection.as_ref().and_then(|(p,id)|live.children.iter().position(|child|child.parent_session==*p && child.item_id==*id));
+                live.page=selected.and_then(|i|floors.iter().position(|f|f.indices.contains(&i)))
+                    .unwrap_or_else(||live.page.min(floors.len().saturating_sub(1)));
                 if live.inspection.as_ref().is_some_and(|(id, rev, details)| {
                     !live.children.iter().any(|row| {
                         &row.item_id == id && row.revision == *rev

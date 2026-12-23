@@ -13,7 +13,8 @@ fn classify(status: &str, control: Option<&str>, readable: bool) -> Option<Group
         Some(Group::Failed)
     } else if readable {
         Some(Group::Results)
-    } else if status == "inProgress" && matches!(control, Some("accepted" | "starting" | "running")) {
+    } else if status == "inProgress" && matches!(control, Some("accepted" | "starting" | "running"))
+    {
         Some(Group::Active)
     } else {
         None
@@ -21,9 +22,15 @@ fn classify(status: &str, control: Option<&str>, readable: bool) -> Option<Group
 }
 
 fn group(target: &ChildReadTarget) -> Option<Group> {
-    if target.role != "subagent" { return None; }
-    classify(&target.status, target.control_status.as_deref(),
-        target.allows(InteractiveChildAction::ReadResult)).or(Some(Group::Other))
+    if target.role != "subagent" {
+        return None;
+    }
+    classify(
+        &target.status,
+        target.control_status.as_deref(),
+        target.allows(InteractiveChildAction::ReadResult),
+    )
+    .or(Some(Group::Other))
 }
 
 // Navigate among pages with a match without changing the order of the
@@ -31,98 +38,386 @@ fn group(target: &ChildReadTarget) -> Option<Group> {
 fn next_page(pages: impl Iterator<Item = usize>, current: usize) -> Option<usize> {
     let mut first = None;
     for page in pages {
-        if page > current { return Some(page); }
+        if page > current {
+            return Some(page);
+        }
         first.get_or_insert(page);
     }
     first
 }
 
-pub(super) fn overview(view: &OrdinaryStartupView, cx: &mut Context<OrdinaryStartupView>) -> Option<Div> {
-    let live = &view.local_cli.live;
-    let total = live.children.iter().filter(|c| c.role == "subagent").count();
-    if total == 0 { return None; }
-    let mut panel = div().flex().flex_wrap().gap_2().items_center()
-        .child(format!("Agents · {total} listed · Page {} of {}", live.page + 1, live.children.len().div_ceil(8)));
-    for (kind, id, label) in [
-        (Group::Active, "ordinary.agent.active", "Active"),
-        (Group::Results, "ordinary.agent.results", "Results"),
-        (Group::Failed, "ordinary.agent.failed", "Failed"),
-        (Group::Other, "ordinary.agent.other", "Other"),
-    ] {
-        let count = live.children.iter().filter(|c| group(c) == Some(kind)).count();
-        if kind == Group::Other && count == 0 { continue; }
-        let page = next_page(live.children.iter().enumerate()
-            .filter_map(|(i, c)| (group(c) == Some(kind)).then_some(i / 8)), live.page);
-        if page.is_some_and(|p| p != live.page) {
-            panel = panel.child(Button::new(id).label(format!("{label} {count} · Next page with matches"))
-                .on_activate(false, cx.listener(move |this, _, _, cx| {
-                    let live = &mut this.local_cli.live;
-                    if let Some(p) = next_page(live.children.iter().enumerate()
-                        .filter_map(|(i,c)| (group(c) == Some(kind)).then_some(i / 8)),live.page) {
-                        live.page = p;
-                        cx.notify();
-                    }
-                })));
+const DEPTS: [(&str, u32); 7] = [
+    ("General", 0x99bfff),
+    ("Physics", 0x50d3fa),
+    ("Art", 0xf099cc),
+    ("Sound", 0x53dfb1),
+    ("Animation", 0xffb477),
+    ("Math", 0xc3a0ff),
+    ("UI/UX", 0x93aaff),
+];
+const POS: [(f32, f32); 8] = [
+    (0.245, 0.41),
+    (0.415, 0.41),
+    (0.585, 0.41),
+    (0.755, 0.41),
+    (0.245, 0.665),
+    (0.415, 0.665),
+    (0.585, 0.665),
+    (0.755, 0.665),
+];
+type Key = (String, String);
+fn key(t: &ChildReadTarget) -> Key {
+    (t.parent_session.clone(), t.item_id.clone())
+}
+pub(in crate::ordinary_startup_view::local_cli) struct Floor {
+    pub dept: usize,
+    pub indices: Vec<usize>,
+}
+pub(in crate::ordinary_startup_view::local_cli) fn floors(live: &Live) -> Vec<Floor> {
+    let mut buckets = vec![Vec::new(); 8];
+    for (index, t) in live.children.iter().enumerate() {
+        let dept = if t.role == "subagent" {
+            live.departments.get(&key(t)).copied().unwrap_or_default()
         } else {
-            panel = panel.child(format!("{label} {count}"));
+            7
+        };
+        buckets[dept].push(index);
+    }
+    let mut out = Vec::new();
+    for (dept, indices) in buckets.iter().enumerate() {
+        for chunk in indices.chunks(POS.len()) {
+            out.push(Floor {
+                dept,
+                indices: chunk.to_vec(),
+            });
         }
     }
-    let office=live.office;
-    Some(panel.child(Button::new("ordinary.agent.layout")
-        .label(if office {"List view"} else {"Office view"})
-        .on_activate(false,cx.listener(|s,_,_,cx|{
-            let live=&mut s.local_cli.live;
-            live.office=!live.office;
-            cx.notify();
-        }))))
-
+    out
+}
+fn status(t: &ChildReadTarget) -> &str {
+    let control = t.control_status.as_deref().unwrap_or("");
+    if matches!(t.status.as_str(), "failed" | "error") {
+        return "Failed";
+    }
+    if matches!(
+        t.status.as_str(),
+        "stopped" | "cancelled" | "canceled" | "interrupted"
+    ) || matches!(control, "stopped" | "interrupted")
+    {
+        return "Stopped";
+    }
+    if t.status == "completed" || control == "resultReady" {
+        return "Done";
+    }
+    if control == "closed" || t.workflow_ended {
+        return "Stopped";
+    }
+    if matches!(control, "idle" | "waiting" | "paused") {
+        return control;
+    }
+    if t.status == "inProgress" && control == "running" {
+        return "Working";
+    }
+    if matches!(control, "accepted" | "starting") {
+        return "Starting";
+    }
+    &t.status
+}
+pub(super) fn overview(
+    view: &OrdinaryStartupView,
+    pages: &[Floor],
+    current: usize,
+    cx: &mut Context<OrdinaryStartupView>,
+) -> Option<Div> {
+    let live = &view.local_cli.live;
+    pages.get(current)?;
+    let count = live
+        .children
+        .iter()
+        .filter(|c| c.role == "subagent")
+        .count();
+    if count == 0 {
+        return None;
+    }
+    let mut panel = div()
+        .flex()
+        .flex_wrap()
+        .gap_2()
+        .items_center()
+        .child(format!("Agent room · {count} agents"))
+        .child(
+            Button::new("ordinary.agent.layout")
+                .label(if live.office {
+                    "List view"
+                } else {
+                    "Office view"
+                })
+                .on_activate(
+                    false,
+                    cx.listener(|s, _, _, cx| {
+                        let l = &mut s.local_cli.live;
+                        l.office = !l.office;
+                        cx.notify();
+                    }),
+                ),
+        );
+    for (i, f) in pages.iter().enumerate() {
+        let (name, color) = DEPTS
+            .get(f.dept)
+            .copied()
+            .unwrap_or(("Workflows", 0xa7aabe));
+        let first = key(&live.children[f.indices[0]]);
+        panel = panel.child(
+            div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .child(div().rounded_full().size(px(8.)).bg(rgb(color)))
+                .child(
+                    Button::new(SharedString::from(format!("agent.floor.{i}")))
+                        .label(format!("{:02}  {name} · {}", i + 1, f.indices.len()))
+                        .toggled(i == current)
+                        .on_activate(
+                            false,
+                            cx.listener(move |v, _, _, cx| {
+                                let l = &mut v.local_cli.live;
+                                if let Some(n) = floors(l).iter().position(|p| {
+                                    p.indices.iter().any(|&j| key(&l.children[j]) == first)
+                                }) {
+                                    l.page = n;
+                                    l.office_selection = Some(first.clone());
+                                    l.inspection = None;
+                                    cx.notify();
+                                }
+                            }),
+                        ),
+                ),
+        );
+    }
+    for (kind, label) in [
+        (Group::Active, "Active"),
+        (Group::Results, "Results"),
+        (Group::Failed, "Failed"),
+    ] {
+        let count = live
+            .children
+            .iter()
+            .filter(|t| group(t) == Some(kind))
+            .count();
+        let matches = pages.iter().enumerate().filter_map(|(i, p)| {
+            p.indices
+                .iter()
+                .any(|&j| group(&live.children[j]) == Some(kind))
+                .then_some(i)
+        });
+        if let Some(next) = next_page(matches, current) {
+            let first = pages[next]
+                .indices
+                .iter()
+                .copied()
+                .find(|&j| group(&live.children[j]) == Some(kind))?;
+            let id = key(&live.children[first]);
+            panel = panel.child(
+                Button::new(SharedString::from(format!("agent.filter.{label}")))
+                    .ghost()
+                    .label(format!("{label} {count}"))
+                    .on_activate(
+                        false,
+                        cx.listener(move |v, _, _, cx| {
+                            let l = &mut v.local_cli.live;
+                            l.page = next;
+                            l.office_selection = Some(id.clone());
+                            l.inspection = None;
+                            cx.notify();
+                        }),
+                    ),
+            );
+        }
+    }
+    Some(panel)
+}
+pub(super) fn assignment(target: &ChildReadTarget, cx: &mut Context<OrdinaryStartupView>) -> Div {
+    let mut panel = div()
+        .flex()
+        .flex_wrap()
+        .gap_1()
+        .items_center()
+        .child("Move to");
+    for (i, (name, _)) in DEPTS.iter().enumerate() {
+        let id = key(target);
+        panel = panel.child(
+            Button::new(SharedString::from(format!("agent.move.{i}")))
+                .ghost()
+                .label(*name)
+                .on_activate(
+                    false,
+                    cx.listener(move |v, _, _, cx| {
+                        let live = &mut v.local_cli.live;
+                        if let Some(j) = live
+                            .children
+                            .iter()
+                            .position(|t| t.role == "subagent" && key(t) == id)
+                        {
+                            live.departments.insert(id.clone(), i);
+                            live.office_selection = Some(id.clone());
+                            live.page = floors(live)
+                                .iter()
+                                .position(|p| p.indices.contains(&j))
+                                .unwrap_or(0);
+                            cx.notify();
+                        }
+                    }),
+                ),
+        );
+    }
+    panel
+}
+// One cached texture, cropped at layout time into four columns and two rows.
+fn worker(seat: usize) -> Div {
+    static TEXTURE: std::sync::OnceLock<Arc<Image>> = std::sync::OnceLock::new();
+    let atlas = TEXTURE.get_or_init(|| {
+        Arc::new(Image::from_bytes(
+            ImageFormat::Png,
+            include_bytes!("agent-workers.png").to_vec(),
+        ))
+    });
+    div().relative().size_full().overflow_hidden().child(
+        img(atlas.clone())
+            .absolute()
+            .w(relative(4.))
+            .h(relative(2.))
+            .left(relative(-((seat % 4) as f32)))
+            .top(relative(-((seat / 4) as f32))),
+    )
 }
 
-// Keep the existing eight-item provider pages. Only the six visible desks
-// occupy the illustration. Additional agents are selectable in the strip.
-pub(super) fn floor(view: &OrdinaryStartupView, cx: &mut Context<OrdinaryStartupView>) -> Option<(Div,usize)> {
-    use gpui_kit::{Image, ImageFormat, img};
+// Animate only the keyboard region. Leave the surrounding desk stationary.
+fn keystroke(seat: usize, up: bool) -> Div {
+    div()
+        .absolute()
+        .left(relative(0.405))
+        .top(relative(0.538))
+        .w(relative(0.185))
+        .h(relative(0.103))
+        .overflow_hidden()
+        .child(
+            div()
+                .absolute()
+                .w(relative(1. / 0.185))
+                .h(relative(1. / 0.103))
+                .left(relative(-0.405 / 0.185))
+                .top(relative(if up { -0.553 / 0.103 } else { -0.538 / 0.103 }))
+                .child(worker(seat)),
+        )
+}
+pub(super) fn floor(
+    view: &OrdinaryStartupView,
+    floor: &Floor,
+    cx: &mut Context<OrdinaryStartupView>,
+) -> Option<(Div, usize)> {
     use std::sync::OnceLock;
     static ART: OnceLock<Arc<Image>> = OnceLock::new();
-    let live=&view.local_cli.live;
-    let agents=live.children.iter().enumerate().skip(live.page*8).take(8)
-        .filter(|(_,t)|t.role=="subagent").collect::<Vec<_>>();
-    let selected=agents.iter().find(|(_,t)|live.office_selection.as_ref()
-        .is_some_and(|(p,id)|p==&t.parent_session && id==&t.item_id))
-        .or_else(||agents.first())?.0;
-    let art=ART.get_or_init(||Arc::new(Image::from_bytes(ImageFormat::Png,
-        include_bytes!("agent-office.png").to_vec())));
-    let mut map=div().relative().w_full().aspect_ratio(4./3.).rounded_lg().overflow_hidden()
+    let live = &view.local_cli.live;
+    let (_, tint) = *DEPTS.get(floor.dept)?;
+    let selected = floor
+        .indices
+        .iter()
+        .copied()
+        .find(|&j| live.office_selection.as_ref() == Some(&key(&live.children[j])))
+        .unwrap_or(*floor.indices.first()?);
+    let art = ART.get_or_init(|| {
+        Arc::new(Image::from_bytes(
+            ImageFormat::Png,
+            include_bytes!("agent-floor.png").to_vec(),
+        ))
+    });
+    let mut map = div()
+        .relative()
+        .w_full()
+        .aspect_ratio(1.5)
+        .rounded_lg()
+        .overflow_hidden()
+        .border_1()
+        .border_color(rgb(tint))
         .child(img(art.clone()).absolute().size_full());
-    let mut seats=div().flex().flex_wrap().gap_1();
-    let anchors=[(0.40,0.36),(0.58,0.36),(0.30,0.545),(0.68,0.545),(0.30,0.80),(0.64,0.80)];
-    for (seat,(index,target)) in agents.into_iter().enumerate() {
-        let state=match group(target) {
-            Some(Group::Active)=>"Working",
-            Some(Group::Failed)=>"Failed",
-            Some(Group::Results)=>"Result",
-            _=>target.status.as_str(),
+    let mut pins = Vec::new();
+    let mut seats = div().flex().flex_wrap().gap_1();
+    for (seat, &index) in floor.indices.iter().enumerate() {
+        let target = &live.children[index];
+        let state = status(target);
+        let working = group(target) == Some(Group::Active)
+            && target.control_status.as_deref() == Some("running")
+            && !target.workflow_ended;
+        let (x, y) = POS[seat];
+        let station = div()
+            .absolute()
+            .left(relative(x - 0.08))
+            .top(relative(y - 0.206))
+            .w(relative(0.16))
+            .h(relative(0.24))
+            .opacity(if matches!(state, "Stopped" | "Failed") {
+                0.58
+            } else {
+                1.
+            })
+            .child(worker(seat));
+        let station = if working && !cx.theme().motion.duration_normal.is_zero() {
+            station
+                .with_animation(
+                    SharedString::from(format!("typing-{seat}")),
+                    Animation::new(Duration::from_millis(290 + seat as u64 * 13)).repeat(),
+                    move |el, t| el.child(keystroke(seat, t < 0.5)),
+                )
+                .into_any_element()
+        } else {
+            station.into_any_element()
         };
-        let button=|tag:&str,label:String,cx:&mut Context<OrdinaryStartupView>|{
-            let key=(target.parent_session.clone(),target.item_id.clone());
+        let button = |tag: &str, label: String, cx: &mut Context<OrdinaryStartupView>| {
+            let id = key(target);
             Button::new(SharedString::from(format!("agent.{tag}.{index}")))
-                .label(label).toggled(index==selected)
-                .accessibility_label(format!("Desk {} · {} · {}",index+1,target.item_id,state))
-                .on_activate(false,cx.listener(move |s,_,_,cx|{
-                    s.local_cli.live.office_selection=Some(key.clone());
-                    cx.notify();
-                }))
+                .label(label)
+                .toggled(index == selected)
+                .accessibility_label(format!(
+                    "Desk {} · {} · {}",
+                    seat + 1,
+                    target.item_id,
+                    state
+                ))
+                .on_activate(
+                    false,
+                    cx.listener(move |s, _, _, cx| {
+                        let l = &mut s.local_cli.live;
+                        l.office_selection = Some(id.clone());
+                        l.inspection = None;
+                        cx.notify();
+                    }),
+                )
         };
-        if let Some(&(x,y))=anchors.get(seat){
-            map=map.child(div().absolute().left(relative(x-0.09)).top(relative(y))
-                .w(relative(0.18)).flex().justify_center()
-                .child(button("pin",format!("{:02}",index+1),cx)));
-        }
-        seats=seats.child(button("seat",format!("{:02} · {state}",index+1),cx));
+        map = map.child(station);
+        pins.push(
+            div()
+                .absolute()
+                .left(relative(x - 0.075))
+                .top(relative(y + 0.005))
+                .w(relative(0.15))
+                .flex()
+                .justify_center()
+                .child(button("pin", format!("{:02}", seat + 1), cx)),
+        );
+        seats = seats.child(button("seat", format!("{:02} · {state}", seat + 1), cx));
     }
-    Some((div().w_full().max_w(px(790.)).flex().flex_col().gap_2().child(map).child(seats),selected))
+    Some((
+        div()
+            .w_full()
+            .max_w(px(920.))
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(map.children(pins))
+            .child(seats),
+        selected,
+    ))
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,8 +427,8 @@ mod tests {
         assert!(classify("completed", Some("running"), false).is_none());
         assert!(classify("completed", Some("closed"), true) == Some(Group::Results));
         assert!(classify("failed", Some("closed"), true) == Some(Group::Failed));
-        assert_eq!(next_page([0,0,3,5].into_iter(), 0), Some(3));
-        assert_eq!(next_page([1,3].into_iter(), 3), Some(1));
+        assert_eq!(next_page([0, 0, 3, 5].into_iter(), 0), Some(3));
+        assert_eq!(next_page([1, 3].into_iter(), 3), Some(1));
         assert_eq!(next_page([].into_iter(), 3), None);
     }
 }

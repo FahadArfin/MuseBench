@@ -4,7 +4,7 @@ Open [the local review](MuseBench-review.html) and choose a section on the left.
 
 ## What works today
 
-The Rust build already supports dictation, model review and child session controls. This branch adds a live audio cost estimate, model family suggestions in both catalogs and a desk layout alongside the existing child list. The native office uses the same illustration as the HTML review. Numbered seats show the live session selection. The preview uses fictional characters and sample work snapshots. Only expose each native action when its underlying provider actually supports it.
+The Rust build already supports dictation, model review and child session controls. This branch adds a live audio cost estimate, model family suggestions in both catalogs and a desk layout alongside the existing child list. The native office and the HTML review share an eight-person sprite sheet and a waterfront floor. Each department fills two rows of four, then opens another floor. Use Move to in the office to group agents for the live session. The List view opens available chat history through View chat. Key movement illustrates running status. It does not record keyboard input. Numbered seats show the live session selection. The preview uses fictional characters and sample work snapshots. Only expose each native action when its underlying provider actually supports it.
 
 ## 1 • Composer and billing
 

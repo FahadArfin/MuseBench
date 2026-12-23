@@ -7,7 +7,7 @@ body:has(.office-grid) aside{background:#151621}
 .office-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(292px,24vw,370px);gap:18px;margin-top:18px;align-items:start}
 .roomMap,.inspector{border:1px solid #343448;background:#1b1c2b;border-radius:18px;overflow:hidden}
 .roomMap{background:#0b0c32}
-.studioMap{position:relative;aspect-ratio:4/3;background:url(../rust/crates/musebench-desktop/src/agent-office.png) center/100% 100%;width:100%}
+.studioMap{position:relative;aspect-ratio:4/3;background:url(../rust/crates/musebench-desktop/src/agent-floor.png) center/100% 100%;width:100%}
 .viewport{overflow:auto;max-height:min(70vh,840px);scrollbar-width:thin;scrollbar-color:#454566 #171729}
 .station{position:absolute;transform:translate(-50%,-100%);padding:0;width:18%;height:23%;display:flex;align-items:flex-end;justify-content:center;background:none!important;border:none}
 .station span{display:flex;align-items:center;gap:7px;padding:4px 12px;border-radius:22px;font-size:clamp(11px,.9vw,14px);background:#121225ef;color:white;box-shadow:0 3px 10px #090617aa;border:1px solid #ffffff4a;transition:transform .16s;font-weight:600}
@@ -27,7 +27,7 @@ body:has(.office-grid) aside{background:#151621}
 .inspector .primary{background:#396ee3}
 .inspector textarea{background:#131421;border:1px solid #373851;padding:11px;border-radius:11px;margin:13px 0 5px;min-height:64px}
 .inspector textarea:focus{border-color:#799dff}
-.portrait{flex:none;border-radius:50%;box-shadow:0 0 0 2px #8889ba60;background-image:url(../rust/crates/musebench-desktop/src/agent-office.png);background-size:800% auto}
+.portrait{flex:none;border-radius:50%;box-shadow:0 0 0 2px #8889ba60;background-image:url(../rust/crates/musebench-desktop/src/agent-floor.png);background-size:800% auto}
 .rail{display:flex;align-items:center;gap:12px;padding:10px 14px;flex-wrap:wrap;background:#1a1b2b;border-top:1px solid #35364a;font-size:13px}
 .rail .stat{display:flex;align-items:center;gap:6px}
 .switcher{display:flex;gap:3px;background:#1a1b2a;border-radius:12px;padding:4px;border:1px solid #343448}
@@ -44,13 +44,38 @@ body:has(.office-grid) aside{background:#151621}
 @media(min-width:1600px){.studioMap{max-width:calc(93vh);margin:auto}.viewport:has(.enlarged) .studioMap{max-width:none}}
 @media(max-width:1120px){body:has(.office-grid) aside b{font-size:18px;white-space:nowrap}body:has(.office-grid) aside{width:160px}body:has(.office-grid) main{margin-left:160px}.office-grid{gap:10px;grid-template-columns:minmax(0,1fr) 270px}.inspector{padding:13px}.station span{gap:4px;padding:3px 8px}}
 @media(max-width:960px){.office-grid{grid-template-columns:1fr}.inspector{display:grid;grid-template-columns:1fr 1fr;gap:10px}.inspector .line{border:0}}
-@media(max-width:650px){body:has(.office-grid) aside{width:auto}body:has(.office-grid) main{margin:0}.inspector{display:block}.station span{padding:2px 6px;font-size:10px}.rail{gap:8px}.rail .stat{font-size:11px}.studioMap{min-width:350px}.office-grid .list button{gap:6px;padding:12px 6px}}</style><aside id=nav></aside><main id=app></main><dialog id=modal></dialog>
+@media(max-width:650px){body:has(.office-grid) aside{width:auto}body:has(.office-grid) main{margin:0}.inspector{display:block}.station span{padding:2px 6px;font-size:10px}.rail{gap:8px}.rail .stat{font-size:11px}.studioMap{min-width:350px}.office-grid .list button{gap:6px;padding:12px 6px}}.studioMap{aspect-ratio:3/2;background-image:url(../rust/crates/musebench-desktop/src/agent-floor.png)}
+.levelbar{background:#1c1c2d;padding:10px;box-shadow:inset 0 -2px var(--dept)}
+.levelbar button,.levelbar select,.inspector select{padding:5px 9px;font-size:13px;background:#29293e}
+.levelbar select{color:var(--dept);font-weight:600}
+.levelbar .floorchip{color:var(--dept);border-bottom:2px solid var(--dept)}
+.levelbar .active{background:var(--dept);color:#101324}
+.workerSeat{position:absolute;transform:translate(-50%,-86%);padding:0;width:16%;border:0;aspect-ratio:1;display:block;background:none!important}
+.worker{position:relative;display:block;width:100%;height:100%;background:url(../rust/crates/musebench-desktop/src/agent-workers.png) var(--x) var(--y)/400% 200% no-repeat;filter:drop-shadow(0 5px 3px #14082260)}
+.workerSeat .hands{position:absolute;inset:0;clip-path:ellipse(10% 5.2% at 50% 59%);background:inherit}
+.workerSeat.Working .worker:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at var(--side) 42%,#67eaff42,transparent 21%);animation:pulseScreen 2s ease-in-out infinite alternate}
+@keyframes pulseScreen{to{opacity:.17}}
+.face .worker{width:164%;height:164%;transform:translate(calc(-1 * var(--offset) * .83),-4%)}
+.workerSeat span{position:absolute;left:50%;z-index:3;bottom:-8%;transform:translateX(-50%);padding:2px 9px;border-radius:16px;background:#101022f2;font-size:clamp(10px,.85vw,14px);font-weight:600;color:#fff;display:flex;gap:5px;align-items:center;border:1px solid #c4b8ff44;box-shadow:0 3px 6px #19132d66}
+.workerSeat.chosen span,.workerSeat:hover span{background:white;color:#171626;border-color:#fff}
+.workerSeat.chosen .worker{filter:drop-shadow(0 0 4px #ffe9b4)}
+.workerSeat.Stopped .worker{filter:grayscale(1);opacity:.67}.workerSeat.Idle .worker,.workerSeat.Paused .worker{filter:saturate(.45)}
+.workerSeat.Working .hands{animation:typehands .32s steps(2) infinite;animation-delay:var(--delay)}
+.workerSeat.Working svg g[fill] rect:last-child{animation:blink .7s steps(1) infinite;animation-delay:var(--delay)}
+@keyframes typehands{0%,100%{transform:translate(0,0)}50%{transform:translate(0,-2px)}}
+@keyframes blink{50%{opacity:0}}
+#roster{max-height:66vh;overflow:auto}
+#log{max-height:205px;overflow:auto;overflow-wrap:anywhere}
+.face{border-radius:16px;overflow:hidden;flex-shrink:0}
+.face svg{width:100%;height:100%}
+.roomMap .rail{gap:8px}.roomMap .rail button{padding:5px 8px}
+@media(max-width:1120px){.workerSeat span{padding:1px 5px;gap:3px}.levelbar{gap:4px}.levelbar .floorchip{padding:4px}.studioMap{min-width:510px}}
+</style><aside id=nav></aside><main id=app></main><dialog id=modal></dialog>
 <script>
 const $=s=>document.getElementById(s),app=$('app'),modal=$('modal'),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const pages=['Chat','Agent room','Studio','Research','Timeline','Workflows','Context','Usage','Connections'], icons=['◯','⌘','◩','◎','⑂','⌬','▤','◴','⚙']
-let page=({studio:2,chat:0,usage:7}[location.hash.slice(1)]??1),office=true,selected=0,mode='Balanced',call=false,mute=false,voice=false,cap=5,kind=0,draft='',aim=false,notes=[],zoom=1,version=0,phase=0,branch=0,paused=false
-const agents=[['Mira','Project lead','Review the harbor scene','Compared the lighting pass with the brief.','scene.md','#79c7ff'],['Kai','Environment','Build the waterfront','Adjusted reflections on the water.','harbor.glb','#ff9979'],['Nova','Lighting','Grade the evening sky','Waiting for approval to replace the sky.','dusk.png','#c6a1ff'],['Leo','Motion','Cut the launch trailer','Aligned camera moves across three shots.','launch.mp4','#f7cd81'],['Ivy','Research','Check references','Saved two sources to the brief.','research.md','#77e7bd'],['Ash','Review','Check frame pacing','Captured timings for the opening pan.','timings.csv','#ed8ebd']]
-const status=['Working','Working','Approval','Working','Done','Done'],steers=[]
+let page=({studio:2,chat:0,usage:7}[location.hash.slice(1)]??1),office=location.hash!='#list',selected=0,mode='Balanced',call=false,mute=false,voice=false,cap=5,kind=0,draft='',aim=false,notes=[],zoom=1,version=0,phase=0,branch=0,paused=false
+const agents=[],status=[]
 function btn(t,f,c=''){return '<button class="'+c+'" onclick="'+f+'">'+t+'</button>'}
 function pop(t,b){modal.innerHTML='<div class=row><h2 class=grow>'+t+'</h2>'+btn('✕','modal.close()')+'</div>'+b;if(!modal.open)modal.showModal()}
 function go(i){modal.close();page=i;draw();scrollTo(0,0)}
@@ -58,38 +83,76 @@ function draw(){
 $('nav').innerHTML='<b>∞ Muse Code</b><small>PROJECT</small>'+pages.map((p,i)=>(i==2?'<small>WORKSPACE</small>':i==7?'<small>SETTINGS</small>':'')+btn('<i>'+icons[i]+'</i>'+p,'go('+i+')',i==page?'on':'')).join('')+'<small>LOCAL REVIEW<br>Sample data only<br>No API calls or audio</small>'
 app.innerHTML='<header><strong>Harbor / '+pages[page]+'</strong><span class=grow></span><span class=tag>Interactive concept</span>'+btn(aim?'Click a spot':'＋ Comment','aim=!aim;draw()',aim?'primary':'')+btn('Notes · '+notes.length,'review()')+'</header><article>'+[chat,room,studio,research,timeline,workflow,context,usage,connections][page]()+'</article>'
 document.body.classList.toggle('aim',aim)
+if(page==1){
+let roster=$('roster'), log=$('log')
+if(log) log.scrollTop=log.scrollHeight
+if(roster&&roster.querySelector('.chosen'))roster.scrollTop=roster.querySelector('.chosen').getBoundingClientRect().top-roster.getBoundingClientRect().top-90
+}
 if(page==1&&office&&zoom>1){
 let v=document.querySelector('.viewport')
-v.scrollLeft=v.scrollWidth*desks[selected][0]/100-v.clientWidth/2
-v.scrollTop=v.scrollHeight*desks[selected][1]/100-v.clientHeight*.6
+v.scrollLeft=v.scrollWidth*desks[floors().find(f=>f.ids.includes(selected)).ids.indexOf(selected)][0]/100-v.clientWidth/2
+v.scrollTop=v.scrollHeight*desks[floors().find(f=>f.ids.includes(selected)).ids.indexOf(selected)][1]/100-v.clientHeight*.6
 }
 let panel=document.querySelector('article');panel.style.position='relative'
-notes.forEach((n,i)=>{if(n.screen!=pages[page]||!n.rx||(page==1&&n.office!=office)||(page==2&&n.kind!=kinds[kind])||(page==0&&n.call!=call))return;let b=document.createElement('button');b.className='pin';b.style.left=n.rx*100+'%';b.style.top=n.ry*100+'%';b.textContent=i+1;b.title=n.comment;b.onclick=review;panel.append(b)})
+notes.forEach((n,i)=>{if((page==1&&n.floor&&n.floor!=floors().findIndex(f=>f.ids.includes(selected))+1)||n.screen!=pages[page]||!n.rx||(page==1&&n.office!=office)||(page==2&&n.kind!=kinds[kind])||(page==0&&n.call!=call))return;let b=document.createElement('button');b.className='pin';b.style.left=n.rx*100+'%';b.style.top=n.ry*100+'%';b.textContent=i+1;b.title=n.comment;b.onclick=review;panel.append(b)})
 }
-const desks=[[40,40,40,23],[58,41,58,24],[30,57,30,42],[68,57,68,42],[30,84,30,66],[64,84,64,65]]
-const histories=['Assigned environment, lighting and motion passes.','Blocked out the pier and dock geometry.','Sampled the reference sky at blue hour.','Placed the opening shot on the timeline.','Compared the available asset formats.','Checked the scene against the render budget.']
-let messages=[]
-function tone(i){return ({Working:'#54dbaf',Approval:'#ffbc68',Paused:'#ccb0ff',Done:'#89abff'})[status[i]]}
+const teams=['Physics','Art','Sound','Animation','Math','UI/UX'], colors=['#62d6fa','#ff97c2','#57e4bd','#ffb56e','#c0a1ff','#92adff']
+const historyLog=[], messages=[],assigned=[]
+const projects=[
+ ['Buoyancy','Foam collisions','Rope tension','Wave drag','Dock friction','Hull balance','Wake damping','Sail forces','Wind gusts','Anchor chain','Impact response','Spray velocity'],
+ ['Sky palette','Pier textures','Sea reflections','Boat decals','Coastal lighting','Cabin props','Harbor skyline','Cloud layers'],
+ ['Wave loops','Pier ambience','Wind mix','Foley','Hull creaks'],
+ ['Sail motion','Dock walk','Landing pose','Wave cycle','Camera path','Flag rig','Boat sway'],
+ ['Curve fitting','Wave spectrum','Spline lengths','Collision bounds'],
+ ['HUD layout','Input hints','Contrast','Settings flow','Map labels','Touch targets']]
+const names='Mira Kai Nova Leo Ivy Ash Felix Zuri Juno Theo Ava Hugo Milo Rue Jin Sana Ezra Freya Yara Neo Remy Bea Inez Arlo Cleo Luca Vera Nico Luz Sora Oli Max Asha Ren Ella Mae Bo Mina Nia Finn Ori Tess'.split(' ')
+const files=['rs','png','wav','blend','rs','fig']
+const comments=['The hull stays level at rest. I’m checking the next swell.','The color pass is ready for review.','I’ve isolated the background layer for the next mix.','The first pass is rendered. I’m comparing the loop points.','I’ve saved the intermediate values for review.','I’ve checked this layout at desktop width.']
+let index=0
+for(let t=0;t<teams.length;t++)for(let task of projects[t]){
+let i=index++,name=names[i]
+agents[i]=[name,teams[t],task,comments[t],task.toLowerCase().replaceAll(' ','_')+'.'+files[t],colors[t]]
+assigned[i]=t
+status[i]=['Working','Working','Approval','Working','Idle','Stopped','Working','Done','Working','Working'][(i+t)%10]
+historyLog[i]=[['Lead','Please focus on '+task.toLowerCase()+' for the harbor scene.'],[name,comments[t]]]
+}
+const desks=[[24.5,41],[41.5,41],[58.5,41],[75.5,41],[24.5,66.5],[41.5,66.5],[58.5,66.5],[75.5,66.5]]
+function floors(){
+let all=[]
+teams.forEach((name,t)=>{let ids=agents.map((_,i)=>i).filter(i=>assigned[i]==t)
+for(let j=0;j<ids.length;j+=desks.length)all.push({name,t,ids:ids.slice(j,j+desks.length)})})
+return all}
+let tab='Chat',query='',filter='All'
+function tone(i){return ({Working:'#54dbaf',Approval:'#ffbc68',Paused:'#ccb0ff',Done:'#89abff',Idle:'#bdbbd6',Stopped:'#ff849a'})[status[i]]}
 function dot(i){return '<i class="indicator '+(status[i]=='Working'?'live':'')+'" style="--tone:'+tone(i)+'"></i>'}
-function avatar(i,size){let [,,x,y]=desks[i];return '<div class=portrait style="width:'+size+'px;height:'+size+'px;background-position:'+((x-6.25)/.875)+'% '+((y-8.333)/.83333)+'%"></div>'}
-function pick(i){selected=(i+6)%6;draw()}
+function worker(i){
+const k=i%8
+return '<div class="worker" style="--x:'+(k%4*100/3)+'%;--y:'+(k<4?0:100)+'%;--side:'+(k%4<2?75:25)+'%"><div class=hands></div></div>'
+}
+function avatar(i,size){i=floors().find(p=>p.ids.includes(i)).ids.indexOf(i);return '<div class=face style="width:'+size+'px;height:'+size+'px;--offset:'+(i%4<2?12:45)+'%">'+worker(i)+'</div>'}
+function pick(i){selected=(i+agents.length)%agents.length;draw()}
+function switchLevel(n){let f=floors();pick(f[(n+f.length)%f.length].ids[0])}
+function moveTo(t){assigned[selected]=+t;historyLog[selected].push(['Lead','Reassigned to '+teams[t]]);draw()}
 function scaleOffice(n){zoom=Math.min(1.8,Math.max(1,Math.round((zoom+n)*10)/10));draw()}
-function officeArt(){
-return '<div class=viewport><div class="studioMap '+(zoom>1?'enlarged':'')+'" style="width:'+(zoom*100)+'%">'+agents.map(([name],i)=>
-'<button class="station '+(selected==i?'chosen':'')+'" style="left:'+desks[i][0]+'%;top:'+desks[i][1]+'%" onclick="pick('+i+')" aria-label="'+name+' · '+status[i]+'" aria-pressed="'+(i==selected)+'"><span>'+dot(i)+name+'</span></button>').join('')+'</div></div>'}
+function officeArt(f){
+return '<div class=viewport><div class="studioMap '+(zoom>1?'enlarged':'')+'" style="width:'+(zoom*100)+'%">'+f.ids.map((i,k)=>
+'<button class="workerSeat '+(selected==i?'chosen ':'')+status[i]+'" style="left:'+desks[k][0]+'%;top:'+desks[k][1]+'%;--delay:-'+(i*37)+'ms;--tone:'+tone(i)+'" onclick="pick('+i+')" title="'+agents[i][0]+' · '+status[i]+' · '+agents[i][2]+'" aria-pressed="'+(i==selected)+'">'+worker(k)+'<span>'+dot(i)+agents[i][0]+'</span></button>').join('')+'</div></div>'}
+function matching(){return agents.map((a,i)=>i).filter(i=>(filter=='All'||status[i]==filter)&&[...agents[i],teams[assigned[i]]].join(' ').toLowerCase().includes(query.toLowerCase()))}
+function rows(){return matching().map(j=>btn(avatar(j,39)+'<span><b>'+agents[j][0]+'</b><small>'+teams[assigned[j]]+' · '+agents[j][2]+'</small></span>'+dot(j)+status[j],'pick('+j+')',selected==j?'chosen':'')).join('')||'<p>No matching agents.</p>'}
 function room(){
-let i=selected,a=agents[i],done=status[i]=='Done'
-let title='<div class=row><div class=grow><h1 style="margin:0">Agent room</h1><small>Harbor launch &nbsp; / &nbsp; 6 agents</small></div><div class=switcher>'+btn('Office','office=true;draw()',office?'chosen':'')+btn('Developer list','office=false;draw()',office?'':'chosen')+'</div></div>'
-let list='<div class=list>'+agents.map((v,j)=>btn(avatar(j,42)+'<span><b>'+v[0]+'</b><small>'+v[2]+'</small></span>'+dot(j)+status[j],'pick('+j+')',j==i?'chosen':'')).join('')+'</div>'
-let rail='<div class=rail>'+[...new Set(status)].map(s=>'<span class=stat>'+dot(status.indexOf(s))+status.filter(x=>x==s).length+' '+(s=='Approval'?'for review':s.toLowerCase())+'</span>').join('')+'<span class=grow></span>'+(office?btn('−','scaleOffice(-.2)')+btn(Math.round(zoom*100)+'%','scaleOffice(-1)')+btn('+','scaleOffice(.2)'):'')+'</div>'
-let identity='<div><div class=row><b class=grow>Agent details</b>'+btn('‹','pick(selected-1)')+btn('›','pick(selected+1)')+'</div><div class="row line">'+avatar(i,60)+'<div style="padding-left:6px"><h2>'+a[0]+'</h2><small>'+dot(i)+' '+status[i]+' &nbsp; · &nbsp; Desk 0'+(i+1)+'</small></div></div><div class=line><small>'+a[1]+' &nbsp; / &nbsp; Assignment</small><h3>'+a[2]+'</h3></div></div>'
-let preview=art().replace('<svg ','<svg preserveAspectRatio="xMidYMid slice" ')
-let history='<div class=line><b>Work snapshots</b><div class=snapshot style="--tone:'+tone(i)+'"><small>14:32 &nbsp; · &nbsp; <code>'+a[4]+'</code></small><p>'+a[3]+'</p>'+([0,1,2,3].includes(i)?preview:'')+'</div><div class=snapshot style="--tone:#7d819e"><small>14:17</small><p>'+histories[i]+'</p></div></div>'
-let controls=done?'<div class=pad>'+btn('Review output ↗','go('+(i==4?3:2)+')')+'</div>':'<div><textarea id=steer rows=2 oninput="messages[selected]=this.value" placeholder="Give '+a[0]+' direction…">'+esc(messages[i]||'')+'</textarea><div class=row>'+btn('Steer ↗','direct()','primary')+btn(status[i]=='Paused'?'Resume':status[i]=='Approval'?'Approve':'Pause','change()')+'</div></div>'
-return title+'<div class=office-grid><div class=roomMap>'+(office?officeArt():list)+rail+'</div><div class=inspector>'+identity+history+'<div>'+(steers[i]?'<p style="overflow-wrap:anywhere">'+esc(steers[i])+'</p>':'')+controls+'</div></div></div>'}
-function direct(){if($('steer').value.trim()){steers[selected]='Direction · '+$('steer').value;messages[selected]='';draw()}}
-function change(){status[selected]=status[selected]=='Working'?'Paused':'Working';draw()}
-function chat(){return '<div class=hero>'+(call?'<div class=orb></div><h1>'+(mute?'Muted':'Listening · demo')+'</h1><p>You · How is the launch going?</p>Muse · Nova needs your approval for the evening sky.<div class="row pad" style="justify-content:center">'+btn(mute?'Unmute':'Mute','mute=!mute;draw()')+btn('View Nova','call=false;selected=2;go(1)')+btn('End call','call=false;draw()','danger')+'</div><p>Voice API · '+cap+' min limit · up to $'+(cap*.02).toFixed(2)+'</p>':'<div style="color:#469cff;font:76px Arial">∞</div><h1>What shall we build?</h1>')+'<div class=composer><textarea id=draft rows=3 oninput="draft=this.value" placeholder="Message Muse in Harbor…">'+esc(draft)+'</textarea><div class=row>'+btn('＋ Studio','go(2)')+'<span class=grow></span>'+btn('Auto · '+mode+' ⌄','models()')+btn('🎙︎','dictate()')+btn(call?'■':'▂▅▇▃','talk()','call')+'</div></div><small>Mic · Dictate a draft &nbsp; / &nbsp; Waveform · Start a conversation</small></div>'}
+let fs=floors(),n=fs.findIndex(f=>f.ids.includes(selected)),f=fs[n],i=selected,a=agents[i],state=status[i],ended=['Stopped','Done'].includes(state)
+let title='<div class=row><div class=grow><h1 style="margin:0">Agent room</h1><small>Harbor launch · '+agents.length+' agents · '+fs.length+' floors</small></div><div class=switcher>'+btn('Office','office=true;draw()',office?'chosen':'')+btn('List · '+agents.length,'office=false;draw()',office?'':'chosen')+'</div></div>'
+let picker='<div class="levelbar row" style="--dept:'+colors[f.t]+'">'+btn('‹','switchLevel('+(n-1)+')')+'<select aria-label="Floor" onchange="switchLevel(+this.value)">'+fs.map((p,j)=>'<option value="'+j+'" '+(j==n?'selected':'')+'>Floor '+(j+1)+' · '+p.name+' ('+p.ids.length+'/8)</option>').join('')+'</select>'+btn('›','switchLevel('+(n+1)+')')+'<div class=grow></div>'+fs.map((p,j)=>'<button class="floorchip '+(j==n?'active':'')+'" style="--dept:'+colors[p.t]+'" onclick="switchLevel('+j+')" title="'+p.name+'">'+(j+1)+'</button>').join('')+'</div>'
+let list='<div class="levelbar row"><input class=grow aria-label="Search agents" placeholder="Find an agent, task or department" value="'+esc(query)+'" oninput="query=this.value;document.getElementById(\'roster\').innerHTML=rows()"><select aria-label="Filter status" onchange="filter=this.value;draw()">'+['All',...new Set(status)].map(x=>'<option '+(x==filter?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class=list id=roster>'+rows()+'</div>'
+let rail='<div class=rail>'+[...new Set(f.ids.map(j=>status[j]))].map(s=>'<span class=stat>'+dot(status.indexOf(s))+f.ids.filter(j=>status[j]==s).length+' '+(s=='Approval'?'review':s.toLowerCase())+'</span>').join('')+'<span class=grow></span>'+btn('−','scaleOffice(-.2)')+btn(Math.round(zoom*100)+'%','scaleOffice(-1)')+btn('+','scaleOffice(.2)')+'</div>'
+let identity='<div><div class=row><b class=grow>Agent details</b>'+btn('‹','pick(selected-1)')+btn('›','pick(selected+1)')+'</div><div class="row line">'+avatar(i,56)+'<div><h2>'+a[0]+'</h2><small>'+dot(i)+' '+state+' · Desk '+(f.ids.indexOf(i)+1)+'</small></div></div><div class=line><select aria-label="Reassign department" onchange="moveTo(this.value)" style="color:'+colors[f.t]+'">'+teams.map((t,j)=>'<option value="'+j+'" '+(j==f.t?'selected':'')+'>'+t+'</option>').join('')+'</select><h3>'+a[2]+'</h3><small>'+a[4]+'</small></div></div>'
+let log='<div class=line><div class=switcher>'+['Chat','Activity'].map((t,j)=>btn(t,'setTab('+j+')',tab==t?'chosen':'')).join('')+'</div><div id=log>'+historyLog[i].filter(x=>tab=='Activity'||x[0]!='Status').map(([who,msg])=>'<div class=snapshot style="--tone:'+a[5]+'"><small>'+who+'</small><p>'+esc(msg)+'</p></div>').join('')+'</div></div>'
+let controls='<div>'+(ended?'':'<textarea id=steer rows=2 oninput="messages[selected]=this.value" placeholder="Message '+a[0]+'…">'+esc(messages[i]||'')+'</textarea>')+'<div class="row pad">'+(ended?btn('Restart','change(0)','primary'):btn('Steer ↗','direct()','primary')+btn(state=='Working'?'Pause':state=='Approval'?'Approve':'Resume','change('+(state=='Working'?1:0)+')')+btn('Stop','change(2)'))+'</div></div>'
+return title+'<div class=office-grid><div class=roomMap>'+(office?picker+officeArt(f)+rail:list)+'</div><div class=inspector>'+identity+log+controls+'</div></div>'}
+function setTab(j){tab=j?'Activity':'Chat';draw()}
+function direct(){if($('steer').value.trim()){historyLog[selected].push(['You',$('steer').value]);messages[selected]='';tab='Chat';draw()}}
+function change(n){status[selected]=['Working','Paused','Stopped'][n];historyLog[selected].push(['Status',status[selected]]);draw()}
+function chat(){return '<div class=hero>'+(call?'<div class=orb></div><h1>'+(mute?'Muted':'Listening · demo')+'</h1><p>You · How is the launch going?</p>Muse · Nova needs your approval for the rope tension pass.<div class="row pad" style="justify-content:center">'+btn(mute?'Unmute':'Mute','mute=!mute;draw()')+btn('View Nova','call=false;selected=2;go(1)')+btn('End call','call=false;draw()','danger')+'</div><p>Voice API · '+cap+' min limit · up to $'+(cap*.02).toFixed(2)+'</p>':'<div style="color:#469cff;font:76px Arial">∞</div><h1>What shall we build?</h1>')+'<div class=composer><textarea id=draft rows=3 oninput="draft=this.value" placeholder="Message Muse in Harbor…">'+esc(draft)+'</textarea><div class=row>'+btn('＋ Studio','go(2)')+'<span class=grow></span>'+btn('Auto · '+mode+' ⌄','models()')+btn('🎙︎','dictate()')+btn(call?'■':'▂▅▇▃','talk()','call')+'</div></div><small>Mic · Dictate a draft &nbsp; / &nbsp; Waveform · Start a conversation</small></div>'}
 function dictate(){draft+=(draft?' ':'')+'Ask Nova to keep the sky a little warmer.';draw()}
 function talk(){if(call){call=false;draw();return}pop('Talk with Muse','<p>Preview a two-way conversation. In the app you would add a dedicated voice key in Settings → Voice. Your Code subscription stays selected.</p><div class=line>Voice API · $0.02 per connected minute<br>Silence counts. End after 60 seconds idle.</div><p>Call limit <select onchange="cap=+this.value">'+[5,15,30].map(i=>'<option '+(cap==i?'selected':'')+' value='+i+'>'+i+' minutes · $'+(i*.02).toFixed(2)+'</option>').join('')+'</select></p>'+btn('Start demo','modal.close();call=true;mute=false;draw()','primary'))}
 function models(){pop('Select model','<small>Subscription only · No paid fallback</small><div class=list>'+['Economy','Balanced','Quality','Custom'].map((n,i)=>btn('<span>'+n+'<small>'+['Ember · repetitive tasks','Spark · everyday coding','Wonder · planning and reviews','Choose a model and effort'][i]+'</small></span>'+(mode==n?'✓':''),'choose('+i+')')).join('')+'</div><p>Sample availability. Check your active catalog before switching.</p>')}
@@ -107,7 +170,7 @@ function connections(){return '<h1>Connections</h1><p>Choose which services can 
 function downloadText(text,name){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function review(){pop('Review notes',notes.map((x,i)=>'<p>'+ (i+1)+' · '+esc(x.screen)+'<br>'+esc(x.comment)+'</p>').join('')+btn('Export JSON','downloadText(JSON.stringify(notes,null,2),\'MuseBench-notes.json\')','primary'))}
 let pin
-document.addEventListener('click',e=>{if(!aim||!e.target.closest('article'))return;e.preventDefault();e.stopPropagation();aim=false;document.body.classList.remove('aim');let rect=document.querySelector('article').getBoundingClientRect();pin={rx:(e.clientX-rect.left)/rect.width,ry:(e.clientY-rect.top)/rect.height,screen:pages[page],x:e.clientX,y:e.clientY,width:innerWidth,height:innerHeight,agent:agents[selected][0],office,kind:kinds[kind],call,mode,phase,version,target:e.target.textContent.slice(0,90)};pop('Comment on '+pin.screen,'<textarea id=memo rows=4 placeholder="What should change?"></textarea>'+btn('Save note','save()','primary'));$('memo').focus()},true)
+document.addEventListener('click',e=>{if(!aim||!e.target.closest('article'))return;e.preventDefault();e.stopPropagation();aim=false;document.body.classList.remove('aim');let rect=document.querySelector('article').getBoundingClientRect();pin={floor:floors().findIndex(f=>f.ids.includes(selected))+1,rx:(e.clientX-rect.left)/rect.width,ry:(e.clientY-rect.top)/rect.height,screen:pages[page],x:e.clientX,y:e.clientY,width:innerWidth,height:innerHeight,agent:agents[selected][0],office,kind:kinds[kind],call,mode,phase,version,target:e.target.textContent.slice(0,90)};pop('Comment on '+pin.screen,'<textarea id=memo rows=4 placeholder="What should change?"></textarea>'+btn('Save note','save()','primary'));$('memo').focus()},true)
 function save(){if(!$('memo').value.trim())return;notes.push({...pin,comment:$('memo').value});try{localStorage.setItem('mb-harbor-v1',JSON.stringify(notes))}catch{}modal.close();draw()}
 try{notes=JSON.parse(localStorage.getItem('mb-harbor-v1')||'[]')}catch{}
 draw()

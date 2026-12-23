@@ -4,7 +4,7 @@ use musebench_platform::ordinary_profile::{ColdComposerError,PrimaryModelOptions
 include!("ordinary_startup_model_options.rs");
 include!("ordinary_connected_run_controls.rs");
 #[path = "ordinary_child_overview.rs"]
-mod child_overview;
+pub(super) mod child_overview;
 
 #[derive(Deserialize)]
 pub(super) struct Catalog {
@@ -593,19 +593,23 @@ impl OrdinaryStartupView {
             panel = panel.children(live.servers.panel(live, cx));
             panel = panel.children(live.roster.panel(live, busy, cx));
         }
-        panel = panel.children(child_overview::overview(self, cx));
+        let floors=child_overview::floors(live);
+        let current=live.page.min(floors.len().saturating_sub(1));
+        let floor=floors.get(current);
+        panel = panel.children(child_overview::overview(self,&floors,current,cx));
         if !live.children.is_empty() {
             panel = panel.child(div().id("ordinary.saved.cli.resume-notice").role(Role::Label)
                 .child("Resume child is unavailable. Reopen is a separate action and does not resume an existing run."));
         }
         let mut selected_desk = None;
         if live.office {
-            if let Some((floor, selected)) = child_overview::floor(self, cx) {
+            if let Some((floor, selected)) = floor.and_then(|f|child_overview::floor(self,f,cx)) {
                 panel = panel.child(floor);
                 selected_desk = Some(selected);
             }
         }
-        for (index, target) in live.children.iter().enumerate().skip(live.page * 8).take(8) {
+        for (seat,&index) in floor.into_iter().flat_map(|f|f.indices.iter()).enumerate() {
+            let target=&live.children[index];
             let id = target.item_id.clone();
             let rev = target.revision;
             let mut row = div()
@@ -628,7 +632,7 @@ impl OrdinaryStartupView {
                     Button::new(SharedString::from(format!(
                         "ordinary.saved.cli.inspect-{index}"
                     )))
-                    .label("Inspect child")
+                    .label("View chat")
                     .on_activate(
                         busy || !inventory_visible,
                         cx.listener(move |this, _, window, cx| {
@@ -637,6 +641,9 @@ impl OrdinaryStartupView {
                                 || !this.local_cli.live.owners.as_ref().is_some_and(|owner|
                                     expected_peer.as_ref().is_some_and(|peer| Arc::ptr_eq(&owner.peer, peer)))
                             { return; }
+                            if let Some(child)=this.local_cli.live.children.iter().find(|t|t.item_id==item && t.revision==rev){
+                                this.local_cli.live.office_selection=Some((child.parent_session.clone(),item.clone()));
+                            }
                             this.read_connected(ReadRequest::Inspection(item.clone(), rev, None), cx)
                         }),
                     ),
@@ -647,13 +654,14 @@ impl OrdinaryStartupView {
                 panel=panel.child(div().flex().flex_col().gap_2().rounded_lg()
                     .border_1().border_color(cx.theme().border).p_3()
                     .child(div().text_sm().text_color(cx.theme().muted_foreground)
-                        .child(format!("Desk {:02}   /   Agent details",index+1)))
+                        .child(format!("Desk {:02}   /   Agent details",seat+1)))
+                    .child(child_overview::assignment(target,cx))
                     .child(row));
             } else if selected_desk.is_none() || target.role!="subagent" {
                 panel=panel.child(row);
             }
         }
-        if live.page > 0 {
+        if current > 0 {
             panel = panel.child(
                 Button::new("ordinary.saved.cli.previous-children")
                     .label("Previous child items")
@@ -661,12 +669,14 @@ impl OrdinaryStartupView {
                         false,
                         cx.listener(|this, _, _, cx| {
                             this.local_cli.live.page = this.local_cli.live.page.saturating_sub(1);
+                            this.local_cli.live.office_selection=None;
+                            this.local_cli.live.inspection=None;
                             cx.notify();
                         }),
                     ),
             );
         }
-        if (live.page + 1) * 8 < live.children.len() {
+        if current+1 < floors.len() {
             panel = panel.child(
                 Button::new("ordinary.saved.cli.next-children")
                     .label("More child items")
@@ -674,13 +684,15 @@ impl OrdinaryStartupView {
                         false,
                         cx.listener(|this, _, _, cx| {
                             this.local_cli.live.page += 1;
+                            this.local_cli.live.office_selection=None;
+                            this.local_cli.live.inspection=None;
                             cx.notify();
                         }),
                     ),
             );
         }
         if let Some((_, _, details)) = live.inspection.as_ref().filter(|(id, rev, details)|
-            inventory_visible && live.children.iter().any(|child| child.item_id == *id
+            inventory_visible && floor.is_some_and(|f| f.indices.iter().any(|&j|live.children[j].item_id==*id && selected_desk.is_none_or(|s|s==j))) && live.children.iter().any(|child| child.item_id == *id
                 && child.revision == *rev && child.child_session.as_deref() == Some(details.session_id.as_str()))) {
             let mut info = div()
                 .id("ordinary.saved.cli.child-inspection")
