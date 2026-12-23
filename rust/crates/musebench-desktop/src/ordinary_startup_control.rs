@@ -211,6 +211,7 @@ impl OrdinaryStartupView {
         self.private_workspace_visible(cx)
     }
     pub(super) fn private_workspace_visible(&self,cx:&App)->bool{
+        if self.room_visible() || (self.section==Section::Work && self.studio.open) {return true;}
         if self.section == Section::Overview && self.overview.private_review(cx)
             || self.section == Section::Code && (self.navigation.linked.from_hub() || self.overview.handoff.is_some())
         {return true;}

@@ -61,6 +61,7 @@ pub(super) struct Live {
     children: Vec<ChildReadTarget>,
     page: usize,
     office: bool,
+    room_open: bool,
     departments: std::collections::BTreeMap<(String,String),usize>,
     office_selection: Option<(String,String)>,
     models: Option<view::Catalog>,

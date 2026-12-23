@@ -306,11 +306,7 @@ impl OrdinaryStartupView {
         let live = &self.local_cli.live;
         let busy = self.local_cli.running;
         let inventory_attempt = self.local_cli.attempt;
-        let inventory_visible = self.section==Section::Code && !self.closing && !self.local_cli.uncertain
-            && self.cli_target().as_ref().is_some_and(|target| self.local_cli.owner.as_ref()==Some(target)
-                && live.owners.as_ref().is_some_and(|owner| target.project_id==owner.peer.opened().project
-                    && target.task_id.as_deref()==Some(owner.peer.opened().task.as_str())
-                    && session_mcp::current(live,&owner.peer.opened().session_id)));
+        let inventory_visible=self.agent_inventory_visible();
         let roster_supported = live.owners.as_ref().is_some_and(|owner|
             owner.peer.opened().verified_host_version() == Some(musebench_core::msp_handshake::CURRENT_VERSION));
         let mut panel = div()
@@ -593,16 +589,51 @@ impl OrdinaryStartupView {
             panel = panel.children(live.servers.panel(live, cx));
             panel = panel.children(live.roster.panel(live, busy, cx));
         }
+        if inventory_visible && live.children.iter().any(|t|t.role=="subagent") {
+            panel=panel.child(self.room_button(cx));
+        }
+        self.child_panel(panel,inventory_visible,false,cx)
+    }
+    pub(in crate::ordinary_startup_view) fn room_button(&self,cx:&mut Context<Self>)->Button{
+        Button::new("open.agent.room").label("Agent room").on_activate(false,cx.listener(|v,_,_,cx|{
+            v.local_cli.live.room_open=true;v.local_cli.live.office=true;cx.notify();
+        }))
+    }
+    pub(in crate::ordinary_startup_view) fn agent_inventory_visible(&self)->bool{
+        let live=&self.local_cli.live;
+        let inventory_visible = self.section==Section::Code && !self.closing && !self.local_cli.uncertain
+            && self.cli_target().as_ref().is_some_and(|target| self.local_cli.owner.as_ref()==Some(target)
+                && live.owners.as_ref().is_some_and(|owner| target.project_id==owner.peer.opened().project
+                    && target.task_id.as_deref()==Some(owner.peer.opened().task.as_str())
+                    && session_mcp::current(live,&owner.peer.opened().session_id)));
+        inventory_visible
+    }
+    pub(in crate::ordinary_startup_view) fn room_available(&self)->bool{
+        self.agent_inventory_visible() && self.local_cli.live.children.iter().any(|t|t.role=="subagent")
+    }
+    pub(in crate::ordinary_startup_view) fn room_visible(&self)->bool{
+        self.local_cli.live.room_open && self.room_available()
+    }
+    pub(in crate::ordinary_startup_view) fn room_view(&self,cx:&mut Context<Self>)->Div{
+        let panel=div().id("agent.room.scroll").size_full().overflow_y_scroll().flex().flex_col().gap_3()
+            .child(Button::new("close.agent.room").label("Back to chat").on_activate(false,cx.listener(|v,_,_,cx|{
+                v.local_cli.live.room_open=false;cx.notify();
+            })));
+        self.child_panel(panel,self.room_available(),true,cx).size_full()
+    }
+    fn child_panel(&self,mut panel:Stateful<Div>,inventory_visible:bool,expanded:bool,cx:&mut Context<Self>)->Div{
+        let live=&self.local_cli.live;
+        let busy=self.local_cli.running;
         let floors=child_overview::floors(live);
         let current=live.page.min(floors.len().saturating_sub(1));
         let floor=floors.get(current);
-        panel = panel.children(child_overview::overview(self,&floors,current,cx));
-        if !live.children.is_empty() {
+        if expanded { panel = panel.children(child_overview::overview(self,&floors,current,cx)); }
+        if !expanded && !live.children.is_empty() {
             panel = panel.child(div().id("ordinary.saved.cli.resume-notice").role(Role::Label)
                 .child("Resume child is unavailable. Reopen is a separate action and does not resume an existing run."));
         }
         let mut selected_desk = None;
-        if live.office {
+        if expanded && inventory_visible {
             if let Some((floor, selected)) = floor.and_then(|f|child_overview::floor(self,f,cx)) {
                 panel = panel.child(floor);
                 selected_desk = Some(selected);

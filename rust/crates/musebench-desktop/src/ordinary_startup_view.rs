@@ -31,6 +31,7 @@ mod read_control;
 mod document_viewer;
 #[path = "ordinary_startup_cli.rs"]
 mod local_cli;
+#[path="ordinary_studio.rs"] mod studio;
 #[path = "ordinary_startup_temporary_chat.rs"]
 mod temporary_chat;
 #[path="ordinary_startup_project_actions.rs"] mod project_actions;
@@ -366,6 +367,9 @@ pub(crate) struct OrdinaryStartupView {
     project_actions:project_actions::ProjectActions,
     options:run_options::OptionsPane,
     local_cli: local_cli::LocalCli,
+    #[cfg(all(test,feature="standalone",debug_assertions))]
+    sample_office:Option<bool>,
+    studio:studio::Studio,
     temporary_chat: temporary_chat::Pane,
     background_chats: local_cli::BackgroundChats,
     appearance:appearance::Appearance,
@@ -449,6 +453,9 @@ impl OrdinaryStartupView {
             project_actions:Default::default(),
             options:Default::default(),
             local_cli: local_cli::LocalCli::default(),
+            #[cfg(all(test,feature="standalone",debug_assertions))]
+            sample_office:None,
+            studio:studio::Studio::new(window,cx),
             temporary_chat: Default::default(),
             background_chats: Default::default(),
             discovery_grant:None,
@@ -1211,6 +1218,7 @@ impl Render for OrdinaryStartupView {
                 if !self.chat_tools_expanded && !self.session_browser_open() && !self.session_browser_retained() {
                     tabs = tabs.children(self.session_browser_entry(None, cx));
                 }
+                if self.room_available() && !self.room_visible() && !self.chat_tools_expanded {tabs=tabs.child(self.room_button(cx));}
                 tabs = tabs.child(tools_button(self.chat_tools_expanded, cx));
             }
             tabs = tabs.children(self.mobile_sharing_control(cx));
@@ -1276,6 +1284,7 @@ impl Render for OrdinaryStartupView {
             Section::Imports if self.import_review.open() => content = content.child(self.render_import_review(cx)),
             Section::Imports => content = content.child(self.render_imports(window, cx)),
             Section::RunOptions=>content=content.child(wrap_native_section(self.render_run_options(busy,cx).into_any_element())),
+            Section::Work if self.studio.open => content=content.child(wrap_native_section(self.studio_view(window,cx).into_any_element())),
             Section::Work => content = content.child(wrap_native_section(self.work.render(window,cx, compatibility).into_any_element())),
             Section::Personal => content = content.child(self.render_personal_destinations(window,cx)),
             Section::Profile => {
@@ -1317,7 +1326,10 @@ impl Render for OrdinaryStartupView {
                 && !self.chat_focus_active() && self.navigation_owners().is_empty() => {
                 content = content.child(self.render_creation_page(busy, cx));
             }
+            #[cfg(all(test,feature="standalone",debug_assertions))]
+            Section::Code if self.sample_office.is_some()=>content=content.child(self.sample_room(self.sample_office.unwrap(),cx)),
             Section::Code if welcome => content = content.child(self.render_welcome(window, cx)),
+            Section::Code if self.room_visible()=>content=content.child(self.room_view(cx)),
             Section::Code => {
                 // Keep several transcript lines and the draft available on a compact window.
                 let tools_height = (f32::from(window.viewport_size().height) - 600.).clamp(72., 240.);

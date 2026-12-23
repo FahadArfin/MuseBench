@@ -177,15 +177,17 @@ impl OrdinaryStartupView {
         }
         nav=nav.child(div().mt_4().mb_1().px_2().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD)
             .text_color(cx.theme().muted_foreground).child("Workspace"));
+        nav=nav.child(item("ordinary.studio",ShellIcon::ImagePlus,"Creative Studio").selected(self.section==Section::Work && self.studio.open)
+            .on_activate(blocked,cx.listener(|v,_,w,cx|{if v.navigate_local_section(Section::Work,w,cx){v.studio.open=true;v.account_open=false;cx.notify();}})));
         for (section,id,icon,label) in [
             (Section::Work,"ordinary.tools.work",ShellIcon::BriefcaseBusiness,"Work library"),
             (Section::Finance,"ordinary.tools.finance",ShellIcon::ChartNoAxesCombined,"Finance"),
             (Section::Spaces,"ordinary.tools.spaces",ShellIcon::Layers,"Spaces"),
             (Section::Sites,"ordinary.tools.sites",ShellIcon::Globe,"Sites"),
         ] {
-            nav=nav.child(item(id,icon,label).selected(self.section==section)
+            nav=nav.child(item(id,icon,label).selected(self.section==section && !(section==Section::Work && self.studio.open))
                 .on_activate(blocked,cx.listener(move|v,_,w,cx|{
-                    if v.navigate_local_section(section,w,cx) {v.account_open=false;}
+                    if v.navigate_local_section(section,w,cx) {v.studio.open=false;v.account_open=false;}
                 })));
         }
         nav.child(item("ordinary.sidebar.plugins",ShellIcon::Boxes,"Plugins")

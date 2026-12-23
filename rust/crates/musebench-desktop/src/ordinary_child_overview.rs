@@ -113,7 +113,11 @@ fn status(t: &ChildReadTarget) -> &str {
         return "Stopped";
     }
     if matches!(control, "idle" | "waiting" | "paused") {
-        return control;
+        return match control {
+            "idle" => "Idle",
+            "waiting" => "Waiting",
+            _ => "Paused",
+        };
     }
     if t.status == "inProgress" && control == "running" {
         return "Working";
@@ -144,7 +148,7 @@ pub(super) fn overview(
         .flex_wrap()
         .gap_2()
         .items_center()
-        .child(format!("Agent room · {count} agents"))
+        .child(format!("{count} agents"))
         .child(
             Button::new("ordinary.agent.layout")
                 .label(if live.office {
@@ -310,21 +314,35 @@ fn keystroke(seat: usize, up: bool) -> Div {
                 .child(worker(seat)),
         )
 }
-pub(super) fn floor(
-    view: &OrdinaryStartupView,
-    floor: &Floor,
+struct Member {
+    id: Key,
+    state: String,
+    revision: u64,
+    history: Vec<String>,
+}
+fn color(state: &str) -> u32 {
+    match state {
+        "Working" => 0x50e1b5,
+        "Failed" => 0xff868a,
+        "Done" => 0x85baff,
+        "Starting" | "Waiting" => 0xffc675,
+        _ => 0xb0aeca,
+    }
+}
+fn dot(state: &str) -> Div {
+    div().size(px(8.)).rounded_full().bg(rgb(color(state)))
+}
+fn dashboard(
+    members: &[Member],
+    selected: usize,
+    office: bool,
+    dept: usize,
+    page: usize,
     cx: &mut Context<OrdinaryStartupView>,
-) -> Option<(Div, usize)> {
+) -> Div {
     use std::sync::OnceLock;
     static ART: OnceLock<Arc<Image>> = OnceLock::new();
-    let live = &view.local_cli.live;
-    let (_, tint) = *DEPTS.get(floor.dept)?;
-    let selected = floor
-        .indices
-        .iter()
-        .copied()
-        .find(|&j| live.office_selection.as_ref() == Some(&key(&live.children[j])))
-        .unwrap_or(*floor.indices.first()?);
+    let (name, tint) = DEPTS[dept];
     let art = ART.get_or_init(|| {
         Arc::new(Image::from_bytes(
             ImageFormat::Png,
@@ -335,20 +353,26 @@ pub(super) fn floor(
         .relative()
         .w_full()
         .aspect_ratio(1.5)
-        .rounded_lg()
+        .rounded_xl()
         .overflow_hidden()
-        .border_1()
-        .border_color(rgb(tint))
         .child(img(art.clone()).absolute().size_full());
+    let mut list = div().flex().flex_col().gap_1().w_full();
     let mut pins = Vec::new();
-    let mut seats = div().flex().flex_wrap().gap_1();
-    for (seat, &index) in floor.indices.iter().enumerate() {
-        let target = &live.children[index];
-        let state = status(target);
-        let working = group(target) == Some(Group::Active)
-            && target.control_status.as_deref() == Some("running")
-            && !target.workflow_ended;
+    for (seat, m) in members.iter().enumerate() {
+        let state = m.state.as_str();
         let (x, y) = POS[seat];
+        let id = m.id.clone();
+        let select = cx.listener(move |v: &mut OrdinaryStartupView, _: &ClickEvent, _, cx| {
+            let l = &mut v.local_cli.live;
+            if l.children.iter().any(|t| key(t) == id) && l.office_selection.as_ref() != Some(&id) {
+                l.office_selection = Some(id.clone());
+                l.inspection = None;
+                l.history_page = 0;
+                cx.notify();
+            }
+        });
+        let active = seat == selected;
+        let label = format!("Desk {:02}", seat + 1);
         let station = div()
             .absolute()
             .left(relative(x - 0.08))
@@ -361,7 +385,7 @@ pub(super) fn floor(
                 1.
             })
             .child(worker(seat));
-        let station = if working && !cx.theme().motion.duration_normal.is_zero() {
+        let station = if state == "Working" && !cx.theme().motion.duration_normal.is_zero() {
             station
                 .with_animation(
                     SharedString::from(format!("typing-{seat}")),
@@ -372,51 +396,264 @@ pub(super) fn floor(
         } else {
             station.into_any_element()
         };
-        let button = |tag: &str, label: String, cx: &mut Context<OrdinaryStartupView>| {
-            let id = key(target);
-            Button::new(SharedString::from(format!("agent.{tag}.{index}")))
-                .label(label)
-                .toggled(index == selected)
-                .accessibility_label(format!(
-                    "Desk {} · {} · {}",
-                    seat + 1,
-                    target.item_id,
-                    state
-                ))
-                .on_activate(
-                    false,
-                    cx.listener(move |s, _, _, cx| {
-                        let l = &mut s.local_cli.live;
-                        l.office_selection = Some(id.clone());
-                        l.inspection = None;
-                        cx.notify();
-                    }),
-                )
-        };
         map = map.child(station);
-        pins.push(
-            div()
-                .absolute()
-                .left(relative(x - 0.075))
-                .top(relative(y + 0.005))
-                .w(relative(0.15))
-                .flex()
-                .justify_center()
-                .child(button("pin", format!("{:02}", seat + 1), cx)),
-        );
-        seats = seats.child(button("seat", format!("{:02} · {state}", seat + 1), cx));
+        let target = div()
+            .id(("desk", seat))
+            .role(Role::Button)
+            .aria_label(format!("{label} · {} · {state}", m.id.1))
+            .cursor_pointer()
+            .on_click(select);
+        if office {
+            pins.push(
+                target
+                    .absolute()
+                    .left(relative(x - 0.08))
+                    .top(relative(y - 0.19))
+                    .w(relative(0.16))
+                    .h(relative(0.25))
+                    .flex()
+                    .items_end()
+                    .justify_center()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .rounded_full()
+                            .px_2()
+                            .py_1()
+                            .text_size(px(11.))
+                            .bg(rgb(if active { 0x5256a9 } else { 0x191830 }))
+                            .border_1()
+                            .border_color(rgb(if active { tint } else { 0x413c62 }))
+                            .child(dot(state))
+                            .child(label),
+                    ),
+            );
+        } else {
+            list = list.child(
+                target
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .px_3()
+                    .py_1()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(rgb(if active { tint } else { 0x33324c }))
+                    .bg(rgb(if active { 0x333050 } else { 0x222137 }))
+                    .hover(|s| s.bg(rgb(0x373452)))
+                    .child(div().size(px(48.)).child(worker(seat)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child(label))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_color(rgb(0xb6b3d1))
+                                    .child(m.id.1.clone()),
+                            ),
+                    )
+                    .child(dot(state))
+                    .child(state.to_owned()),
+            );
+        }
     }
+    let m = &members[selected];
+    let mut details = div()
+        .flex()
+        .flex_col()
+        .w(px(230.))
+        .p_4()
+        .gap_3()
+        .rounded_xl()
+        .bg(rgb(0x212035))
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(17.))
+                .child("Agent details"),
+        )
+        .child(div().size(px(104.)).child(worker(selected)))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(format!("Desk {:02}", selected + 1))
+                .child(dot(&m.state))
+                .child(
+                    div()
+                        .text_color(rgb(color(&m.state)))
+                        .child(m.state.clone()),
+                ),
+        )
+        .child(
+            div()
+                .text_color(rgb(tint))
+                .child(format!("{name}   /   Revision {}", m.revision)),
+        )
+        .child(div().truncate().child(m.id.1.clone()))
+        .child(div().w_full().h(px(1.)).bg(rgb(0x393750)))
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("Recent activity"),
+        );
+    if m.history.is_empty() {
+        details = details.child(
+            div()
+                .text_color(rgb(0xb6b3d1))
+                .child("Use View chat below to inspect available history."),
+        );
+    }
+    for text in &m.history {
+        details = details.child(div().text_color(rgb(0xd1cfea)).child(text.clone()));
+    }
+    div()
+        .flex()
+        .flex_col()
+        .flex_shrink_0()
+        .gap_3()
+        .rounded_xl()
+        .p_3()
+        .bg(rgb(0x151426))
+        .text_color(rgb(0xf4f3ff))
+        .text_size(px(14.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(
+                    div()
+                        .text_size(px(22.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Agent room"),
+                )
+                .child(
+                    div()
+                        .text_color(rgb(tint))
+                        .child(format!("Floor {:02}   /   {name}", page + 1)),
+                )
+                .child(div().flex_1())
+                .child(format!(
+                    "{} agents     ·     {} working",
+                    members.len(),
+                    members.iter().filter(|m| m.state == "Working").count()
+                )),
+        )
+        .child(
+            div()
+                .flex()
+                .gap_3()
+                .flex_wrap()
+                .child(div().min_w(px(450.)).flex_1().child(if office {
+                    map.children(pins)
+                } else {
+                    list
+                }))
+                .child(details),
+        )
+}
+pub(super) fn floor(
+    view: &OrdinaryStartupView,
+    floor: &Floor,
+    cx: &mut Context<OrdinaryStartupView>,
+) -> Option<(Div, usize)> {
+    let live = &view.local_cli.live;
+    DEPTS.get(floor.dept)?;
+    let selected = floor
+        .indices
+        .iter()
+        .position(|&j| live.office_selection.as_ref() == Some(&key(&live.children[j])))
+        .unwrap_or(0);
+    let members = floor
+        .indices
+        .iter()
+        .map(|&i| {
+            let t = &live.children[i];
+            let history = live
+                .inspection
+                .as_ref()
+                .filter(|(id, rev, data)| {
+                    *id == t.item_id
+                        && *rev == t.revision
+                        && t.child_session.as_deref() == Some(&data.session_id)
+                        && data.available
+                })
+                .map(|(_, _, data)| {
+                    data.items
+                        .iter()
+                        .rev()
+                        .take(2)
+                        .rev()
+                        .map(|item| item.text.chars().take(95).collect())
+                        .collect()
+                })
+                .unwrap_or_default();
+            Member {
+                id: key(t),
+                state: status(t).into(),
+                revision: t.revision,
+                history,
+            }
+        })
+        .collect::<Vec<_>>();
     Some((
+        dashboard(&members, selected, live.office, floor.dept, live.page, cx),
+        floor.indices[selected],
+    ))
+}
+#[cfg(all(test, feature = "standalone", debug_assertions))]
+impl OrdinaryStartupView {
+    pub(in crate::ordinary_startup_view) fn sample_room(
+        &self,
+        office: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let members = [
+            "Working", "idle", "Working", "Done", "Working", "Stopped", "Working", "Waiting",
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, state)| Member {
+            id: ("fixture".into(), format!("studio-review-{:02}", i + 1)),
+            state: state.to_string(),
+            revision: 4,
+            history: vec![
+                "Review the welcome screen at narrow widths.".into(),
+                "Checking the project picker and keyboard navigation.".into(),
+            ],
+        })
+        .collect::<Vec<_>>();
         div()
-            .w_full()
-            .max_w(px(920.))
             .flex()
             .flex_col()
             .gap_2()
-            .child(map.children(pins))
-            .child(seats),
-        selected,
-    ))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child("Sample session   /   Studio review")
+                    .child(
+                        Button::new("sample.toggle")
+                            .label(if office { "List view" } else { "Office view" })
+                            .on_activate(
+                                false,
+                                cx.listener(move |v, _, _, cx| {
+                                    v.sample_office = Some(!office);
+                                    cx.notify();
+                                }),
+                            ),
+                    ),
+            )
+            .child(dashboard(&members, 2, office, 6, 0, cx))
+    }
 }
 #[cfg(test)]
 mod tests {

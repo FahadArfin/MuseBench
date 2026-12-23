@@ -8,6 +8,7 @@ const PROJECT: &str = "Visual workspace";
 
 #[derive(Clone, Copy, Debug)]
 enum Stage {
+    Studio,
     Muse,
     MuseDraft,
     Home,
@@ -56,6 +57,7 @@ fn ready(v: &OrdinaryStartupView, w: &Window, cx: &App, stage: Stage) -> bool {
         }
         Stage::DraftHome => v.section == Section::Code && v.selected.is_none()
             && !v.navigation.reviewing_navigation() && draft.as_ref() == REQUEST,
+        Stage::Studio=>v.studio.open,
         Stage::Home => v.section == Section::Code && v.selected.is_none()
             && !v.navigation.reviewing_navigation() && draft.is_empty(),
         Stage::ProjectForm => v.section == Section::Code && v.selected.is_none()
@@ -484,6 +486,20 @@ pub(crate) fn run() {
                                 v.switch_product(false, w, cx);
                                 assert!(v.section == Section::Code);
                             }).unwrap();
+                            if std::env::var_os("MUSEBENCH_VISUAL_ROOM").is_some(){
+                                for (office,name) in [(true,"office.jpg"),(false,"list.jpg")]{
+                                    this.update_in(cx,|v,_,cx|{v.sample_office=Some(office);cx.notify();}).unwrap();
+                                    capture_when(&this,cx,name,Stage::Home).await;
+                                }
+                                for (mode,name) in ["images.jpg","video.jpg","objects.jpg"].into_iter().enumerate(){
+                                    this.update_in(cx,|v,_,cx|{v.sample_office=None;v.personal_product=true;v.section=Section::Work;v.studio.open=true;v.studio.mode=mode;cx.notify();}).unwrap();
+                                    capture_when(&this,cx,name,Stage::Studio).await;
+                                }
+                                this.update_in(cx,|v,_,cx|{v.studio.mode=0;v.studio.object=Some(0);cx.notify();}).unwrap();
+                                capture_when(&this,cx,"placement.jpg",Stage::Studio).await;
+                                this.update_in(cx,|_,w,_|w.remove_window()).unwrap();
+                                return;
+                            }
                             capture_when(&this, cx, "home.jpg", Stage::Home).await;
                             this.update_in(cx, |v, w, cx| {
                                 assert_eq!(v.motion.position,1.);
@@ -647,6 +663,12 @@ pub(crate) fn run() {
             })
             .unwrap();
         });
+    if !seeded && std::env::var_os("MUSEBENCH_VISUAL_ROOM").is_some() {
+        for name in ["office.jpg","list.jpg","images.jpg","video.jpg","objects.jpg","placement.jpg"] {
+            assert!(cwd.join(name).metadata().unwrap().len()>10000,"missing capture {name}");
+        }
+        return;
+    }
     assert!(cwd.join(if seeded { "chat.jpg" } else { "home.jpg" }).is_file()
         && cwd.join("profile.jpg").is_file() && cwd.join("settings.jpg").is_file());
     if !seeded {
