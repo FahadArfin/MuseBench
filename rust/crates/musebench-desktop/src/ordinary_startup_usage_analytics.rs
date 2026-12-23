@@ -214,6 +214,10 @@ impl OrdinaryStartupView {
         match state.tab {
             BillingTab::Overview => {
                 panel = panel.child(self.payer_panel(busy, cx)).child(self.billing_account_panel(busy || self.settings_routes.payer.writing, cx));
+                let voice=&self.composer.voice;
+                panel=panel.child(div().mt_3().font_weight(FontWeight::SEMIBOLD).child("Voice API · This window"))
+                    .child(format!("Calls · {}s · ≈ ${:.4}     Streaming dictation · {}s · ≈ ${:.4}",voice.call_seconds,voice.call_seconds as f64*0.02/60.,voice.dictation_seconds,voice.dictation_seconds as f64*0.18/3600.))
+                    .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Local estimates for ended sessions, including call setup and silence. Separate from Muse Code. Rates checked Dec 2026."));
                 #[cfg(feature = "standalone")]
                 {
                     use crate::webview::billing::Destination;

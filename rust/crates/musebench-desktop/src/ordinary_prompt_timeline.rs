@@ -311,6 +311,20 @@ impl OrdinaryStartupView {
                             cx.stop_propagation();v.jump_prompt(&response,true,w,cx);
                         })));
                 }
+                let branch=target.clone();
+                card=card.child(Button::new("ordinary.prompt.branch").ghost().label("Branch to new draft")
+                    .on_activate(blocked || self.navigation.reviewing_navigation() || !self.navigation.request.read(cx).value().is_empty(),
+                    cx.listener(move|v,_,w,cx|{
+                        cx.stop_propagation();
+                        if v.selected.as_ref()!=Some(&branch.owner)||v.busy()||v.navigation.reviewing_navigation()||!v.navigation.request.read(cx).value().is_empty(){return;}
+                        let Some(prompt)=v.messages.iter().find(|m|m.role=="user"&&identity(m)==branch.prompt).map(|m|displayed(m).to_owned()) else{return};
+                        if !v.navigate_local_section(Section::Code,w,cx){return;}
+                        v.destinations.welcome.reset_choice();
+                        v.welcome_open=true;v.chat_focus=false;
+                        v.navigation.request.update(cx,|f,cx|f.set_value(prompt,w,cx));
+                        v.navigation.request.read(cx).focus_handle(cx).focus(w,cx);
+                        cx.notify();
+                    })));
                 tick=tick.child(deferred(card));
             }
             rail=rail.child(tick.on_control_click(blocked,cx.listener(move|v,_,w,cx|v.jump_prompt(&target,false,w,cx))));

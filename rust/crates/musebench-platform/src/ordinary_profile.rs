@@ -162,7 +162,7 @@ pub struct ImportedPageSource {
 }
 
 #[cfg(windows)]
-pub use native::muse_live::{LiveVoice,VoiceFrame};
+pub use native::muse_live::{LiveVoice,VoiceFrame,CallSettings,RealtimeCall,headset_outputs,headset_test};
 #[cfg(windows)]
 pub use native::{personal_pins::{SavedMetaChatPins,PortableMetaChatPins},OrdinaryProfile,ordinary_mobile_devices::{SavedMobileDevice,SavedMobileDevices,MobileDevicesError,MobilePairingHost,MobilePairingInvitation}};
 #[cfg(windows)]

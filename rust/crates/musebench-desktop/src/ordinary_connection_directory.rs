@@ -186,5 +186,10 @@ impl OrdinaryStartupView {
                             ),
                     ),
             )
+            .child(div().pt_3().font_weight(FontWeight::SEMIBOLD).child("Execution environments"))
+            .child(div().text_sm().text_color(muted).child(if self.local_cli.connected_muse() {
+                "Muse Code · Session open. Check the chat for project access and pending approvals."
+            }else{"Muse Code · No open session. Open a project chat to check access."}))
+            .child(div().text_sm().text_color(muted).child("Google Cloud and Azure · No verified execution adapter. Project uploads disabled."))
     }
 }

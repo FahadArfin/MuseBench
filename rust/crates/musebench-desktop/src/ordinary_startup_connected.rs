@@ -62,6 +62,7 @@ pub(super) struct Live {
     page: usize,
     office: bool,
     room_open: bool,
+    zoom:usize,
     departments: std::collections::BTreeMap<(String,String),usize>,
     office_selection: Option<(String,String)>,
     models: Option<view::Catalog>,

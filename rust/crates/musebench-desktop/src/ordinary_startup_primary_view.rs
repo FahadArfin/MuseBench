@@ -167,7 +167,7 @@ impl OrdinaryStartupView {
                     .readonly(disabled).disabled(self.closing)),
             )
             .children(self.live_voice_panel(&e.input,cx))
-            .children(self.live_mic(&e.input,locked,cx))
+            .children(self.live_mic(&e.input,locked,cx)).children(self.conversation_button(&e.input,locked,cx))
             .child(self.discard_primary_editor(locked, cx))
             .child(
                 Button::new("ordinary.primary.save")

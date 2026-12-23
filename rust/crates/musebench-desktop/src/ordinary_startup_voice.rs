@@ -11,8 +11,12 @@ mod private_check {
 pub(in super::super) use private_check::SpeechCheck;
 
 include!("ordinary_live_voice.rs");
+include!("ordinary_conversation.rs");
 pub(super) struct VoicePane {
     live: Option<VoiceDraft>,
+    call:Option<CallPane>,
+    pub(super) call_seconds:u64,
+    pub(super) dictation_seconds:u64,
     setup: Option<VoiceSetup>,
     setup_notice: String,
     review: Option<SavedSpeechReview>,
@@ -43,7 +47,7 @@ impl VoicePane {
             }
         });
         Self {
-            live: None,
+            live: None,call:None,call_seconds:0,dictation_seconds:0,
             setup: None,
             setup_notice: String::new(),
             review: None,
@@ -98,7 +102,7 @@ impl VoicePane {
         self.notice = "Unsaved words from an earlier recording are available for review.".into();
     }
     pub(super) fn reset(&mut self) {
-        self.live=None;
+        self.live=None;self.call=None;
         self.generation = std::rc::Rc::new(());
         self.capture.take();
         self.review = None;
@@ -141,7 +145,7 @@ impl VoicePane {
         self.capture.is_some()
     }
     pub(super) fn stop(&mut self) -> bool {
-        self.live=None;
+        self.live=None;self.call=None;
         if let Some(active) = &self.capture {
             active
                 .cancel
@@ -364,7 +368,7 @@ impl OrdinaryStartupView {
         let owner = self.selected.clone();
         Button::new("ordinary.speech.review").ghost().icon(ShellIcon::Mic)
             .tooltip("Voice & dictation").accessibility_label("Voice & dictation")
-            .on_activate(disabled || self.composer.voice.live.is_some() || self.composer.voice.open || !self.composer_available() || self.composer_review_open()
+            .on_activate(disabled || self.composer.voice.call.is_some() || self.composer.voice.live.is_some() || self.composer.voice.open || !self.composer_available() || self.composer_review_open()
                 || self.composer.files.reviewing_paste(), cx.listener(move |this, _, w, cx| {
                 if this.selected == owner && !this.composer_review_open() && !this.composer.files.reviewing_paste() {
                     this.speech_action(SpeechAction::Review(SpeechRecoverySource::Native), w, cx)

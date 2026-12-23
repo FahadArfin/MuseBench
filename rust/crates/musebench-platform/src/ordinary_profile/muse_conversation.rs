@@ -1,0 +1,294 @@
+use super::*;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use std::{cell::UnsafeCell, collections::VecDeque};
+use windows::{Win32::Media::Audio::*, core::PSTR};
+
+const DEVICE: &str = "Audio device unavailable. Check your headset before reconnecting.";
+const HEADER: u32 = size_of::<WAVEHDR>() as u32;
+pub fn headset_outputs() -> Vec<(u32, String)> {
+    let mut out = vec![(WAVE_MAPPER, "Windows default".to_owned())];
+    for i in 0..unsafe { waveOutGetNumDevs() }.min(64) {
+        let mut caps = WAVEOUTCAPSW::default();
+        if unsafe { waveOutGetDevCapsW(i as usize, &mut caps, size_of::<WAVEOUTCAPSW>() as u32) }
+            == 0
+        {
+            let name = caps.szPname;
+            out.push((
+                i,
+                String::from_utf16_lossy(&name)
+                    .trim_end_matches('\0')
+                    .to_owned(),
+            ));
+        }
+    }
+    out
+}
+struct Packet {
+    header: Box<UnsafeCell<WAVEHDR>>,
+    data: Zeroizing<Vec<u8>>,
+}
+struct Speaker {
+    out: HWAVEOUT,
+    queued: VecDeque<Packet>,
+}
+impl Speaker {
+    fn open(id: u32) -> Result<Self> {
+        let format = WAVEFORMATEX {
+            wFormatTag: 1,
+            nChannels: 1,
+            nSamplesPerSec: 24000,
+            nAvgBytesPerSec: 48000,
+            nBlockAlign: 2,
+            wBitsPerSample: 16,
+            cbSize: 0,
+        };
+        let mut out = HWAVEOUT::default();
+        if unsafe { waveOutOpen(Some(&mut out), id, &format, None, None, CALLBACK_NULL) } != 0 {
+            return Err(DEVICE);
+        }
+        Ok(Self {
+            out,
+            queued: VecDeque::new(),
+        })
+    }
+    fn reap(&mut self) -> Result<()> {
+        while let Some(p) = self.queued.front() {
+            match unsafe { waveOutUnprepareHeader(self.out, p.header.get(), HEADER) } {
+                0 => {
+                    self.queued.pop_front();
+                }
+                WAVERR_STILLPLAYING => break,
+                _ => return Err(DEVICE),
+            }
+        }
+        Ok(())
+    }
+    fn play(&mut self, bytes: Vec<u8>) -> Result<()> {
+        self.reap()?;
+        let mut data = Zeroizing::new(bytes);
+        if data.is_empty()
+            || data.len() % 2 != 0
+            || self.queued.len() >= 160
+            || self.queued.iter().map(|p| p.data.len()).sum::<usize>() + data.len() > 480000
+        {
+            return Err("Voice playback exceeded its buffer limit.");
+        }
+        let header = Box::new(UnsafeCell::new(WAVEHDR {
+            lpData: PSTR(data.as_mut_ptr()),
+            dwBufferLength: data.len() as u32,
+            ..Default::default()
+        }));
+        let ptr = header.get();
+        // The driver borrows both stable allocations until successful unprepare.
+        if unsafe { waveOutPrepareHeader(self.out, ptr, HEADER) } != 0 {
+            return Err(DEVICE);
+        }
+        self.queued.push_back(Packet { header, data });
+        if unsafe { waveOutWrite(self.out, ptr, HEADER) } != 0 {
+            return Err(DEVICE);
+        }
+        Ok(())
+    }
+    fn flush(&mut self) -> Result<()> {
+        if unsafe { waveOutReset(self.out) } != 0 {
+            return Err(DEVICE);
+        }
+        self.reap()
+    }
+}
+impl Drop for Speaker {
+    fn drop(&mut self) {
+        let _ = self.flush();
+        // A failed driver reset must not leave Windows pointing at freed memory.
+        for p in self.queued.drain(..) {
+            std::mem::forget(p);
+        }
+        unsafe {
+            waveOutClose(self.out);
+        }
+    }
+}
+pub fn headset_test(id: u32) -> Result<()> {
+    let mut speaker = Speaker::open(id)?;
+    let pcm = (0..9600)
+        .flat_map(|i| {
+            let t = i as f32 / 24000.;
+            ((t * 440. * std::f32::consts::TAU).sin().mul_add(2400., 0.) as i16).to_le_bytes()
+        })
+        .collect();
+    speaker.play(pcm)?;
+    std::thread::sleep(Duration::from_millis(480));
+    speaker.reap()?;
+    if speaker.queued.is_empty() {
+        Ok(())
+    } else {
+        Err(DEVICE)
+    }
+}
+#[derive(Default)]
+pub struct RealtimeCall {
+    pub cancel: AtomicBool,
+    pub retain: AtomicBool,
+    pub muted: AtomicBool,
+    pub seconds: std::sync::atomic::AtomicU64,
+    state: Mutex<(&'static str, String)>,
+}
+impl RealtimeCall {
+    pub fn snapshot(&self) -> (&'static str, String) {
+        self.state.lock().map(|v| v.clone()).unwrap_or_default()
+    }
+    fn phase(&self, value: &'static str) {
+        if let Ok(mut state) = self.state.lock() {
+            state.0 = value;
+        }
+    }
+    fn caption(&self, who: &str, words: &str) {
+        if !self.retain.load(Ordering::Acquire) {
+            return;
+        }
+        if let Ok(mut state) = self.state.lock() {
+            let s = &mut state.1;
+            s.push_str(who);
+            s.extend(words.chars().take(4096));
+            s.push('\n');
+            while s.len() > 24000 {
+                let end = s.find('\n').unwrap_or(s.len() - 1);
+                s.drain(..=end);
+            }
+        }
+    }
+}
+#[derive(Clone, Copy)]
+pub struct CallSettings {
+    pub minutes: u64,
+    pub idle: u64,
+    pub voice: &'static str,
+    pub language: &'static str,
+    pub output: u32,
+}
+fn hello(secret: &VoiceSecret, cfg: CallSettings) -> String {
+    json!({"model":"muse-realtime-voice-1.0","authorization":{"access_token":secret.key.as_str()},"session":{
+    "instructions":format!("Speak in {}. Keep replies brief. This call is conversational only. You cannot access the project, approve or perform actions.",cfg.language),
+    "audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"turn_detection":{"create_response":true,"vad_settings":{"type":"native_vad","endpointing_delay_ms":600}}},
+    "output":{"voice":cfg.voice,"format":{"type":"audio/pcm","rate":24000}}}}}).to_string()
+}
+fn expired(seconds: u64, silent: u64, cfg: CallSettings) -> bool {
+    seconds >= cfg.minutes * 60 || silent >= cfg.idle
+}
+impl OrdinaryProfile {
+    pub fn realtime_call(&self, hwnd: isize, cfg: CallSettings, c: &RealtimeCall) -> Result<()> {
+        if !matches!(cfg.minutes, 1 | 5 | 10)
+            || !matches!(cfg.idle, 30 | 60 | 120)
+            || !matches!(cfg.voice, "jade" | "rain")
+        {
+            return Err(CANCEL);
+        }
+        let active = || voice_foreground(hwnd, &c.cancel);
+        if !active() {
+            return Err(CANCEL);
+        }
+        static AUDIO: Mutex<()> = Mutex::new(());
+        let _reservation = AUDIO
+            .try_lock()
+            .map_err(|_| "Finish your other call first.")?;
+        let secret = self.voice_secret()?;
+        let mut output = Speaker::open(cfg.output)?;
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| NETWORK)?;
+        rt.block_on(async{
+        let started=Instant::now();
+        let connect=async{
+            let mut ws=voice_transport("wss://api.meta.ai/v1/voice/realtime").await?;
+            if !active()||self.voice_secret()?.key!=secret.key{return Err(CANCEL);}
+            ws.send(Message::text(hello(&secret,cfg))).await.map_err(|_|NETWORK)?;
+            let mut ready=false;
+            let mut mic=None;
+            let mut interrupted=false;
+            let mut counter=0u64;
+            let mut last=Instant::now();
+            let mut device_tick=last;
+            loop {
+                if !active() { return Err(CANCEL); }
+                let muted=c.muted.load(Ordering::Acquire);
+                if ready{
+                    if expired(started.elapsed().as_secs(),last.elapsed().as_secs(),cfg){return Ok(());}
+                    if muted{mic=None;}else if mic.is_none(){mic=Some(capture::Mic::open()?);device_tick=Instant::now();}
+                    output.reap()?;
+                    c.phase(if muted{"Muted"}else if output.queued.is_empty(){"Listening"}else{"Speaking"});
+                    let chunk=if let Some(input)=mic.as_mut(){
+                        if device_tick.elapsed()>Duration::from_secs(3){return Err(DEVICE);}
+                        input.next()?
+                    }else if device_tick.elapsed()>=Duration::from_millis(80){Some(vec![0u8;3840])}else{None};
+                    if let Some(pcm)=chunk{
+                        device_tick=Instant::now();
+                        if !active(){return Err(CANCEL);}
+                        if !muted && c.muted.load(Ordering::Acquire){continue;}
+                        counter+=1;
+                        let kind="input_audio_buffer.append";
+                        let payload=json!({"event_id":format!("voice_{counter}"),"type":kind,"message":{"type":kind,"audio":STANDARD.encode(pcm)}});
+                        tokio::time::timeout(Duration::from_secs(2),ws.send(Message::text(payload.to_string()))).await.map_err(|_|NETWORK)?.map_err(|_|NETWORK)?;
+                    }
+                }else if started.elapsed()>Duration::from_secs(12){return Err(NETWORK);}
+                let Ok(frame)=tokio::time::timeout(Duration::from_millis(8),ws.next()).await else{continue};
+                let frame=frame.ok_or(NETWORK)?.map_err(|_|NETWORK)?;
+                let Message::Text(raw)=frame else{if matches!(frame,Message::Ping(_)|Message::Pong(_)){continue;}return Err(NETWORK);};
+                let value:Value=serde_json::from_str(&raw).map_err(|_|NETWORK)?;
+                let kind=value["type"].as_str().ok_or(NETWORK)?;
+                if !ready && kind!="session.created"{return Err(NETWORK);}
+                let m=&value["message"];
+                match kind{
+                    "session.created" if !ready=>{ready=true;last=Instant::now();},
+                    "response.created"=>interrupted=false,
+                    "input_audio_buffer.speech_started"=>{interrupted=true;last=Instant::now();output.flush()?;},
+                    "response.output_audio.delta" if !interrupted=>{
+                        last=Instant::now();
+                        output.play(STANDARD.decode(m["delta"].as_str().ok_or(NETWORK)?).map_err(|_|NETWORK)?)?;
+                    }
+                    "conversation.item.input_audio_transcription.completed"=>{last=Instant::now();if let Some(t)=m["transcript"].as_str(){c.caption("You · ",t);}},
+                    "response.output_audio_transcript.done"=>if let Some(t)=m["transcript"].as_str(){c.caption("Muse · ",t);},
+                    "error"|"session.closed"=>return Err(NETWORK),_=>{}
+                }
+            }
+        };
+        let mut job=std::pin::pin!(connect);
+        while active() && started.elapsed()<Duration::from_secs(cfg.minutes*60){
+            c.seconds.store(started.elapsed().as_secs(),Ordering::Release);
+            if let Ok(r)=tokio::time::timeout(Duration::from_millis(40),job.as_mut()).await{return r;}
+            if started.elapsed()>Duration::from_secs(12)&&c.snapshot().0.is_empty(){return Err(NETWORK);}
+        }
+        Ok(())
+    })
+    }
+}
+#[cfg(test)]
+#[test]
+fn call_caps_silence_and_secret_isolation() {
+    let cfg = CallSettings {
+        minutes: 1,
+        idle: 30,
+        voice: "jade",
+        language: "English",
+        output: 0,
+    };
+    assert!(expired(60, 0, cfg) && expired(40, 30, cfg) && !expired(59, 29, cfg));
+    let value: Value = serde_json::from_str(&hello(
+        &VoiceSecret {
+            key: Zeroizing::new("fixture".into()),
+            keywords: vec![],
+        },
+        cfg,
+    ))
+    .unwrap();
+    assert_eq!(value["session"]["audio"]["output"]["voice"], "jade");
+    assert!(value["session"].get("delegation").is_none());
+    let c = RealtimeCall::default();
+    c.caption("You", "private");
+    assert!(c.snapshot().1.is_empty());
+    c.retain.store(true, Ordering::Release);
+    for _ in 0..100 {
+        c.caption("Test", &"a".repeat(2000));
+    }
+    assert!(c.snapshot().1.len() <= 24000);
+}

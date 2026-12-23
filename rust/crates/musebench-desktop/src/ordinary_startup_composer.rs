@@ -1576,7 +1576,7 @@ impl OrdinaryStartupView {
         {
             self.chat_control_row(toolbar, locked || editing_busy, cx)
         } else { toolbar.child(div().flex_1()) };
-        actions=actions.children(self.live_mic(&self.composer.input,locked||editing_busy,cx));
+        actions=actions.children(self.live_mic(&self.composer.input,locked||editing_busy,cx)).children(self.conversation_button(&self.composer.input,locked||editing_busy,cx));
         panel=panel.children(self.live_voice_panel(&self.composer.input,cx));
         if self.composer.files.reviewing_paste() && editable {
             return panel.child(actions).child(scroll_details(details));

@@ -365,35 +365,9 @@ impl OrdinaryProfile {
         control: &LiveVoice,
         active: &dyn Fn() -> bool,
     ) -> Result<String> {
-        use musebench_public_web::{discovery_destination, discovery_tls};
         use tokio::time::timeout;
         let mut socket = timeout(Duration::from_secs(12), async {
-            let host = "api.meta.ai";
-            let url = url::Url::parse("https://api.meta.ai/").map_err(|_| NETWORK)?;
-            let addr = std::net::SocketAddr::new(
-                discovery_destination(&url).await.map_err(|_| NETWORK)?,
-                443,
-            );
-            let tcp = tokio::net::TcpStream::connect(addr)
-                .await
-                .map_err(|_| NETWORK)?;
-            if tcp.peer_addr().ok() != Some(addr) {
-                return Err(NETWORK);
-            }
-            let tls = tokio_rustls::TlsConnector::from(discovery_tls().map_err(|_| NETWORK)?)
-                .connect(
-                    rustls::pki_types::ServerName::try_from(host).map_err(|_| NETWORK)?,
-                    tcp,
-                )
-                .await
-                .map_err(|_| NETWORK)?;
-            let config = WebSocketConfig::default()
-                .max_message_size(Some(131072))
-                .max_frame_size(Some(131072));
-            let (mut ws, _) =
-                tokio_tungstenite::client_async_with_config(ENDPOINT, tls, Some(config))
-                    .await
-                    .map_err(|_| NETWORK)?;
+            let mut ws=voice_transport(ENDPOINT).await?;
             if !active()
                 || control.finish.load(Ordering::Acquire)
                 || self.voice_secret()?.key != secret.key
@@ -577,3 +551,36 @@ mod tests {
         );
     }
 }
+
+async fn voice_transport(endpoint:&str)->Result<tokio_tungstenite::WebSocketStream<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>>{
+    use musebench_public_web::{discovery_destination, discovery_tls};
+            let host = "api.meta.ai";
+            let url = url::Url::parse("https://api.meta.ai/").map_err(|_| NETWORK)?;
+            let addr = std::net::SocketAddr::new(
+                discovery_destination(&url).await.map_err(|_| NETWORK)?,
+                443,
+            );
+            let tcp = tokio::net::TcpStream::connect(addr)
+                .await
+                .map_err(|_| NETWORK)?;
+            if tcp.peer_addr().ok() != Some(addr) {
+                return Err(NETWORK);
+            }
+            let tls = tokio_rustls::TlsConnector::from(discovery_tls().map_err(|_| NETWORK)?)
+                .connect(
+                    rustls::pki_types::ServerName::try_from(host).map_err(|_| NETWORK)?,
+                    tcp,
+                )
+                .await
+                .map_err(|_| NETWORK)?;
+            let config = WebSocketConfig::default()
+                .max_message_size(Some(131072))
+                .max_frame_size(Some(131072));
+            let (ws, _) =
+                tokio_tungstenite::client_async_with_config(endpoint, tls, Some(config))
+                    .await
+                    .map_err(|_| NETWORK)?;
+    Ok(ws)
+}
+mod conversation { include!("muse_conversation.rs"); }
+pub use conversation::{CallSettings,RealtimeCall,headset_outputs,headset_test};

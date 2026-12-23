@@ -83,6 +83,9 @@ pub(in crate::ordinary_startup_view::local_cli) fn floors(live: &Live) -> Vec<Fl
         };
         buckets[dept].push(index);
     }
+    partition_floors(&buckets)
+}
+fn partition_floors(buckets: &[Vec<usize>]) -> Vec<Floor> {
     let mut out = Vec::new();
     for (dept, indices) in buckets.iter().enumerate() {
         for chunk in indices.chunks(POS.len()) {
@@ -165,6 +168,21 @@ pub(super) fn overview(
                     }),
                 ),
         );
+    if live.office {
+        panel = panel.child(
+            Button::new("room.zoom")
+                .label(["100%", "125%", "150%"][live.zoom])
+                .tooltip("Change office zoom")
+                .on_activate(
+                    false,
+                    cx.listener(|s, _, _, cx| {
+                        let l = &mut s.local_cli.live;
+                        l.zoom = (l.zoom + 1) % 3;
+                        cx.notify();
+                    }),
+                ),
+        );
+    }
     for (i, f) in pages.iter().enumerate() {
         let (name, color) = DEPTS
             .get(f.dept)
@@ -338,6 +356,7 @@ fn dashboard(
     office: bool,
     dept: usize,
     page: usize,
+    zoom: usize,
     cx: &mut Context<OrdinaryStartupView>,
 ) -> Div {
     use std::sync::OnceLock;
@@ -397,8 +416,26 @@ fn dashboard(
             station.into_any_element()
         };
         map = map.child(station);
+        let keyboard = m.id.clone();
         let target = div()
             .id(("desk", seat))
+            .tab_stop(true)
+            .focus_visible(|s| s.border_2().border_color(rgb(0xffffff)))
+            .on_key_down(cx.listener(move |v, e: &KeyDownEvent, _, cx| {
+                if !matches!(e.keystroke.key.as_str(), "enter" | "space") {
+                    return;
+                }
+                let l = &mut v.local_cli.live;
+                if l.children.iter().any(|t| key(t) == keyboard)
+                    && l.office_selection.as_ref() != Some(&keyboard)
+                {
+                    l.office_selection = Some(keyboard.clone());
+                    l.inspection = None;
+                    l.history_page = 0;
+                    cx.notify();
+                }
+                cx.stop_propagation();
+            }))
             .role(Role::Button)
             .aria_label(format!("{label} · {} · {state}", m.id.1))
             .cursor_pointer()
@@ -551,10 +588,15 @@ fn dashboard(
                 .flex()
                 .gap_3()
                 .flex_wrap()
-                .child(div().min_w(px(450.)).flex_1().child(if office {
-                    map.children(pins)
+                .child(div().min_w(px(300.)).flex_1().child(if office {
+                    div()
+                        .id("room.pan")
+                        .w_full()
+                        .overflow_x_scroll()
+                        .child(map.w(relative([1., 1.25, 1.5][zoom])).children(pins))
+                        .into_any_element()
                 } else {
-                    list
+                    list.into_any_element()
                 }))
                 .child(details),
         )
@@ -586,13 +628,18 @@ pub(super) fn floor(
                         && data.available
                 })
                 .map(|(_, _, data)| {
-                    data.items
-                        .iter()
-                        .rev()
-                        .take(2)
-                        .rev()
-                        .map(|item| item.text.chars().take(95).collect())
-                        .collect()
+                    let mut snapshots = Vec::new();
+                    if let Some([_, _, total]) = data.tokens {
+                        snapshots.push(format!("{total} tokens · at inspection"));
+                    }
+                    snapshots.extend(data.items.iter().rev().take(2).rev().map(|item| {
+                        format!(
+                            "{} · {}",
+                            item.tool.as_deref().unwrap_or(&item.kind),
+                            item.text.chars().take(95).collect::<String>()
+                        )
+                    }));
+                    snapshots
                 })
                 .unwrap_or_default();
             Member {
@@ -604,7 +651,15 @@ pub(super) fn floor(
         })
         .collect::<Vec<_>>();
     Some((
-        dashboard(&members, selected, live.office, floor.dept, live.page, cx),
+        dashboard(
+            &members,
+            selected,
+            live.office,
+            floor.dept,
+            live.page,
+            live.zoom,
+            cx,
+        ),
         floor.indices[selected],
     ))
 }
@@ -652,12 +707,24 @@ impl OrdinaryStartupView {
                             ),
                     ),
             )
-            .child(dashboard(&members, 2, office, 6, 0, cx))
+            .child(dashboard(&members, 2, office, 6, 0, 0, cx))
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[::core::prelude::v1::test]
+    fn hundred_agents_have_unique_desks() {
+        let floors = partition_floors(&[(0..100).collect()]);
+        assert_eq!(floors.len(), 13);
+        assert_eq!(floors.last().unwrap().indices.len(), 4);
+        assert!(
+            floors
+                .iter()
+                .flat_map(|p| p.indices.iter().copied())
+                .eq(0..100)
+        );
+    }
     #[::core::prelude::v1::test]
     fn agent_overview_uses_provider_states_and_wraps_matching_pages() {
         assert!(classify("inProgress", Some("running"), false) == Some(Group::Active));

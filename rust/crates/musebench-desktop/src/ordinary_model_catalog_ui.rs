@@ -25,12 +25,16 @@ pub(super) struct Browse {
     comparison:Vec<String>,
     favorites_only:bool,
     preset:Option<usize>,
+    minimum_context:u64,
+    high_effort:bool,
     search:Option<(Entity<InputState>,Subscription)>,
     pub offset:usize,
 }
 #[derive(Clone)]
 pub(super) enum Action {
     Recommend(usize),
+    ContextFloor,
+    HighEffort,
     Search,
     SearchChanged,
     ClearSearch,
@@ -48,6 +52,7 @@ impl Browse {
             self.favorites.clear();
             self.source=source.to_owned();
         }
+        self.minimum_context=0;self.high_effort=false;
         self.search=None;
         self.comparison.clear();
         self.favorites_only=false;
@@ -72,6 +77,8 @@ impl Browse {
     }
     fn apply_local(&mut self,action:Action,models:&[Model]){
         match action {
+            Action::ContextFloor=>{self.minimum_context=match self.minimum_context{0=>32000,32000=>128000,_=>0};self.offset=0;}
+            Action::HighEffort=>{self.high_effort=!self.high_effort;self.offset=0;}
             Action::Recommend(i)=>{
                 self.preset=if i<3 {Some(i)}else{None};
                 self.offset=0;
@@ -112,6 +119,8 @@ impl Browse {
     fn visible_query(&self,models:&[Model],query:&str)->Vec<usize>{
         let query=query.trim().to_lowercase();
         let mut matches:Vec<usize>=models.iter().enumerate().filter(|(_,m)|{
+            (self.minimum_context==0 || m.context_limit.is_some_and(|n|n>=self.minimum_context)) &&
+            (!self.high_effort || m.efforts.iter().any(|e|e=="high")) &&
             (!self.favorites_only || self.favorites.contains(&m.id)) &&
                 (query.is_empty() || m.id.to_lowercase().contains(&query) || m.label.to_lowercase().contains(&query))
         }).map(|(i,_)|i).collect();
@@ -143,6 +152,8 @@ impl Browse {
             choices=choices.child(button(&format!("pick-{i}"),label,Action::Recommend(i),false,cx)
                 .toggled(self.preset.unwrap_or(3)==i));
         }
+        choices=choices.child(button("context-filter",match self.minimum_context{0=>"Any context",32000=>"32k+ context",_=>"128k+ context"},Action::ContextFloor,false,cx))
+            .child(button("effort-filter","Supports high effort",Action::HighEffort,false,cx).toggled(self.high_effort));
         let mut body=div().flex().flex_col().gap_2().child(choices);
         if let (Some(mode),Some(&i))=(self.preset,visible.first()){
             let family=["muse-ember","muse-spark","muse-wonder"][mode];

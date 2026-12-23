@@ -80,6 +80,21 @@ impl Studio {
     }
 }
 impl OrdinaryStartupView {
+    fn studio_brief(&self, cx: &App) -> String {
+        let mut prompt = self.studio.input.read(cx).value().to_string();
+        if self.studio.mode == 0 {
+            if let Some(i) = self.studio.object {
+                if prompt.trim().is_empty() {
+                    prompt = CARDS[0][self.studio.scene].1.to_string();
+                }
+                let position = ["left", "center", "right"][self.studio.position];
+                let size = ["small", "medium", "large"][self.studio.scale];
+                prompt.push_str(&format!("\nPlace {} in the lower {position} of the image ({size} scale), matching the scene’s light and perspective.",CARDS[2][i].1));
+            }
+        }
+
+        prompt
+    }
     fn placement(&self, atlas: &Arc<Image>, object: usize, cx: &mut Context<Self>) -> Div {
         static OBJECTS: std::sync::OnceLock<Arc<Image>> = std::sync::OnceLock::new();
         let art = OBJECTS.get_or_init(|| {
@@ -302,24 +317,59 @@ impl OrdinaryStartupView {
                 );
             }
         }
+        if mode == 0 {
+            if let Some(target) = self.studio_image_target() {
+                actions = actions.child(
+                    Button::new("studio.review")
+                        .label("Review image job")
+                        .on_activate(
+                            self.busy(),
+                            cx.listener(move |v, _, w, cx| {
+                                let text = v.studio_brief(cx);
+                                v.studio_review_image(&target, text, w, cx);
+                            }),
+                        ),
+                );
+            } else {
+                actions = actions.child(
+                    Button::new("studio.source")
+                        .ghost()
+                        .label("Choose in Work")
+                        .tooltip("Open an image or design, then return to Studio")
+                        .on_activate(
+                            self.busy(),
+                            cx.listener(|v, _, _, cx| {
+                                v.studio.open = false;
+                                cx.notify();
+                            }),
+                        ),
+                );
+            }
+        }
         let blocked = self.busy()
             || self.navigation.reviewing_navigation()
             || !self.navigation.request.read(cx).value().is_empty();
-        let handoff = cx.listener(|v:&mut Self,_,w,cx|{
-            let mut prompt=v.studio.input.read(cx).value().to_string();
-            if v.studio.mode==0 {
-                if let Some(i)=v.studio.object{
-                    if prompt.trim().is_empty(){prompt=CARDS[0][v.studio.scene].1.to_string();}
-                    let position=["left","center","right"][v.studio.position];
-                    let size=["small","medium","large"][v.studio.scale];
-                    prompt.push_str(&format!("\nPlace {} in the lower {position} of the image ({size} scale), matching the scene’s light and perspective.",CARDS[2][i].1));
-                }
+        let handoff = cx.listener(|v: &mut Self, _, w, cx| {
+            let prompt = v.studio_brief(cx);
+            if prompt.trim().is_empty() {
+                v.studio.input.read(cx).focus_handle(cx).focus(w, cx);
+                return;
             }
-            if prompt.trim().is_empty(){v.studio.input.read(cx).focus_handle(cx).focus(w,cx);return;}
-            if !v.navigation.request.read(cx).value().is_empty()||v.navigation.reviewing_navigation()||!v.navigate_local_section(Section::Code,w,cx){return;}
-            let kind=["Image","Video","3D object"][v.studio.mode];
-            v.navigation.request.update(cx,|f,cx|f.set_value(format!("{kind} brief\n{}",prompt.trim()),w,cx));
-            v.welcome_open=true;v.personal_product=false;v.studio.open=false;v.navigation.request.read(cx).focus_handle(cx).focus(w,cx);cx.notify();
+            if !v.navigation.request.read(cx).value().is_empty()
+                || v.navigation.reviewing_navigation()
+                || !v.navigate_local_section(Section::Code, w, cx)
+            {
+                return;
+            }
+            let kind = ["Image", "Video", "3D object"][v.studio.mode];
+            v.navigation.request.update(cx, |f, cx| {
+                f.set_value(format!("{kind} brief\n{}", prompt.trim()), w, cx)
+            });
+            v.welcome_open = true;
+            v.personal_product = false;
+            v.studio.open = false;
+            v.navigation.request.read(cx).focus_handle(cx).focus(w, cx);
+            cx.notify();
         });
         actions = actions.child(div().flex_1()).child(
             Button::new("studio.continue")

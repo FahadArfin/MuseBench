@@ -184,6 +184,9 @@ impl OrdinaryStartupView {
             self.composer.voice.setup = None;
             self.composer.voice.setup_notice.clear();
         }
+        if self.composer.voice.call.as_ref().is_some_and(|v|v.owner!=self.selected || self.voice_target()!=Some((v.input.clone(),v.revision)) || self.room_visible()){
+            self.composer.voice.call=None;
+        }
         if self.composer.voice.live.as_ref().is_some_and(|v| {
             v.owner != self.selected || self.voice_target() != Some((v.input.clone(), v.revision))
         }) {
@@ -197,6 +200,7 @@ impl OrdinaryStartupView {
     ) -> bool {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         self.reconcile_live_voice();
+        if self.composer.voice.call.is_some(){return false;}
         let Some((input, revision)) = self.voice_target() else {
             return false;
         };
@@ -253,6 +257,7 @@ impl OrdinaryStartupView {
         cx.spawn_in(w, async move |this, cx| {
             let result = work.await;
             let _ = this.update_in(cx, |s, _, cx| {
+                s.composer.voice.dictation_seconds=s.composer.voice.dictation_seconds.saturating_add((token.snapshot().frames as u64)*80/1000);
                 if let Some(v) = s
                     .composer
                     .voice
@@ -275,7 +280,7 @@ impl OrdinaryStartupView {
         locked: bool,
         cx: &mut Context<Self>,
     ) -> Option<Button> {
-        if self.composer.voice.live.is_some()
+        if self.composer.voice.call.is_some() || self.composer.voice.live.is_some()
             || !self.voice_target().is_some_and(|(i, _)| i == *input)
         {
             return None;
@@ -303,6 +308,7 @@ impl OrdinaryStartupView {
         input: &Entity<TextareaState>,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        if let Some(p)=self.composer.voice.call.as_ref().filter(|p|p.input==*input){return Some(self.call_panel(p,cx));}
         let v = self
             .composer
             .voice
