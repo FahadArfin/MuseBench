@@ -15,8 +15,8 @@ include!("ordinary_conversation.rs");
 pub(super) struct VoicePane {
     live: Option<VoiceDraft>,
     call:Option<CallPane>,
-    pub(super) call_seconds:u64,
-    pub(super) dictation_seconds:u64,
+    call_seconds:u64,
+    dictation_seconds:u64,
     setup: Option<VoiceSetup>,
     setup_notice: String,
     review: Option<SavedSpeechReview>,

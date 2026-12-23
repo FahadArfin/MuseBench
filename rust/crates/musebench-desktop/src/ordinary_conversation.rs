@@ -20,6 +20,9 @@ impl Drop for CallPane {
     }
 }
 impl OrdinaryStartupView {
+    pub(in crate::ordinary_startup_view) fn voice_estimate_seconds(&self)->(u64,u64) {
+        (self.composer.voice.call_seconds,self.composer.voice.dictation_seconds)
+    }
     fn start_conversation(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         self.reconcile_live_voice();

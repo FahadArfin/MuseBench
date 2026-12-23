@@ -6,6 +6,18 @@ Open [the local review](MuseBench-review.html) and choose a section on the left.
 
 The Rust build already supports dictation, model review and child session controls. This branch adds a live audio cost estimate, model family suggestions in both catalogs and a desk layout alongside the existing child list. The native office and the HTML review share an eight-person sprite sheet and a waterfront floor. Each department fills two rows of four, then opens another floor. Use Move to in the office to group agents for the live session. The List view opens available chat history through View chat. Key movement illustrates running status. It does not record keyboard input. Numbered seats show the live session selection. The preview uses fictional characters and sample work snapshots. Only expose each native action when its underlying provider actually supports it.
 
+### Native implementation checkpoint
+
+| Area | Available in this branch | Remaining work |
+| --- | --- | --- |
+| Voice and usage | Separate call setup, headset check, device selection, mute and end, optional transcript, time limits and local estimates | Real-device and paid-call checks, project delegation and durable budget reservations |
+| Models and agents | Catalog filters, eight seats per floor, zoom, keyboard selection, reported activity and usage, sequential workflow starters | Spend-aware routing, full snapshot history, dependency scheduling and recovery |
+| Studio | Image job review, template composition with PNG clipboard output, up to twelve reorderable storyboard shots and a chat handoff | Arbitrary object segmentation, video rendering and export, validated 3D viewer and import pipeline |
+| Research | Scoped research prompt and timeline branching into an unsent draft | Retrieval, source verification, comparison, linked exports and full context inspection |
+| Connections | Existing capability checks | Cloud provisioning, isolated execution, structured result validation and scheduled recipes |
+
+The sections below describe the target experience. A prepared draft still requires review and submission. Local fixtures cannot establish provider availability, billing accuracy or live agent behavior.
+
 ## 1 • Composer and billing
 
 - Settings → Voice → Configure Muse Voice keeps the dedicated key. The microphone or Alt+V continues to dictate into a draft. The waveform opens a separate call setup. Keep text, attachments and pending actions intact when switching. Offer a voice, language, output device, headset test, transcript retention setting, per-call limit and idle timeout. Show the payer and maximum estimated call cost before Connect.

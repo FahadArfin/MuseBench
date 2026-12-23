@@ -61,6 +61,8 @@ pub(super) struct Studio {
     scene: usize,
     scale: usize,
     position: usize,
+    shots: Vec<(usize, u32)>,
+    copy_note: &'static str,
 }
 impl Studio {
     pub fn new(w: &mut Window, cx: &mut Context<OrdinaryStartupView>) -> Self {
@@ -71,6 +73,8 @@ impl Studio {
             scene: 1,
             scale: 1,
             position: 2,
+            shots: Vec::new(),
+            copy_note: "",
             input: cx.new(|cx| {
                 TextareaState::new(w, cx)
                     .auto_grow(2, 5)
@@ -93,6 +97,12 @@ impl OrdinaryStartupView {
             }
         }
 
+        if self.studio.mode == 1 && !self.studio.shots.is_empty() {
+            prompt.push_str("\nStoryboard in playback order");
+            for (n, &(shot, secs)) in self.studio.shots.iter().enumerate() {
+                prompt.push_str(&format!("\n{}. {secs}s · {}", n + 1, CARDS[1][shot].1));
+            }
+        }
         prompt
     }
     fn placement(&self, atlas: &Arc<Image>, object: usize, cx: &mut Context<Self>) -> Div {
@@ -177,6 +187,51 @@ impl OrdinaryStartupView {
             }
             controls = controls.child(buttons);
         }
+        controls = controls
+            .child(
+                Button::new("studio.copy")
+                    .label("Copy composed image")
+                    .on_activate(
+                        false,
+                        cx.listener(move |v, _, w, cx| {
+                            let config =
+                                (v.studio.scene, object, v.studio.scale, v.studio.position);
+                            let job = cx
+                                .background_executor()
+                                .spawn(async move { compose_preview(config) });
+                            cx.spawn_in(w, async move |this, cx| {
+                                let result = job.await;
+                                let _ = this.update_in(cx, |v, w, cx| {
+                                    if !w.is_window_active()
+                                        || v.section != Section::Work
+                                        || !v.studio.open
+                                        || v.studio.mode != 0
+                                        || v.studio.object != Some(object)
+                                        || (
+                                            v.studio.scene,
+                                            object,
+                                            v.studio.scale,
+                                            v.studio.position,
+                                        ) != config
+                                    {
+                                        return;
+                                    }
+                                    v.studio.copy_note = if let Some(png) = result {
+                                        cx.write_to_clipboard(ClipboardItem::new_image(
+                                            &Image::from_bytes(ImageFormat::Png, png),
+                                        ));
+                                        "Copied to clipboard"
+                                    } else {
+                                        "Could not compose preview"
+                                    };
+                                    cx.notify();
+                                });
+                            })
+                            .detach();
+                        }),
+                    ),
+            )
+            .child(self.studio.copy_note);
         div()
             .flex()
             .flex_wrap()
@@ -261,7 +316,12 @@ impl OrdinaryStartupView {
                     .hover(|s| s.opacity(0.88))
                     .child(tile)
                     .on_click(cx.listener(move |v, _, w, cx| {
-                        if mode == 2 {
+                        v.studio.copy_note = "";
+                        if mode == 1 {
+                            if v.studio.shots.len() < 12 {
+                                v.studio.shots.push((i, 5));
+                            }
+                        } else if mode == 2 {
                             v.studio.object = Some(i);
                             v.studio.mode = 0;
                         } else {
@@ -287,6 +347,61 @@ impl OrdinaryStartupView {
                         cx.notify();
                     })),
             );
+        }
+        let mut board = div().flex().flex_col().gap_1().mt_2();
+        if mode == 1 {
+            board = board.child(format!(
+                "Storyboard · {} of 12 shots · {} seconds",
+                self.studio.shots.len(),
+                self.studio.shots.iter().map(|(_, t)| t).sum::<u32>()
+            ));
+            for (i, &(shot, seconds)) in self.studio.shots.iter().enumerate() {
+                let mut row = div().flex().items_center().gap_1().flex_wrap().child(
+                    div()
+                        .flex_1()
+                        .child(format!("{:02}    {}", i + 1, CARDS[1][shot].0)),
+                );
+                for (k, label) in [
+                    format!("{seconds}s"),
+                    "Earlier".into(),
+                    "Later".into(),
+                    "Remove".into(),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    row = row.child(
+                        Button::new(("studio.shot", 4 * i + k))
+                            .label(label)
+                            .on_activate(
+                                k == 1 && i == 0 || k == 2 && i + 1 == self.studio.shots.len(),
+                                cx.listener(move |v, _, _, cx| {
+                                    let shots = &mut v.studio.shots;
+                                    if shots.get(i) != Some(&(shot, seconds)) {
+                                        return;
+                                    }
+                                    match k {
+                                        0 => {
+                                            shots[i].1 = match seconds {
+                                                5 => 10,
+                                                10 => 15,
+                                                _ => 5,
+                                            }
+                                        }
+                                        1 if i > 0 => shots.swap(i, i - 1),
+                                        2 if i + 1 < shots.len() => shots.swap(i, i + 1),
+                                        3 => {
+                                            shots.remove(i);
+                                        }
+                                        _ => {}
+                                    }
+                                    cx.notify();
+                                }),
+                            ),
+                    );
+                }
+                board = board.child(row);
+            }
         }
         let mut actions = div().flex().items_center().gap_2().flex_wrap();
         if mode == 0 {
@@ -408,6 +523,7 @@ impl OrdinaryStartupView {
                         ][mode],
                     ))
                     .child(grid)
+                    .child(board)
                     .children(if mode == 0 {
                         self.studio
                             .object
@@ -433,4 +549,46 @@ impl OrdinaryStartupView {
                     .child(actions),
             )
     }
+}
+
+// Render the same atlas regions as the GPUI canvas. Never modify the originals.
+fn compose_preview(
+    (scene, object, scale, position): (usize, usize, usize, usize),
+) -> Option<Vec<u8>> {
+    use ::image::{ImageFormat, imageops, load_from_memory};
+    let base = load_from_memory(include_bytes!("studio-gallery.png")).ok()?;
+    let items = load_from_memory(include_bytes!("studio-objects.png")).ok()?;
+    let (w, h) = (base.width() / 5, base.height() / 3);
+    let mut out = base.crop_imm(scene as u32 * w, 0, w, h).to_rgba8();
+    let cell = items.width() / 5;
+    let cut = items.crop_imm(
+        object as u32 * cell,
+        (items.height() as f32 * 0.45 / 1.9).round() as u32,
+        cell,
+        (items.height() as f32 / 1.9).round() as u32,
+    );
+    let size = [0.24, 0.4, 0.58][scale];
+    let x = [0.04, (1. - size) * 0.5, 0.96 - size][position];
+    let layer = cut.resize_exact(
+        (w as f32 * size).round() as u32,
+        (h as f32 * size).round() as u32,
+        imageops::FilterType::Lanczos3,
+    );
+    imageops::overlay(
+        &mut out,
+        &layer,
+        (x * w as f32).round() as i64,
+        ((0.93 - size) * h as f32).round() as i64,
+    );
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    out.write_to(&mut bytes, ImageFormat::Png).ok()?;
+    Some(bytes.into_inner())
+}
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn studio_composes_different_positions() {
+    let a = compose_preview((1, 0, 1, 0)).unwrap();
+    let b = compose_preview((1, 0, 1, 2)).unwrap();
+    assert_ne!(a, b);
+    assert!(::image::load_from_memory(&a).is_ok());
 }
