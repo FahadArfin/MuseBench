@@ -164,6 +164,8 @@ pub struct ImportedPageSource {
 #[cfg(windows)]
 pub use native::muse_live::{LiveVoice,VoiceFrame,CallSettings,RealtimeCall,headset_outputs,headset_test};
 #[cfg(windows)]
+pub use native::voice_budget::VoiceBudgetStatus;
+#[cfg(windows)]
 pub use native::{personal_pins::{SavedMetaChatPins,PortableMetaChatPins},OrdinaryProfile,ordinary_mobile_devices::{SavedMobileDevice,SavedMobileDevices,MobileDevicesError,MobilePairingHost,MobilePairingInvitation}};
 #[cfg(windows)]
 pub(crate) use native::personal_pins::validate_portable_pins;
@@ -379,6 +381,7 @@ mod native {
     pub(crate) mod ordinary_exec_config { include!("ordinary_profile/ordinary_exec_config.rs"); }
     pub(super) mod muse_live { include!("ordinary_profile/muse_live.rs"); }
     mod muse_dictation { include!("ordinary_profile/muse_dictation.rs"); }
+    pub(super) mod voice_budget { include!("ordinary_profile/voice_budget.rs"); }
     pub(crate) mod work_transcription_http { include!("ordinary_profile/work_transcription_http.rs"); }
     pub(crate) mod native_billing { include!("ordinary_profile/native_billing.rs"); }
     pub(crate) mod cli_environment { include!("ordinary_profile/cli_environment.rs"); }

@@ -82,7 +82,7 @@ fn run_ordinary_admitted(args:&[String],inputs:ordinary_payload::OrdinaryPayload
             gpui_kit::component::Theme::update(cx, |theme| palette.apply(theme));
         }
         cx.on_window_closed(|cx,_|if cx.windows().is_empty(){cx.quit();}).detach();
-        let options=WindowOptions{titlebar:Some(TitlebarOptions{title:Some("MuseBench".into()),..Default::default()}),window_bounds:Some(WindowBounds::Windowed(Bounds::centered(None,size(px(1200.),px(850.)),cx))),app_id:Some(PILOT_ID.into()),..Default::default()};
+        let options=WindowOptions{titlebar:Some(TitlebarOptions{title:Some("MuseBench".into()),appears_transparent:cfg!(all(windows,feature="standalone")),..Default::default()}),window_bounds:Some(WindowBounds::Windowed(Bounds::centered(None,size(px(1200.),px(850.)),cx))),app_id:Some(PILOT_ID.into()),..Default::default()};
         let opened=match startup {
             #[cfg(not(feature = "standalone"))]
             WorkspaceStart::Full(actor)=>gpui_kit::open_window(options,cx,|window,cx|cx.new(|cx|OrdinaryCodeView::new(actor,window,cx))).map(|_|()),

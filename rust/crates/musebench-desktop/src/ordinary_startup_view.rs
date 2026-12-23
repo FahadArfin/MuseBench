@@ -343,6 +343,7 @@ pub(crate) struct OrdinaryStartupView {
     saved: SavedWorkspace,
     selected: Option<Selection>,
     section: Section,
+    workspace_expanded: bool,
     personal_product: bool,
     motion: workspace_motion::WorkspaceMotion,
     code_return: Section,
@@ -470,6 +471,7 @@ impl OrdinaryStartupView {
             saved,
             selected,
             section: if personal_product { Section::Personal } else { Section::Code },
+            workspace_expanded: false,
             personal_product,
             motion: Default::default(),
             code_return: Section::Code,
@@ -897,6 +899,42 @@ impl OrdinaryStartupView {
 
 impl Render for OrdinaryStartupView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut integrated = false;
+        let body = self.render_workspace(window, cx, &mut integrated);
+        if !cfg!(all(windows, feature="standalone")) || integrated || window.is_fullscreen() {
+            return body;
+        }
+        // Modal and preview routes replace the whole workspace, including its toolbar.
+        div().size_full().flex().flex_col().bg(cx.theme().background)
+            .child(window_caption(window, cx))
+            .child(div().flex().flex_1().min_h_0().child(body)).into_any_element()
+    }
+}
+
+// Use native hit testing for drag, Snap layouts, double-click, and WM_CLOSE.
+// In particular, closing must still pass through the application's close guard.
+fn window_caption(window: &Window, cx: &App) -> Div {
+    let maximized = window.is_maximized();
+    let mut caption = div().flex().items_center().flex_shrink_0().h(px(32.)).w_full()
+        .text_color(cx.theme().foreground)
+        .child(div().flex_1().h_full().window_control_area(WindowControlArea::Drag));
+    for (id, label, glyph, area) in [
+        ("window.minimize", "Minimize", "\u{E921}", WindowControlArea::Min),
+        ("window.zoom", if maximized {"Restore"} else {"Maximize"}, if maximized {"\u{E923}"} else {"\u{E922}"}, WindowControlArea::Max),
+        ("window.close", "Close", "\u{E8BB}", WindowControlArea::Close),
+    ] {
+        let hover = if id == "window.close" { rgb(0xc42b1c).into() } else { cx.theme().secondary_hover };
+        caption = caption.child(div().id(id).role(Role::Button).aria_label(label)
+            .window_control_area(area).flex().items_center().justify_center()
+            .w(px(42.)).h_full().font_family("Segoe MDL2 Assets").text_size(px(10.))
+            .hover(move |s| if id == "window.close" {s.bg(hover).text_color(rgb(0xffffff))} else {s.bg(hover)})
+            .child(glyph));
+    }
+    caption
+}
+
+impl OrdinaryStartupView {
+    fn render_workspace(&mut self, window:&mut Window, cx:&mut Context<Self>, integrated: &mut bool) -> AnyElement {
         self.reconcile_live_voice();
         // Overlay render paths return before the regular control frame is built.
         if self.opening || self.closing || self.feedback.is_some()
@@ -1197,6 +1235,9 @@ impl Render for OrdinaryStartupView {
         ); }
         } else {
             tabs = div().w_full().min_w_0().flex().items_center().justify_end().gap_1().flex_shrink_0();
+            if !chat_header && cfg!(all(windows, feature="standalone")) {
+                tabs = tabs.child(div().flex_1().h(px(26.)).window_control_area(WindowControlArea::Drag));
+            }
             if chat_header {
                 let title = self.selected.as_ref().and_then(|s| s.task_id.as_ref())
                     .and_then(|id| self.saved.sidebar.known_tasks().find(|r| &r.id == id))
@@ -1210,7 +1251,7 @@ impl Render for OrdinaryStartupView {
                             }
                         })));
                 }
-                tabs = tabs.child(div().id("ordinary.chat.heading").role(Role::Heading)
+                tabs = tabs.child(div().id("ordinary.chat.heading").role(Role::Heading).window_control_area(WindowControlArea::Drag)
                     .flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()
                     .font_weight(FontWeight::SEMIBOLD).text_size(px(17.))
                     .aria_label(format!("Selected chat: {title}")).child(title));
@@ -1247,6 +1288,13 @@ impl Render for OrdinaryStartupView {
                 .focus_visible(|style| style.border_1().border_color(cx.theme().ring))
                 .into_any_element()
         } else { tabs.into_any_element() };
+        let tabs = if cfg!(all(windows,feature="standalone")) && !settings_page && !window.is_fullscreen() {
+            *integrated = true;
+            div().w_full().flex().items_start().flex_shrink_0()
+                .child(div().min_w_0().flex_1().child(tabs))
+                .child(div().flex_shrink_0().w(px(192.)).mr(px(-12.)).mt(px(-12.)).child(window_caption(window, cx)))
+                .into_any_element()
+        } else {tabs};
         let mut content = div()
             .flex_1()
             .min_w_0()

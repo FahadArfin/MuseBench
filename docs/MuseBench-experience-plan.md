@@ -8,13 +8,19 @@ The Rust build already supports dictation, model review and child session contro
 
 ### Native implementation checkpoint
 
+The Windows toolbar includes minimize, maximize or restore, and close. Drag the empty toolbar or chat heading to move the window. The Muse AI product switch opens the embedded bot. New chat opens the local composer. Expand Workspace to reach Studio, Work, Finance, Spaces, Sites and Plugins.
+
 | Area | Available in this branch | Remaining work |
 | --- | --- | --- |
-| Voice and usage | Separate call setup, headset check, device selection, mute and end, optional transcript, time limits and local estimates | Real-device and paid-call checks, project delegation and durable budget reservations |
-| Models and agents | Catalog filters, eight seats per floor, zoom, keyboard selection, reported activity and usage, sequential workflow starters | Spend-aware routing, full snapshot history, dependency scheduling and recovery |
-| Studio | Image job review, template composition with PNG clipboard output, up to twelve reorderable storyboard shots and a chat handoff | Arbitrary object segmentation, video rendering and export, validated 3D viewer and import pipeline |
-| Research | Scoped research prompt and timeline branching into an unsent draft | Retrieval, source verification, comparison, linked exports and full context inspection |
-| Connections | Existing capability checks | Cloud provisioning, isolated execution, structured result validation and scheduled recipes |
+| Voice and usage | Headset setup, opt-in transcript, last spoken request to a reviewed draft, connection and audio metering, profile spending cap and reservations for calls and both dictation modes | Device and paid-call verification, live delegated work with spoken status, combined budgets for non-voice APIs |
+| Models and agents | Per-task family and effort suggestions, catalog filters, eight seats per floor, zoom, keyboard selection, bounded child status history, reported usage, sequential workflow starters and aggregate limits | Verified payer, modality and spend-aware routing, rich file snapshots, provider-dependent controls, dependency scheduling and recovery |
+| Studio | Image job review, template composition, manual grid cutout to transparent PNG, up to twelve storyboard shots, silent local MP4 export, clipboard OBJ wireframe inspection and export | Semantic masks and tracking, generated moving footage, clip editing, materials and textures, live Code generation and job reconciliation across modes |
+| Research | Scoped research prompt, source link review, Word-compatible RTF export, timeline branching and reply comparison, saved compaction metadata, reusable project prompts | Independent retrieval, claim verification and citation history, PDF and Work or Spaces handoff, generated compaction summaries |
+| Connections | Project Code diagnostics, limited local JSON Schema validation, per-schedule permission preview and stop control | Cloud identity, provisioning, isolated execution and a global scheduler stop |
+
+**Voice setup** — Choose a lifetime cap under Settings → Voice. It starts at $0. Each operation reserves its maximum before submission. A crash may leave the reservation counted toward the cap. The estimate applies to this local profile only. The provider account can have other charges.
+
+**Studio inputs** — Paste a PNG, JPEG or WebP for manual selection. Use Add cells and Erase cells to refine the mask. Video renders a silent slideshow from the bundled gallery. For 3D, paste geometry-only OBJ text and use the orbit controls. The viewer rejects unsupported external references.
 
 The sections below describe the target experience. A prepared draft still requires review and submission. Local fixtures cannot establish provider availability, billing accuracy or live agent behavior.
 

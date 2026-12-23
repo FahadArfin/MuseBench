@@ -53,7 +53,17 @@ const CARDS: [[(&str, &str); 5]; 3] = [
         ("Cottage", "a stylized woodland cottage"),
     ],
 ];
+#[path = "ordinary_studio_mesh.rs"]
+mod ordinary_studio_mesh;
+#[path = "ordinary_studio_video.rs"]
+mod video;
+#[path = "ordinary_studio_cutout.rs"]
+mod cutout;
+
 pub(super) struct Studio {
+    mesh: ordinary_studio_mesh::MeshViewer,
+    video: video::State,
+    cutout: cutout::CutoutState,
     pub open: bool,
     pub mode: usize,
     input: Entity<TextareaState>,
@@ -74,6 +84,9 @@ impl Studio {
             scale: 1,
             position: 2,
             shots: Vec::new(),
+            mesh: Default::default(),
+            video: Default::default(),
+            cutout: cutout::CutoutState::new(),
             copy_note: "",
             input: cx.new(|cx| {
                 TextareaState::new(w, cx)
@@ -524,6 +537,9 @@ impl OrdinaryStartupView {
                     ))
                     .child(grid)
                     .child(board)
+                    .children((mode == 0).then(|| self.studio_cutout_view(cx)))
+                    .children((mode == 1).then(|| video::render(self, atlas, cx)))
+                    .children((mode == 2).then(|| ordinary_studio_mesh::view(&self.studio.mesh, cx)))
                     .children(if mode == 0 {
                         self.studio
                             .object

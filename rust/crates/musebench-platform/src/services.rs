@@ -148,6 +148,16 @@ fn work_backup_save_has_its_own_fresh_output_purpose() {
 
 #[cfg(test)]
 #[test]
+fn research_rtf_save_has_a_specific_suggested_name_and_filter() {
+    let filters=vec![FileFilter{name:"Rich text".into(),extensions:vec!["rtf".into()]}];
+    let request=|name:&str, filters:Vec<FileFilter>| PlatformRequest::PickSave { purpose:FilePurpose::WorkRecoveryExport,suggested_name:name.into(),filters };
+    assert!(request("MuseBench-research-response.rtf",filters.clone()).valid());
+    assert!(!request("other.rtf",filters.clone()).valid());
+    assert!(!PlatformRequest::PickOpen { purpose:FilePurpose::WorkRecoveryExport,filters }.valid());
+}
+
+#[cfg(test)]
+#[test]
 fn imported_transcript_only_admits_matching_save_formats() {
     for extension in ["md", "zip"] {
         let filters=vec![FileFilter{name:"Export".into(),extensions:vec![extension.into()]}];
@@ -741,7 +751,8 @@ impl PlatformRequest {
                 bounded_text(suggested_name,255) && !suggested_name.chars().any(|c|c.is_control() || "\\/:*?\"<>|".contains(c))
                     && valid_filters(filters) && suggested_name.rsplit_once('.').is_some_and(|(stem,ext)|
                         !stem.is_empty() && (matches!(ext,"docx"|"pptx"|"pdf"|"png"|"jpeg"|"webp"|"gif"|"mp4"|"srt"|"vtt")
-                            || ext == "xlsx" && stem == "MuseBench-original-office")
+                            || ext == "xlsx" && stem == "MuseBench-original-office"
+                            || ext == "rtf" && stem == "MuseBench-research-response")
                         && matches!(filters.as_slice(),[filter] if filter.extensions.len()==1 && filter.extensions[0]==ext))
             }
             Self::PickSave { purpose:FilePurpose::DocumentCopy,suggested_name,filters }=>{

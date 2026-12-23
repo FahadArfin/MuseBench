@@ -131,11 +131,16 @@ pub struct RealtimeCall {
     pub retain: AtomicBool,
     pub muted: AtomicBool,
     pub seconds: std::sync::atomic::AtomicU64,
+    last_request: Mutex<Option<String>>,
     state: Mutex<(&'static str, String)>,
 }
 impl RealtimeCall {
     pub fn snapshot(&self) -> (&'static str, String) {
         self.state.lock().map(|v| v.clone()).unwrap_or_default()
+    }
+    /// Only a complete, opt-in microphone transcript can become a draft.
+    pub fn last_request(&self) -> Option<String> {
+        self.last_request.lock().ok()?.clone()
     }
     fn phase(&self, value: &'static str) {
         if let Ok(mut state) = self.state.lock() {
@@ -145,6 +150,11 @@ impl RealtimeCall {
     fn caption(&self, who: &str, words: &str) {
         if !self.retain.load(Ordering::Acquire) {
             return;
+        }
+        if who == "You · " {
+            if let Ok(mut request) = self.last_request.lock() {
+                *request = (!words.trim().is_empty() && words.len() <= 16_000).then(|| words.to_owned());
+            }
         }
         if let Ok(mut state) = self.state.lock() {
             let s = &mut state.1;
@@ -197,7 +207,9 @@ impl OrdinaryProfile {
             .enable_all()
             .build()
             .map_err(|_| NETWORK)?;
-        rt.block_on(async{
+        let reservation = super::super::voice_budget::Reservation::new(self, super::super::voice_budget::Kind::Call, cfg.minutes * 60)?;
+        let connected = std::cell::Cell::new(None::<Instant>);
+        let result = rt.block_on(async{
         let started=Instant::now();
         let connect=async{
             let mut ws=voice_transport("wss://api.meta.ai/v1/voice/realtime").await?;
@@ -239,7 +251,7 @@ impl OrdinaryProfile {
                 if !ready && kind!="session.created"{return Err(NETWORK);}
                 let m=&value["message"];
                 match kind{
-                    "session.created" if !ready=>{ready=true;last=Instant::now();},
+                    "session.created" if !ready=>{ready=true;last=Instant::now();connected.set(Some(last));},
                     "response.created"=>interrupted=false,
                     "input_audio_buffer.speech_started"=>{interrupted=true;last=Instant::now();output.flush()?;},
                     "response.output_audio.delta" if !interrupted=>{
@@ -254,12 +266,19 @@ impl OrdinaryProfile {
         };
         let mut job=std::pin::pin!(connect);
         while active() && started.elapsed()<Duration::from_secs(cfg.minutes*60){
-            c.seconds.store(started.elapsed().as_secs(),Ordering::Release);
+            c.seconds.store(connected.get().map_or(0, |t| t.elapsed().as_secs()),Ordering::Release);
             if let Ok(r)=tokio::time::timeout(Duration::from_millis(40),job.as_mut()).await{return r;}
             if started.elapsed()>Duration::from_secs(12)&&c.snapshot().0.is_empty(){return Err(NETWORK);}
         }
         Ok(())
-    })
+    });
+        // Round up to cover a partially elapsed billed second.
+        let seconds = connected.get().map_or(0, |t| {
+            let elapsed = t.elapsed();
+            (elapsed.as_secs() + u64::from(elapsed.subsec_nanos() != 0)).min(cfg.minutes * 60)
+        });
+        reservation.settle(seconds)?;
+        result
     }
 }
 #[cfg(test)]
@@ -291,4 +310,18 @@ fn call_caps_silence_and_secret_isolation() {
         c.caption("Test", &"a".repeat(2000));
     }
     assert!(c.snapshot().1.len() <= 24000);
+}
+
+#[cfg(test)]
+#[test]
+fn only_opted_in_speech_is_eligible_for_a_draft() {
+    let call = RealtimeCall::default();
+    call.caption("You · ", "private");
+    assert!(call.last_request().is_none());
+    call.retain.store(true, Ordering::Release);
+    call.caption("You · ", "review the project");
+    call.caption("Muse · ", "You · unrelated");
+    assert_eq!(call.last_request().as_deref(), Some("review the project"));
+    call.caption("You · ", &"x".repeat(16_001));
+    assert!(call.last_request().is_none());
 }

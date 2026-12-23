@@ -107,6 +107,25 @@ fn budget_details(budget: &str) -> &'static str {
     }
 }
 
+// These are per-phase execution limits, not a monetary estimate. Return no
+// summary for unrecognized data rather than understating the requested limits.
+fn workflow_budget_summary(row: &Value) -> Option<String> {
+    let phases = row.get("phases")?.as_array()?;
+    if phases.is_empty() { return None; }
+    let (mut minutes, mut steps) = (0u32, 0u32);
+    for phase in phases {
+        let (m, s) = match phase.get("budget")?.as_str()? {
+            "standard" => (3, 8),
+            "extended" => (15, 32),
+            "deep" => (45, 96),
+            _ => return None,
+        };
+        minutes = minutes.checked_add(m)?;
+        steps = steps.checked_add(s)?;
+    }
+    Some(format!("Combined phase limits: {minutes} min / {steps} steps. This is not a cost estimate or spending limit."))
+}
+
 fn workflow_problem(row: &Value) -> Option<String> {
     let Some(object) = row.as_object() else {
         return Some("This saved workflow is not a workflow object. Keep the original and reload the library.".into());
@@ -211,6 +230,9 @@ fn workflow_summary(mut panel: Stateful<Div>, row: &Value) -> Stateful<Div> {
             "Completion checks\n{}",
             list(row, "checks").unwrap_or_default()
         ));
+    if let Some(summary) = workflow_budget_summary(row) {
+        panel = panel.child(summary);
+    }
     for (i, p) in row["phases"].as_array().into_iter().flatten().enumerate() {
         let name = p["title"].as_str().unwrap_or_default();
         let budget = budget_details(p["budget"].as_str().unwrap_or_default());
@@ -419,7 +441,8 @@ impl WorkflowHost {
         panel = panel.child(format!(
             "{} of 30 workflows · Each phase adds one prompt to a paused queue.",
             workflows.len()
-        ));
+        )).child("Queue order does not enforce phase dependencies or verify that an earlier phase succeeded. Review each phase before sending it.")
+          .child("Per-phase model and skill selection, concurrency, dependency scheduling, automatic review gates and interrupted-stage recovery are unavailable in this workflow editor.");
         if workflows.is_empty() {
             panel = panel.child("Create a workflow with up to four phases.");
         }
@@ -1022,7 +1045,11 @@ impl WorkflowHost {
             .child(Textarea::new(&objective.input)
                 .aria_label("Workflow objective")
                 .disabled(blocked || self.workflow_ui.queue_review.is_some()))
-            .child("Phases stay paused. Required checks need passing results for the current files before sending a phase.");
+            .child("Phases stay paused. Required checks need passing results for the current files before sending a phase.")
+            .child("Review the requested paths and instructions for trust. Queue order alone does not require earlier phases to succeed; check progress before sending each phase.");
+        if let Some(summary) = workflow_budget_summary(row) {
+            panel = panel.child(summary);
+        }
         if let Some(error) = &self.workflow_ui.queue_error {
             panel = panel.child(error.clone());
         }
@@ -1134,6 +1161,20 @@ impl WorkflowHost {
 mod workflow_problem_tests {
     use super::*;
     fn row() -> Value { json!({"id":"example","title":"Example","scope":[],"checks":["Review"],"phases":[{"title":"First","instructions":"Inspect","budget":"standard"}]}) }
+    #[::core::prelude::v1::test]
+    fn budget_review_totals_supported_limits_and_rejects_unknown_values() {
+        let mut value = row();
+        value["phases"].as_array_mut().unwrap().extend([
+            json!({"budget":"extended"}), json!({"budget":"deep"})
+        ]);
+        let summary = workflow_budget_summary(&value).unwrap();
+        assert!(summary.contains("63 min / 136 steps"));
+        assert!(summary.contains("not a cost estimate"));
+        value["phases"][1]["budget"] = json!("unknown");
+        assert!(workflow_budget_summary(&value).is_none());
+        value["phases"] = json!([]);
+        assert!(workflow_budget_summary(&value).is_none());
+    }
     #[::core::prelude::v1::test]
     fn targeted_advice_points_to_correctable_fields_without_disclosing_values() {
         let mut value=row(); value["phases"]=json!([]);

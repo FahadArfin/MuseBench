@@ -31,6 +31,7 @@ fn drain(cli: &mut LocalCli, owners: &Owners) -> bool {
                 live.workflow_pages.retain(|id, anchor| children.iter().any(|c|
                     &c.item_id == id && anchor.current(c)
                 ));
+                live.observed_history.observe(&children);
                 live.children = children;
                 live.departments.retain(|(parent,id),_|live.children.iter().any(|child|child.parent_session==*parent && child.item_id==*id));
                 let floors = view::child_overview::floors(live);

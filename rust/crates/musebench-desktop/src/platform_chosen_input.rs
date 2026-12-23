@@ -258,7 +258,7 @@ impl<P: OpenChoice> Chooser<P> {
     pub fn open(window: &mut Window, cx: &mut App) -> Result<Self, PlatformError> {
         Self::begin(PlatformRequest::PickOpen{purpose:P::PURPOSE,filters:P::filters()},window,cx)
     }
-    fn begin(request:PlatformRequest,window: &mut Window, cx: &mut App) -> Result<Self, PlatformError> {
+    pub(crate) fn begin(request:PlatformRequest,window: &mut Window, cx: &mut App) -> Result<Self, PlatformError> {
         let hwnd = match window.window_handle().map(|h| h.as_raw()) {
             Ok(RawWindowHandle::Win32(h)) => h.hwnd.get() as usize,
             _ => return Err(PlatformError::Unavailable),

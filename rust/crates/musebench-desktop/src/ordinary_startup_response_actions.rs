@@ -13,6 +13,8 @@ pub(super) mod reading;
 mod comparison;
 #[path = "ordinary_startup_message_copy.rs"]
 mod message_copy;
+#[path = "ordinary_reply_schema.rs"]
+mod schema;
 pub(super) use message_copy::recall_prompt;
 
 #[derive(Clone)]
@@ -51,6 +53,7 @@ pub(super) enum Action {
     Copy,
     Quote,
     DraftSkill,
+    ValidateSchema,
     Read,
     Like(bool),
 }
@@ -222,6 +225,12 @@ impl OrdinaryStartupView {
         if self.response_actions.pending() || self.history_tools.exporting {
             return;
         }
+        let schema_text = if matches!(action, Action::ValidateSchema) {
+            match cx.read_from_clipboard().and_then(|c| c.text()) {
+                Some(text) if text.len() <= schema::MAX_BYTES => Some(text),
+                _ => { self.status = "Copy a JSON schema of at most 256 KiB to the clipboard first.".into(); cx.notify(); return; }
+            }
+        } else { None };
         let user = msg.role == "user";
         let token = Arc::new(AtomicBool::new(false));
         let cancel = token.clone();
@@ -265,7 +274,9 @@ impl OrdinaryStartupView {
                         ).ok().flatten()
                     }.filter(|s| !s.is_empty())
                         .ok_or("This message changed or its complete text is unavailable.")?;
-                    if matches!(action, Action::DraftSkill) {
+                    if let Some(schema_text) = schema_text {
+                        Ok(ResultValue::Validation(schema::validate(&schema_text, &text)))
+                    } else if matches!(action, Action::DraftSkill) {
                         validate_skill_reply(&text)?;
                         let owner = SavedCustomize::open(profile, &project, Some(&task), deadline)
                             .map_err(|_| "Couldn’t verify this project for skill editing.")?;
@@ -312,6 +323,7 @@ impl OrdinaryStartupView {
                             }
                             .into();
                         }
+                        Ok(ResultValue::Validation(message)) => { v.status = message; }
                         Ok(ResultValue::Skill(text, owner)) => {
                             v.open_reply_skill(text, *owner, w, cx);
                         }
@@ -415,6 +427,11 @@ impl OrdinaryStartupView {
                 (!message.incomplete_response()).then_some(Action::Quote),
             ),
             (
+                "validate-schema",
+                "Validate JSON against clipboard schema",
+                (!message.incomplete_response()).then_some(Action::ValidateSchema),
+            ),
+            (
                 "read",
                 if reading {
                     "Stop reading"
@@ -457,6 +474,7 @@ impl OrdinaryStartupView {
                 "copy" => ShellIcon::Copy,
                 "quote" => ShellIcon::Quote,
                 "read" => ShellIcon::Volume2,
+                "validate-schema" => ShellIcon::FileDiff,
                 "draft-skill" => ShellIcon::PencilLine,
                 _ => ShellIcon::ThumbsUp,
             };
@@ -579,6 +597,7 @@ impl OrdinaryStartupView {
 }
 enum ResultValue {
     Text(String),
+    Validation(String),
     Skill(String, Box<SavedCustomize>),
     Like(bool, Option<Arc<SavedAppearance>>),
 }

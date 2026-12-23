@@ -357,6 +357,7 @@ pub(super) fn publish_mcp_settings(file: &File, replace: bool, backup: bool) -> 
 pub(super) fn publish_hook_presets(file:&File, replace:bool)->Result<(),AppearanceError>{rename_named(file,"hook-presets.json",replace)}
 pub(super) fn publish_skill_imports(file:&File, replace:bool)->Result<(),AppearanceError>{rename_named(file,"skill-imports.json",replace)}
 pub(super) fn publish_code_billing(file:&File,replace:bool)->Result<(),AppearanceError>{rename_named(file,"code-billing.bin",replace)}
+pub(super) fn publish_voice_budget(file:&File, replace:bool)->Result<(),AppearanceError>{rename_named(file,"voice-budget.json",replace)}
 pub(super) fn publish_mobile_devices(file:&File, replace:bool)->Result<(),AppearanceError>{rename_named(file,"mobile-devices.bin",replace)}
 pub(super) fn publish_local_profiles(file: &File, replace: bool) -> Result<(), AppearanceError> {
     rename_named(file, "native-personal-profiles.bin", replace)

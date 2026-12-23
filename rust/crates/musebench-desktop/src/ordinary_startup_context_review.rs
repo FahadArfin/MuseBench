@@ -265,6 +265,24 @@ impl OrdinaryStartupView {
         for (index,note) in context_review_notes(summary).into_iter().enumerate() {
             body = body.child(div().id(("ordinary.context.preview.note",index)).role(Role::Status).child(note));
         }
+        if let Some(events) = summary["compactionEvents"].as_array() {
+            body = body.child(div().id("ordinary.context.compactions").role(Role::Heading).child("Saved session compactions"))
+                .child("These are observed events for this session. The runtime does not provide the generated summary text for this preview.");
+            if events.is_empty() {
+                body = body.child("No saved compaction events for this session.");
+            }
+            for event in events {
+                let status = event["status"].as_str().unwrap_or("unknown");
+                let trigger = event["trigger"].as_str().unwrap_or("unknown");
+                let at = event["at"].as_str().unwrap_or("time unavailable");
+                let before = event["tokensBefore"].as_u64().map_or("unknown".into(), |n| n.to_string());
+                let after = event["tokensAfter"].as_u64().map_or("unknown".into(), |n| n.to_string());
+                body = body.child(format!("{trigger} · {status} · {at} · tokens {before} to {after}"));
+                if let Some(through) = event["summarizedThrough"].as_str() {
+                    body = body.child(format!("Summarized through: {through}"));
+                }
+            }
+        }
         let instructions = &summary["instructionSnapshot"];
         let instruction_hashes = &receipt["instructions"];
         let mut text_sources = std::collections::BTreeMap::<String, String>::new();

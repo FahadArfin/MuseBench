@@ -13,11 +13,12 @@ pub(in crate::ordinary_startup_view) struct Rail {
     scroll:ScrollHandle,
     revealed:Cell<Option<(usize,usize)>>,
     pins:Vec<String>,
+    comparing:Option<(Selection,String)>,
 }
 impl Rail {
     pub(in crate::ordinary_startup_view) fn new(cx:&mut Context<OrdinaryStartupView>)->Self {
         Self{focus:cx.focus_handle(),selected:None,last_top:None,hovered:None,dismiss:None,
-            scroll:ScrollHandle::new(),revealed:Cell::new(None),pins:Vec::new()}
+            scroll:ScrollHandle::new(),revealed:Cell::new(None),pins:Vec::new(),comparing:None}
     }
     pub(in crate::ordinary_startup_view) fn reset(&mut self) {
         self.selected=None;
@@ -26,6 +27,7 @@ impl Rail {
         self.last_top=None;
         self.revealed.set(None);
         self.pins.clear();
+        self.comparing=None;
         self.scroll=ScrollHandle::new();
     }
 }
@@ -202,7 +204,7 @@ impl OrdinaryStartupView {
                 self.prompt_rail.hovered=Some(id.to_owned());
                 cx.notify();
             }
-        } else if self.prompt_rail.hovered.as_deref()==Some(id) {
+        } else if self.prompt_rail.hovered.as_deref()==Some(id) && self.prompt_rail.comparing.is_none() {
             // Let the pointer cross the small gap between the tick and the card.
             self.prompt_rail.dismiss=Some(cx.spawn(async move|this,cx|{
                 cx.background_executor().timer(Duration::from_millis(140)).await;
@@ -231,7 +233,9 @@ impl OrdinaryStartupView {
         if self.prompt_rail.revealed.replace(key)!=key {
             self.prompt_rail.scroll.scroll_to_item(current);
         }
-        let hovered=self.prompt_rail.hovered.as_ref().and_then(|id| rows.iter().position(|&i|self.messages[i].id==*id));
+        let comparing=self.prompt_rail.comparing.as_ref().filter(|(o,_)|o==&owner)
+            .and_then(|(_,id)| rows.iter().position(|&i|self.messages[i].id==*id));
+        let hovered=comparing.or_else(||self.prompt_rail.hovered.as_ref().and_then(|id| rows.iter().position(|&i|self.messages[i].id==*id)));
         let focus=self.prompt_rail.focus.is_focused(w);
         let blocked=self.section!=Section::Code || self.workspace_read_pending() || self.gallery.open() || self.session_browser_open();
         let prompt=&self.messages[rows[current]];
@@ -310,6 +314,35 @@ impl OrdinaryStartupView {
                         .on_control_click(false,cx.listener(move|v,_,w,cx|{
                             cx.stop_propagation();v.jump_prompt(&response,true,w,cx);
                         })));
+                }
+                // Compare only retained text from this conversation. The current reply is
+                // tied to the latest loaded prompt, never to an unrelated assistant row.
+                let latest=rows.last().copied().and_then(|i|reply_for(&self.messages,i));
+                if n+1<rows.len() && reply.is_some() && latest.is_some() {
+                    let compare_target=target.clone();
+                    let is_comparing=comparing==Some(n);
+                    card=card.child(Button::new("ordinary.prompt.compare").ghost()
+                        .label(if is_comparing {"Close comparison"} else {"Compare with latest reply"})
+                        .on_activate(blocked,cx.listener(move|v,_,_,cx|{
+                            cx.stop_propagation();
+                            if v.selected.as_ref()!=Some(&compare_target.owner)
+                                || !v.messages.iter().any(|m|m.role=="user" && identity(m)==compare_target.prompt) {return;}
+                            v.prompt_rail.comparing=if is_comparing {None} else {Some((compare_target.owner.clone(),compare_target.prompt.0.clone()))};
+                            cx.notify();
+                        })));
+                    if is_comparing {
+                        let earlier=reply.unwrap();
+                        let current=&self.messages[latest.unwrap()];
+                        card=card.child(div().id("ordinary.prompt.comparison").role(Role::Group)
+                            .aria_label("Reply comparison, loaded excerpts")
+                            .max_h(px(250.)).overflow_y_scroll().flex().flex_col().gap_2()
+                            .child(div().text_size(px(11.)).text_color(cx.theme().muted_foreground)
+                                .child("Loaded excerpts · open a reply to read it in context"))
+                            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child("Earlier reply"))
+                            .child(div().text_size(px(13.)).child(excerpt(earlier,1200)))
+                            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child("Latest reply"))
+                            .child(div().text_size(px(13.)).child(excerpt(current,1200))));
+                    }
                 }
                 let branch=target.clone();
                 card=card.child(Button::new("ordinary.prompt.branch").ghost().label("Branch to new draft")

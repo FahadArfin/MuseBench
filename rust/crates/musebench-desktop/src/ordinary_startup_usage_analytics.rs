@@ -214,10 +214,14 @@ impl OrdinaryStartupView {
         match state.tab {
             BillingTab::Overview => {
                 panel = panel.child(self.payer_panel(busy, cx)).child(self.billing_account_panel(busy || self.settings_routes.payer.writing, cx));
-                let (calls,dictation)=self.voice_estimate_seconds();
-                panel=panel.child(div().mt_3().font_weight(FontWeight::SEMIBOLD).child("Voice API · This window"))
-                    .child(format!("Calls · {}s · ≈ ${:.4}     Streaming dictation · {}s · ≈ ${:.4}",calls,calls as f64*0.02/60.,dictation,dictation as f64*0.18/3600.))
-                    .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Local estimates for ended sessions, including call setup and silence. Separate from Muse Code. Rates checked Dec 2026."));
+                panel = panel.child(div().mt_3().font_weight(FontWeight::SEMIBOLD).child("Voice API · Profile estimate"));
+                panel = match self.saved.profile.voice_budget_status() {
+                    Ok(voice) => panel.child(format!("${:.4} estimated or reserved of ${} cap · Calls {}s · Dictation {}s{}",
+                        voice.committed_dollars, voice.cap_dollars, voice.call_seconds, voice.dictation_seconds,
+                        if voice.warning { " · 80% warning" } else { "" }))
+                        .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Lifetime local estimate, including active or interrupted reservations. Rates version 2026-12. Separate from subscription usage and provider charges.")),
+                    Err(error) => panel.child(error),
+                };
                 #[cfg(feature = "standalone")]
                 {
                     use crate::webview::billing::Destination;

@@ -346,8 +346,10 @@ impl OrdinaryProfile {
             .enable_all()
             .build()
             .map_err(|_| NETWORK)?;
-        rt.block_on(async {
-            let mut work = std::pin::pin!(self.voice_socket(&secret, control, &active));
+        let reservation = super::voice_budget::Reservation::new(self, super::voice_budget::Kind::Dictation, 601)?;
+        let mut submitted_bytes = 0u64;
+        let result = rt.block_on(async {
+            let mut work = std::pin::pin!(self.voice_socket(&secret, control, &active, &mut submitted_bytes));
             let start = Instant::now();
             while active() && start.elapsed() < Duration::from_secs(630) {
                 if let Ok(result) =
@@ -357,13 +359,19 @@ impl OrdinaryProfile {
                 }
             }
             Err(CANCEL)
-        })
+        });
+        // Mono 24 kHz PCM16. Count attempted sends, including an actual tail,
+        // as a dropped connection can leave delivery uncertain.
+        let seconds = submitted_bytes.div_ceil(48_000);
+        reservation.settle(seconds)?;
+        result
     }
     async fn voice_socket(
         &self,
         secret: &VoiceSecret,
         control: &LiveVoice,
         active: &dyn Fn() -> bool,
+        submitted_bytes: &mut u64,
     ) -> Result<String> {
         use tokio::time::timeout;
         let mut socket = timeout(Duration::from_secs(12), async {
@@ -421,6 +429,7 @@ impl OrdinaryProfile {
                         }
                         finish =
                             speech.meter(&pcm, &mut *control.frame.lock().map_err(|_| NETWORK)?);
+                        *submitted_bytes += pcm.len() as u64;
                         timeout(Duration::from_secs(2), socket.send(Message::binary(pcm)))
                             .await
                             .map_err(|_| NETWORK)?
@@ -434,7 +443,8 @@ impl OrdinaryProfile {
                             return Err(CANCEL);
                         }
                         if !tail.is_empty() && !control.paused.load(Ordering::Acquire) {
-                            timeout(Duration::from_secs(2), socket.send(Message::binary(tail)))
+                            *submitted_bytes += tail.len() as u64;
+                        timeout(Duration::from_secs(2), socket.send(Message::binary(tail)))
                                 .await
                                 .map_err(|_| NETWORK)?
                                 .map_err(|_| NETWORK)?;

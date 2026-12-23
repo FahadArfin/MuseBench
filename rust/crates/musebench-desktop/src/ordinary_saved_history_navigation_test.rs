@@ -31,7 +31,7 @@ fn saved_history_navigation_reopens_exact_utf16_parts_and_rejects_changed_rows()
     OrdinaryWorker::initialize_new_workspace(profile.clone()).unwrap();
     let seed = Command::new("node")
         .current_dir(&repo)
-        .arg("test/fixtures/native-cold-rich-history.mjs")
+        .arg("test/fixtures/native-history-navigation.mjs")
         .arg(path.join("source-data"))
         .arg(path.join("new-projects"))
         .output().unwrap();

@@ -6,6 +6,7 @@ struct CallPane {
     input: Entity<TextareaState>,
     revision: u64,
     config: CallSettings,
+    budget: Option<musebench_platform::ordinary_profile::VoiceBudgetStatus>,
     outputs: Vec<(u32, String)>,
     headphones: bool,
     control: VoiceArc<RealtimeCall>,
@@ -20,9 +21,6 @@ impl Drop for CallPane {
     }
 }
 impl OrdinaryStartupView {
-    pub(in crate::ordinary_startup_view) fn voice_estimate_seconds(&self)->(u64,u64) {
-        (self.composer.voice.call_seconds,self.composer.voice.dictation_seconds)
-    }
     fn start_conversation(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         self.reconcile_live_voice();
@@ -73,11 +71,6 @@ impl OrdinaryStartupView {
         cx.spawn_in(w, async move |this, cx| {
             let result = job.await;
             let _ = this.update_in(cx, |s, _, cx| {
-                s.composer.voice.call_seconds = s
-                    .composer
-                    .voice
-                    .call_seconds
-                    .saturating_add(control.seconds.load(Order::Acquire));
                 if let Some(p) = s
                     .composer
                     .voice
@@ -140,6 +133,7 @@ impl OrdinaryStartupView {
                                 language: "English",
                                 output: outputs[0].0,
                             },
+                            budget: s.saved.profile.voice_budget_status().ok(),
                             outputs,
                             headphones: false,
                             control: Default::default(),
@@ -186,6 +180,17 @@ impl OrdinaryStartupView {
                 cfg.minutes * 2,
                 cfg.idle
             )));
+        let fits_budget = p.budget.is_some_and(|budget|
+            budget.committed_dollars + cfg.minutes as f64 * 0.02 <= budget.cap_dollars as f64 + 1e-9);
+        if !p.running && !p.ended {
+            if !fits_budget {
+                body = body.child("Choose a shorter call or raise the profile cap in Settings > Voice.");
+            } else if let Some(budget) = p.budget {
+                if budget.committed_dollars + cfg.minutes as f64 * 0.02 >= budget.cap_dollars as f64 * 0.8 {
+                    body = body.child("This reservation reaches 80% of your profile budget.");
+                }
+            }
+        }
         let mut buttons = div().flex().items_center().flex_wrap().gap_2();
         if !p.running && !p.ended {
             body=body.child("Conversation only. No tools or approvals. Leaving the chat or switching apps ends the call.");
@@ -317,7 +322,7 @@ impl OrdinaryStartupView {
                         .primary()
                         .label("Connect")
                         .on_activate(
-                            !p.headphones,
+                            !p.headphones || !fits_budget,
                             cx.listener(|s, _, w, cx| s.start_conversation(w, cx)),
                         ),
                 );
@@ -339,6 +344,35 @@ impl OrdinaryStartupView {
             );
         }
         if p.ended && p.retain && !words.is_empty() {
+            if let Some(request) = p.control.last_request() {
+                let token = p.control.clone();
+                buttons = buttons.child(Button::new("voice.review.request")
+                    .label("Review last request in draft")
+                    .on_activate(false, cx.listener(move |s, _, w, cx| {
+                        s.reconcile_live_voice();
+                        let max = if s.session_browser_open() { 4000 } else { 16000 };
+                        let Some(call) = s.composer.voice.call.as_mut().filter(|v|
+                            v.ended && v.retain && VoiceArc::ptr_eq(&v.control, &token)
+                        ) else { return; };
+                        let input = call.input.clone();
+                        if input.update(cx, |i, cx| i.marked_text_range(w, cx).is_some()) {
+                            call.notice = "Finish typing before inserting.".into();
+                            cx.notify();
+                            return;
+                        }
+                        let mut text = input.read(cx).value().to_string();
+                        if !text.is_empty() { text.push_str("\n\n"); }
+                        text.push_str(&request);
+                        if text.encode_utf16().count() > max {
+                            call.notice = "Shorten the draft before inserting.".into();
+                        } else {
+                            s.composer.voice.call = None;
+                            input.update(cx, |i, cx| i.set_value(text, w, cx));
+                            input.read(cx).focus_handle(cx).focus(w, cx);
+                        }
+                        cx.notify();
+                    })));
+            }
             buttons = buttons.child(
                 Button::new("voice.copy.transcript")
                     .label("Copy transcript")

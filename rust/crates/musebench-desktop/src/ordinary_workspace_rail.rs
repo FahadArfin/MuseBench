@@ -134,7 +134,21 @@ impl OrdinaryStartupView {
             switch=switch.child(Button::new(id).ghost().p_0().w(px(cell)).h(px(26.)).rounded(px(7.))
                 .accessibility_label(label).tooltip(if ai {"Muse AI · Chat, ideas and goals"} else {"Muse Code · Projects and coding"})
                 .toggled(active).child(tab.child(icon))
-                .on_activate(busy,cx.listener(move|v,_,w,cx|v.switch_product(ai,w,cx))));
+                .on_activate(busy,cx.listener(move|v,_,w,cx| {
+                    #[cfg(feature="standalone")]
+                    if ai {
+                        let previous = v.section;
+                        if v.personal_switch_blocked() || shortcuts::native_composition() || v.navigation.outcome_unknown() || v.saved.inputs.worker().is_some() || !v.navigate_local_section(Section::Personal,w,cx) {return;}
+                        if !v.personal_product && matches!(previous, Section::Code | Section::Home | Section::Projects | Section::Sites | Section::Spaces) { v.code_return = previous; }
+                        v.personal_product = true;
+                        v.account_open = false;
+                        v.chat_focus = false;
+                        v.select_personal(musebench_core::personal::PersonalDestination::Bot,w,cx);
+                        cx.notify();
+                        return;
+                    }
+                    v.switch_product(ai,w,cx)
+                })));
         }
         switch
     }
@@ -175,8 +189,17 @@ impl OrdinaryStartupView {
                     }
                 })));
         }
-        nav=nav.child(div().mt_4().mb_1().px_2().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD)
-            .text_color(cx.theme().muted_foreground).child("Workspace"));
+        let expanded = self.workspace_expanded;
+        nav = nav.child(div().mt_3().child(
+            item("ordinary.workspace.disclosure", if expanded {ShellIcon::ChevronDown} else {ShellIcon::ChevronRight}, "Workspace")
+                .toggled(expanded)
+                .accessibility_label(if expanded {"Collapse workspace"} else {"Expand workspace"})
+                .on_activate(false, cx.listener(|v,_,_,cx| {
+                    v.workspace_expanded = !v.workspace_expanded;
+                    cx.notify();
+                }))
+        ));
+        if !expanded { return nav; }
         nav=nav.child(item("ordinary.studio",ShellIcon::ImagePlus,"Creative Studio").selected(self.section==Section::Work && self.studio.open)
             .on_activate(blocked,cx.listener(|v,_,w,cx|{if v.navigate_local_section(Section::Work,w,cx){v.studio.open=true;v.account_open=false;cx.notify();}})));
         for (section,id,icon,label) in [

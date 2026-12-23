@@ -137,9 +137,12 @@ impl OrdinaryProfile {
         if !live() {
             return Err(DISCARD);
         }
+        let seconds = ((audio.len().saturating_sub(44) as u64).div_ceil(u64::from(RATE) * 2)).max(1);
+        let reservation = super::voice_budget::Reservation::new(self, super::voice_budget::Kind::Dictation, seconds)?;
         phase.store(3, Ordering::Release);
-        let (_, turns) =
-            api::submit_voice(&roots, self, &connection, &id, &audio, live).map_err(|code| {
+        let submitted = api::submit_voice(&roots, self, &connection, &id, &audio, live);
+        reservation.settle(seconds)?;
+        let (_, turns) = submitted.map_err(|code| {
                 match code {
                     "AUTH_UNAVAILABLE" | "AUTH_REJECTED" => KEY,
                     "RATE_LIMIT" => "Muse Voice is rate limited. Try again later.",

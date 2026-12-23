@@ -69,6 +69,50 @@ type Key = (String, String);
 fn key(t: &ChildReadTarget) -> Key {
     (t.parent_session.clone(), t.item_id.clone())
 }
+// In-memory observations only: these are local receipt times, not provider event times.
+// Keep both the number of children and the number of snapshots per child bounded.
+#[derive(Default)]
+pub(in crate::ordinary_startup_view::local_cli) struct ObservedHistory {
+    rows: std::collections::BTreeMap<Key, ObservedChild>,
+}
+struct ObservedChild {
+    session: Option<String>,
+    snapshots: std::collections::VecDeque<ObservedSnapshot>,
+}
+struct ObservedSnapshot {
+    revision: u64,
+    state: String,
+    observed_epoch_seconds: Option<u64>,
+}
+impl ObservedHistory {
+    fn record(&mut self, id: Key, session: Option<String>, revision: u64, state: String, when: Option<u64>) {
+        if !self.rows.contains_key(&id) && self.rows.len() >= 100 { return; }
+        let child = self.rows.entry(id).or_insert_with(|| ObservedChild {
+            session: session.clone(), snapshots: std::collections::VecDeque::new(),
+        });
+        if child.session != session {
+            child.session = session;
+            child.snapshots.clear();
+        }
+        if child.snapshots.back().is_some_and(|s| s.revision == revision && s.state == state) { return; }
+        if child.snapshots.len() == 16 { child.snapshots.pop_front(); }
+        child.snapshots.push_back(ObservedSnapshot { revision, state, observed_epoch_seconds: when });
+    }
+    pub(in crate::ordinary_startup_view::local_cli) fn observe(&mut self, children: &[ChildReadTarget]) {
+        self.rows.retain(|id, _| children.iter().any(|t| t.role == "subagent" && key(t) == *id));
+        let when = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+        for child in children.iter().filter(|t| t.role == "subagent") {
+            self.record(key(child), child.child_session.clone(), child.revision, status(child).to_owned(), when);
+        }
+    }
+    fn recent(&self, target: &ChildReadTarget) -> Vec<String> {
+        self.rows.get(&key(target)).filter(|row| row.session == target.child_session)
+            .map(|row| row.snapshots.iter().rev().take(4).rev().map(|s| {
+                let time = s.observed_epoch_seconds.map_or_else(|| "local observation time unavailable".into(), |t| format!("observed locally at Unix time {t}s"));
+                format!("{} · revision {} · {time}", s.state, s.revision)
+            }).collect()).unwrap_or_default()
+    }
+}
 pub(in crate::ordinary_startup_view::local_cli) struct Floor {
     pub dept: usize,
     pub indices: Vec<usize>,
@@ -332,11 +376,21 @@ fn keystroke(seat: usize, up: bool) -> Div {
                 .child(worker(seat)),
         )
 }
+// Keep the room preview compact and make truncation visible. The full bounded
+// snapshot remains available through View chat.
+fn activity_summary(label: &str, text: &str, shortened: bool) -> String {
+    let mut chars = text.chars();
+    let preview: String = chars.by_ref().take(95).collect();
+    let suffix = if shortened || chars.next().is_some() { "\u{2026}" } else { "" };
+    format!("{label} \u{b7} {preview}{suffix}")
+}
 struct Member {
     id: Key,
     state: String,
     revision: u64,
     history: Vec<String>,
+    inspection_details: Vec<String>,
+    observed_history: Vec<String>,
 }
 fn color(state: &str) -> u32 {
     match state {
@@ -540,7 +594,16 @@ fn dashboard(
                 .font_weight(FontWeight::SEMIBOLD)
                 .child("Recent activity"),
         );
-    if m.history.is_empty() {
+    if !m.observed_history.is_empty() {
+        details = details.child(div().font_weight(FontWeight::SEMIBOLD).child("Locally observed state"));
+        for text in &m.observed_history {
+            details = details.child(div().text_color(rgb(0xb6b3d1)).child(text.clone()));
+        }
+    }
+    for text in &m.inspection_details {
+        details = details.child(div().text_color(rgb(0xb6b3d1)).child(text.clone()));
+    }
+    if m.history.is_empty() && m.inspection_details.is_empty() {
         details = details.child(
             div()
                 .text_color(rgb(0xb6b3d1))
@@ -618,28 +681,32 @@ pub(super) fn floor(
         .iter()
         .map(|&i| {
             let t = &live.children[i];
-            let history = live
-                .inspection
-                .as_ref()
-                .filter(|(id, rev, data)| {
-                    *id == t.item_id
-                        && *rev == t.revision
-                        && t.child_session.as_deref() == Some(&data.session_id)
-                        && data.available
-                })
+            let inspection = live.inspection.as_ref().filter(|(id, rev, data)| {
+                *id == t.item_id
+                    && *rev == t.revision
+                    && t.child_session.as_deref() == Some(&data.session_id)
+            });
+            let (history, inspection_details) = inspection
                 .map(|(_, _, data)| {
-                    let mut snapshots = Vec::new();
-                    if let Some([_, _, total]) = data.tokens {
-                        snapshots.push(format!("{total} tokens · at inspection"));
+                    let mut details = Vec::new();
+                    if let Some(model) = &data.model {
+                        details.push(format!("Model: {model}"));
                     }
-                    snapshots.extend(data.items.iter().rev().take(2).rev().map(|item| {
-                        format!(
-                            "{} · {}",
-                            item.tool.as_deref().unwrap_or(&item.kind),
-                            item.text.chars().take(95).collect::<String>()
-                        )
-                    }));
-                    snapshots
+                    if let Some(provider) = &data.provider {
+                        details.push(format!("Provider: {provider}"));
+                    }
+                    if let Some([prompt, output, total]) = data.tokens {
+                        details.push(format!("Tokens at inspection: {total} ({prompt} input, {output} output)"));
+                    }
+                    if !data.available {
+                        details.push(data.reason.clone().unwrap_or_else(|| "Activity unavailable.".into()));
+                    } else if data.omitted > 0 {
+                        details.push(format!("{} earlier activity items omitted from this bounded snapshot.", data.omitted));
+                    }
+                    let history = data.items.iter().rev().take(2).rev().map(|item| {
+                        activity_summary(item.tool.as_deref().unwrap_or(&item.kind), &item.text, item.shortened)
+                    }).collect();
+                    (history, details)
                 })
                 .unwrap_or_default();
             Member {
@@ -647,6 +714,8 @@ pub(super) fn floor(
                 state: status(t).into(),
                 revision: t.revision,
                 history,
+                inspection_details,
+                observed_history: live.observed_history.recent(t),
             }
         })
         .collect::<Vec<_>>();
@@ -679,6 +748,8 @@ impl OrdinaryStartupView {
             id: ("fixture".into(), format!("studio-review-{:02}", i + 1)),
             state: state.to_string(),
             revision: 4,
+            inspection_details: Vec::new(),
+            observed_history: Vec::new(),
             history: vec![
                 "Review the welcome screen at narrow widths.".into(),
                 "Checking the project picker and keyboard navigation.".into(),
@@ -713,6 +784,31 @@ impl OrdinaryStartupView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[::core::prelude::v1::test]
+    fn observed_history_is_bounded_deduplicated_and_resets_on_session_change() {
+        let mut history = ObservedHistory::default();
+        let id = ("parent".into(), "child".into());
+        for revision in 1..=20 {
+            history.record(id.clone(), Some("one".into()), revision, "Working".into(), Some(revision));
+        }
+        history.record(id.clone(), Some("one".into()), 20, "Working".into(), Some(30));
+        let rows = &history.rows[&id].snapshots;
+        assert_eq!(rows.len(), 16);
+        assert_eq!(rows.front().unwrap().revision, 5);
+        assert_eq!(rows.back().unwrap().observed_epoch_seconds, Some(20));
+        history.record(id.clone(), Some("two".into()), 21, "Done".into(), None);
+        assert_eq!(history.rows[&id].snapshots.len(), 1);
+        for n in 0..120 {
+            history.record(("parent".into(), n.to_string()), None, 1, "Working".into(), None);
+        }
+        assert_eq!(history.rows.len(), 100);
+    }
+    #[::core::prelude::v1::test]
+    fn activity_preview_marks_both_local_and_provider_truncation() {
+        assert_eq!(activity_summary("tool", "done", false), "tool \u{b7} done");
+        assert_eq!(activity_summary("tool", "done", true), "tool \u{b7} done\u{2026}");
+        assert!(activity_summary("event", &"\u{e9}".repeat(96), false).ends_with('\u{2026}'));
+    }
     #[::core::prelude::v1::test]
     fn hundred_agents_have_unique_desks() {
         let floors = partition_floors(&[(0..100).collect()]);

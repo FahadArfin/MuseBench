@@ -15,8 +15,6 @@ include!("ordinary_conversation.rs");
 pub(super) struct VoicePane {
     live: Option<VoiceDraft>,
     call:Option<CallPane>,
-    call_seconds:u64,
-    dictation_seconds:u64,
     setup: Option<VoiceSetup>,
     setup_notice: String,
     review: Option<SavedSpeechReview>,
@@ -47,7 +45,7 @@ impl VoicePane {
             }
         });
         Self {
-            live: None,call:None,call_seconds:0,dictation_seconds:0,
+            live: None,call:None,
             setup: None,
             setup_notice: String::new(),
             review: None,
@@ -331,6 +329,27 @@ impl OrdinaryStartupView {
             .aria_label("Voice and dictation").flex().flex_col().gap_3()
             .child(self.preference_status("ordinary.settings.voice.save",busy,cx))
             .child(self.voice_key_controls(busy,cx));
+        match self.saved.profile.voice_budget_status() {
+            Ok(status) => {
+                let warning = if status.warning { " · Warning: 80% of cap reserved or used" } else { "" };
+                panel = panel.child(div().flex().flex_col().gap_2().py_3().border_t_1().border_color(cx.theme().border)
+                    .child("Voice spending cap · per profile")
+                    .child(format!("${:.4} estimated or reserved of ${}{}", status.committed_dollars, status.cap_dollars, warning))
+                    .child(div().text_sm().text_color(muted).child("Lifetime local estimate, including active and interrupted reservations. Rates: calls $0.02/minute; dictation $0.18/hour (rate version 2026-12). Separate from subscription usage and provider charges."))
+                    .child(div().flex().flex_wrap().gap_2().children([0u32, 5, 10, 25, 100].into_iter().map(|amount| {
+                        Button::new(SharedString::from(format!("voice.budget.{amount}")))
+                            .label(if amount == 0 { "Pause paid voice".to_string() } else { format!("${amount} cap") })
+                            .selected(status.cap_dollars == amount)
+                            .on_activate(busy, cx.listener(move |view, _, _, cx| {
+                                view.composer.voice.setup_notice = match view.saved.profile.set_voice_budget_cap(amount) {
+                                    Ok(_) => "Voice budget updated".into(), Err(e) => e.into(),
+                                };
+                                cx.notify();
+                            }))
+                    }))));
+            }
+            Err(error) => panel = panel.child(div().id("voice.budget.error").role(Role::Status).child(error)),
+        }
         if let Some(review)=self.appearance.review.clone() {
             let enabled=review.value.windows_dictation;
             panel=panel.child(div().flex().flex_wrap().items_center().justify_between().gap_3().py_3()

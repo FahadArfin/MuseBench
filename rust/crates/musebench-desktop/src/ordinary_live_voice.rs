@@ -257,7 +257,6 @@ impl OrdinaryStartupView {
         cx.spawn_in(w, async move |this, cx| {
             let result = work.await;
             let _ = this.update_in(cx, |s, _, cx| {
-                s.composer.voice.dictation_seconds=s.composer.voice.dictation_seconds.saturating_add((token.snapshot().frames as u64)*80/1000);
                 if let Some(v) = s
                     .composer
                     .voice

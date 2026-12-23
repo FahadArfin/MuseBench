@@ -44,6 +44,33 @@ fn assemble_selected_context(
     )
 }
 
+// Only events belonging to the reviewed session are relevant to its context.
+// The protocol records metadata, not the generated summary text.
+fn reviewed_compactions(task: &Value, session: Option<&str>) -> Vec<Value> {
+    let Some(session) = session else { return Vec::new() };
+    task["contextCompactions"].as_array().into_iter().flatten()
+        .filter(|row| row["sessionId"].as_str() == Some(session))
+        .rev().take(30).map(|row| json!({
+            "status": row["status"], "trigger": row["trigger"], "at": row["at"],
+            "tokensBefore": row["tokensBefore"], "tokensAfter": row["tokensAfter"],
+            "summarizedThrough": row["summarizedThrough"]
+        })).collect()
+}
+
+#[cfg(test)]
+#[test]
+fn preview_compactions_are_session_scoped_and_do_not_expose_unrecorded_summary() {
+    let task = json!({"contextCompactions":[
+        {"sessionId":"a","status":"compacted","trigger":"auto","tokensBefore":100,"summary":"private"},
+        {"sessionId":"b","status":"failed"}
+    ]});
+    let rows = reviewed_compactions(&task, Some("a"));
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["tokensBefore"], 100);
+    assert!(rows[0].get("summary").is_none());
+    assert!(reviewed_compactions(&task, None).is_empty());
+}
+
 fn inspect_session_draft(
     db: &Connection,
     source: &Source,
@@ -76,6 +103,7 @@ fn inspect_session_draft(
     let mut summary = prepared.summary;
     summary["sourceAudit"] = prepared.source_audit;
     summary["mode"] = json!("chat");
+    summary["compactionEvents"] = json!(reviewed_compactions(task, session));
     let descriptors = media.images.as_array().ok_or(Unsupported)?;
     if descriptors.len() != images.wire.len() { return Err(Stale); }
     summary["images"] = Value::Array(descriptors.iter().map(|image| {

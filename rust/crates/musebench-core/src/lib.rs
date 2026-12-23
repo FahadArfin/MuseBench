@@ -33,6 +33,7 @@ pub mod run_notifications;
 pub mod personal_browser;
 pub mod personal_protocol;
 pub mod protocol;
+pub mod research;
 pub mod runtime_state;
 pub mod settings;
 pub mod settings_protocol;

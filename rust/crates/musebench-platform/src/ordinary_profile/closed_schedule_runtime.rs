@@ -288,6 +288,12 @@ impl SavedScheduleRuntime {
     pub fn stop(&self) {
         self.cancel.store(true, Ordering::Release);
     }
+    /// Fence future admission before requesting cancellation of the active run.
+    /// Call `pause` afterwards to persist and verify the paused state.
+    pub fn stop_and_fence(&self) {
+        self.paused.store(true, Ordering::Release);
+        self.cancel.store(true, Ordering::Release);
+    }
     fn checked(&self, db: &Connection) -> Result<(String, Value)> {
         let pair = current_row(&self.page, self.index, db)?;
         if counter(&pair.1, "revision")? != self.revision.load(Ordering::Acquire) {

@@ -2,6 +2,9 @@ use super::*;
 use history_viewport::{Bookmark, ReadingPosition};
 use musebench_platform::ordinary_profile::SavedQueue;
 
+#[path = "ordinary_research_export.rs"]
+mod research_export;
+
 // Only fold the exact pair written at task creation. Never fold an approval,
 // search hit, truncated notice or an attachment based on its role alone.
 fn setup_pair(first:&Message,second:&Message)->bool {
@@ -785,6 +788,63 @@ impl OrdinaryStartupView {
             .min_w_0()
             .gap_1()
             .child(content);
+        // Only extract from the complete, original message, never a shortened
+        // display projection. These are references, not verified citations.
+        if message.role == "assistant" && message.offset == 0 && !message.capture_truncated
+            && message.text_length == message.text.encode_utf16().count()
+            && message.display_text.as_ref().is_none_or(|display| display == &message.text)
+        {
+            let key = (self.selected.clone(), message.id.clone(), message.revision.clone());
+            let expanded = self.history_tools.research_open.as_ref() == Some(&key);
+            let mut actions = div().flex().items_center().gap_1().flex_wrap();
+            if message.text.contains("https://") || message.text.contains("http://") {
+                actions = actions.child(Button::new(SharedString::from(format!("ordinary.history.{id}.sources.toggle")))
+                    .ghost().compact().label(if expanded { "Hide sources" } else { "Sources" })
+                    .on_activate(false, cx.listener(move |this, _, _, cx| {
+                        if this.selected == key.0 {
+                            this.history_tools.research_open = (!expanded).then(|| key.clone());
+                            cx.notify();
+                        }
+                    })));
+            }
+            if expanded {
+                let links = musebench_core::research::source_links(&message.text);
+                if !links.is_empty() {
+                    let export = musebench_core::research::source_link_export(&links);
+                    let source_id = message.id.clone();
+                    let revision = message.revision.clone();
+                    let owner = self.selected.clone();
+                    let mut sources = div().flex().flex_col().gap_1().child("Source links in this message - unverified");
+                    for link in &links { sources = sources.child(div().child(link.clone())); }
+                    sources = sources.child(Button::new(SharedString::from(format!("ordinary.history.{id}.sources.copy")))
+                        .label("Copy source links")
+                        .accessibility_label("Copy unverified source links from this message")
+                        .on_activate(busy, cx.listener(move |this, _, w, cx| {
+                            if w.is_visible() && w.is_window_active() && this.selected == owner
+                                && this.selected == this.saved.sidebar.active
+                                && this.messages.iter().any(|m| m.id == source_id && m.revision == revision)
+                            {
+                                cx.write_to_clipboard(ClipboardItem::new_string(export.clone()));
+                                this.status = "Source links copied; they have not been verified.".into();
+                                cx.notify();
+                            }
+                        })));
+                    group = group.child(div().id(SharedString::from(format!("ordinary.history.{id}.sources")))
+                        .max_h(px(176.)).overflow_y_scroll().child(sources));
+                } else {
+                    group = group.child("No complete source links found.");
+                }
+            }
+            let export_id = message.id.clone();
+            let export_revision = message.revision.clone();
+            let export_text = message.text.clone();
+            actions = actions.child(Button::new(SharedString::from(format!("ordinary.history.{id}.research.save"))).ghost().compact()
+                .icon(ShellIcon::Save).accessibility_label("Save response and links").tooltip("Save response and links as Word-compatible RTF")
+                .on_activate(busy || self.history_tools.exporting, cx.listener(move |this, _, w, cx| {
+                    research_export::save(this, export_id.clone(), export_revision.clone(), export_text.clone(), w, cx);
+                })));
+            group = group.child(actions);
+        }
         if let Some(selected) = self.selected.as_ref().filter(|s| Some(*s) == self.saved.sidebar.active.as_ref()) {
             for link in &message.preview_links {
                 let target = selected.clone();

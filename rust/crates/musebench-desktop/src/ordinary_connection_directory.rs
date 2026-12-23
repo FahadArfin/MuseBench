@@ -188,8 +188,18 @@ impl OrdinaryStartupView {
             )
             .child(div().pt_3().font_weight(FontWeight::SEMIBOLD).child("Execution environments"))
             .child(div().text_sm().text_color(muted).child(if self.local_cli.connected_muse() {
-                "Muse Code · Session open. Check the chat for project access and pending approvals."
-            }else{"Muse Code · No open session. Open a project chat to check access."}))
-            .child(div().text_sm().text_color(muted).child("Google Cloud and Azure · No verified execution adapter. Project uploads disabled."))
+                "Local Muse Code · A session is open. Review its project access and pending approvals in Code."
+            }else{"Local Muse Code · No open session. Select a project chat to check the local CLI and review access."}))
+            .child(Button::new("settings.connections.local-review")
+                .label("Review local connection and project access")
+                .on_activate(busy || self.cli_target().is_none(), cx.listener(|v, _, w, cx| {
+                    if v.cli_target().is_some() && v.navigate_local_section(Section::Code, w, cx) {
+                        v.local_cli.show_connection();
+                        cx.notify();
+                    }
+                })))
+            .child(div().text_sm().text_color(muted).child("The Code panel offers a local CLI check, sign-in and billing diagnostics, and connection and disconnect reviews for the selected project."))
+            .child(div().text_sm().text_color(muted).child("Google Cloud · Unavailable: no verified execution adapter. Project scope, payer selection, uploads and revocation are not available here."))
+            .child(div().text_sm().text_color(muted).child("Azure · Unavailable: no verified execution adapter. Project scope, payer selection, uploads and revocation are not available here."))
     }
 }
