@@ -24,11 +24,13 @@ pub(super) struct Browse {
     favorites:BTreeSet<String>,
     comparison:Vec<String>,
     favorites_only:bool,
+    preset:Option<usize>,
     search:Option<(Entity<InputState>,Subscription)>,
     pub offset:usize,
 }
 #[derive(Clone)]
 pub(super) enum Action {
+    Recommend(usize),
     Search,
     SearchChanged,
     ClearSearch,
@@ -49,6 +51,7 @@ impl Browse {
         self.search=None;
         self.comparison.clear();
         self.favorites_only=false;
+        self.preset=None;
         self.offset=0;
     }
     pub(super) fn apply(&mut self,action:Action,models:&[Model],window:&mut Window,cx:&mut Context<OrdinaryStartupView>,
@@ -69,6 +72,10 @@ impl Browse {
     }
     fn apply_local(&mut self,action:Action,models:&[Model]){
         match action {
+            Action::Recommend(i)=>{
+                self.preset=if i<3 {Some(i)}else{None};
+                self.offset=0;
+            }
             Action::SearchChanged if self.search.is_some()=>self.offset=0,
             Action::ClearSearch=>{self.search=None;self.offset=0;}
             Action::FavoritesOnly=>{self.favorites_only=!self.favorites_only;self.offset=0;}
@@ -89,6 +96,7 @@ impl Browse {
                 if let (Some((index,_)),None)=(matches.next(),matches.next()){
                     self.search=None;
                     self.favorites_only=false;
+                    self.preset=None;
                     self.offset=index/page_size*page_size;
                 }
             }
@@ -103,10 +111,18 @@ impl Browse {
     }
     fn visible_query(&self,models:&[Model],query:&str)->Vec<usize>{
         let query=query.trim().to_lowercase();
-        models.iter().enumerate().filter(|(_,m)|{
+        let mut matches:Vec<usize>=models.iter().enumerate().filter(|(_,m)|{
             (!self.favorites_only || self.favorites.contains(&m.id)) &&
                 (query.is_empty() || m.id.to_lowercase().contains(&query) || m.label.to_lowercase().contains(&query))
-        }).map(|(i,_)|i).collect()
+        }).map(|(i,_)|i).collect();
+        if let Some(mode)=self.preset {
+            let preferred=["muse-ember","muse-spark","muse-wonder"][mode];
+            matches.sort_by_key(|&i|{
+                let m=&models[i];
+                (!m.id.starts_with(preferred), !m.is_default)
+            });
+        }
+        matches
     }
     pub(super) fn header<F>(&self,models:&[Model],prefix:&'static str,disabled:bool,
         page_size:usize,dispatch:F,cx:&mut Context<OrdinaryStartupView>)->Div
@@ -122,7 +138,20 @@ impl Browse {
         let offset=self.offset.min(visible.len().saturating_sub(1)/page_size*page_size);
         let count=visible.len();
         let missing=self.favorites.iter().filter(|id|!models.iter().any(|m|&m.id==*id)).count();
-        let mut body=div().flex().flex_col().gap_2()
+        let mut choices=div().flex().items_center().flex_wrap().gap_1().child("Auto pick");
+        for (i,label) in ["Economy","Balanced","Quality","Manual"].into_iter().enumerate(){
+            choices=choices.child(button(&format!("pick-{i}"),label,Action::Recommend(i),false,cx)
+                .toggled(self.preset.unwrap_or(3)==i));
+        }
+        let mut body=div().flex().flex_col().gap_2().child(choices);
+        if let (Some(mode),Some(&i))=(self.preset,visible.first()){
+            let family=["muse-ember","muse-spark","muse-wonder"][mode];
+            let hint=if models[i].id.starts_with(family) {
+                format!("Suggested · {}  ·  Select below to review",models[i].id)
+            } else {format!("{family} unavailable here · Showing alternatives")};
+            body=body.child(div().text_sm().child(hint));
+        }
+        body=body
             .child(div().flex().flex_wrap().gap_2()
                 .child(button("search","Search models",Action::Search,self.search.is_some(),cx))
                 .child(button("favorites",if self.favorites_only{"Show all models"}else{"Show session favorites"},Action::FavoritesOnly,false,cx))

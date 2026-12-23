@@ -473,6 +473,8 @@ impl OrdinaryStartupView {
                 .p_3()
                 .gap_2()
                 .child(row)
+                .when(frame.frames>0,|g|g.child(div().text_sm().text_color(cx.theme().muted_foreground)
+                    .child(format!("Voice API · ≈ ${:.4} · $0.18 per audio hour",frame.frames as f64*0.08*0.18/3600.))))
                 .child(
                     div()
                         .id("voice.transcript")

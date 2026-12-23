@@ -598,6 +598,8 @@ impl OrdinaryStartupView {
             panel = panel.child(div().id("ordinary.saved.cli.resume-notice").role(Role::Label)
                 .child("Resume child is unavailable. Reopen is a separate action and does not resume an existing run."));
         }
+        let office=live.office && live.children.iter().any(|t|t.role=="subagent");
+        let mut desks=div().flex().flex_wrap().gap_3();
         for (index, target) in live.children.iter().enumerate().skip(live.page * 8).take(8) {
             let id = target.item_id.clone();
             let rev = target.revision;
@@ -636,8 +638,21 @@ impl OrdinaryStartupView {
                 );
             }
             row = self.child_control_buttons(row, target, index, busy, cx);
-            panel = panel.child(row);
+            if office {
+                let color=if target.result_available {rgb(0x39bd98)}
+                    else if matches!(target.status.as_str(),"failed"|"error"){rgb(0xf08478)}
+                    else {rgb(0x649fff)};
+                let desk=div().flex().flex_col().items_center().gap_1()
+                    .child(div().w(px(56.)).h(px(30.)).rounded_md().p_1().bg(rgb(0x222943))
+                        .flex().flex_col().gap_1()
+                        .children([31.,20.,39.].map(|width|div().h(px(3.)).w(px(width)).rounded_full().bg(color))))
+                    .child(div().w(px(96.)).h(px(5.)).rounded_full().bg(color))
+                    .child(format!("Desk {:02}",index+1));
+                desks=desks.child(div().flex().flex_col().gap_2().p_3().w(px(302.)).max_w_full()
+                    .rounded_lg().border_1().border_color(color).child(desk).child(row));
+            } else {panel=panel.child(row);}
         }
+        if office { panel=panel.child(desks); }
         if live.page > 0 {
             panel = panel.child(
                 Button::new("ordinary.saved.cli.previous-children")

@@ -67,7 +67,15 @@ pub(super) fn overview(view: &OrdinaryStartupView, cx: &mut Context<OrdinaryStar
             panel = panel.child(format!("{label} {count}"));
         }
     }
-    Some(panel)
+    let office=live.office;
+    Some(panel.child(Button::new("ordinary.agent.layout")
+        .label(if office {"List view"} else {"Office view"})
+        .on_activate(false,cx.listener(|s,_,_,cx|{
+            let live=&mut s.local_cli.live;
+            live.office=!live.office;
+            cx.notify();
+        }))))
+
 }
 
 #[cfg(test)]
