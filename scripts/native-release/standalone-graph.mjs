@@ -18,7 +18,7 @@ const printHelperFlag = '--native-work-pdf-helper';
 const printBodyMarker = "const pages = Array.from(document.querySelectorAll('.page'));";
 const printSources = {
     [printModule]: '4403406920bd4b031b2401f01a543f3c5f3e483bb6944a2503f868b118381939',
-    [printCaller]: '796913c570ce79c527b5b4dc2075116f2f5b2417db2c313efac6005b3068ba4a',
+    [printCaller]: '3712aaba68ebeb4de3b0ed1c8cf4f868a7a486985c8acfb5b697d7f350dd2e14',
     [printLayout]: 'e5f2294ebc1c039934a6cb145738f68cc9f416f0f4d888110606110d2f7afef2',
     [printStream]: 'edb99f952c47d522df85a109e099bb33a2f9d58b34ed4362ba7dd1af4afd2a53',
 };
