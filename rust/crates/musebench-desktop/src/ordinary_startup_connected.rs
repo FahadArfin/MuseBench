@@ -61,6 +61,7 @@ pub(super) struct Live {
     children: Vec<ChildReadTarget>,
     page: usize,
     office: bool,
+    office_selection: Option<(String,String)>,
     models: Option<view::Catalog>,
     model_options: Option<Arc<musebench_platform::ordinary_profile::PrimaryModelOptions>>,
     model_choice: Option<String>,

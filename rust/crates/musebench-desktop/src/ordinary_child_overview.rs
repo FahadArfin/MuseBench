@@ -78,6 +78,51 @@ pub(super) fn overview(view: &OrdinaryStartupView, cx: &mut Context<OrdinaryStar
 
 }
 
+// Keep the existing eight-item provider pages. Only the six visible desks
+// occupy the illustration. Additional agents are selectable in the strip.
+pub(super) fn floor(view: &OrdinaryStartupView, cx: &mut Context<OrdinaryStartupView>) -> Option<(Div,usize)> {
+    use gpui_kit::{Image, ImageFormat, img};
+    use std::sync::OnceLock;
+    static ART: OnceLock<Arc<Image>> = OnceLock::new();
+    let live=&view.local_cli.live;
+    let agents=live.children.iter().enumerate().skip(live.page*8).take(8)
+        .filter(|(_,t)|t.role=="subagent").collect::<Vec<_>>();
+    let selected=agents.iter().find(|(_,t)|live.office_selection.as_ref()
+        .is_some_and(|(p,id)|p==&t.parent_session && id==&t.item_id))
+        .or_else(||agents.first())?.0;
+    let art=ART.get_or_init(||Arc::new(Image::from_bytes(ImageFormat::Png,
+        include_bytes!("agent-office.png").to_vec())));
+    let mut map=div().relative().w_full().aspect_ratio(4./3.).rounded_lg().overflow_hidden()
+        .child(img(art.clone()).absolute().size_full());
+    let mut seats=div().flex().flex_wrap().gap_1();
+    let anchors=[(0.40,0.36),(0.58,0.36),(0.30,0.545),(0.68,0.545),(0.30,0.80),(0.64,0.80)];
+    for (seat,(index,target)) in agents.into_iter().enumerate() {
+        let state=match group(target) {
+            Some(Group::Active)=>"Working",
+            Some(Group::Failed)=>"Failed",
+            Some(Group::Results)=>"Result",
+            _=>target.status.as_str(),
+        };
+        let button=|tag:&str,label:String,cx:&mut Context<OrdinaryStartupView>|{
+            let key=(target.parent_session.clone(),target.item_id.clone());
+            Button::new(SharedString::from(format!("agent.{tag}.{index}")))
+                .label(label).toggled(index==selected)
+                .accessibility_label(format!("Desk {} · {} · {}",index+1,target.item_id,state))
+                .on_activate(false,cx.listener(move |s,_,_,cx|{
+                    s.local_cli.live.office_selection=Some(key.clone());
+                    cx.notify();
+                }))
+        };
+        if let Some(&(x,y))=anchors.get(seat){
+            map=map.child(div().absolute().left(relative(x-0.09)).top(relative(y))
+                .w(relative(0.18)).flex().justify_center()
+                .child(button("pin",format!("{:02}",index+1),cx)));
+        }
+        seats=seats.child(button("seat",format!("{:02} · {state}",index+1),cx));
+    }
+    Some((div().w_full().max_w(px(790.)).flex().flex_col().gap_2().child(map).child(seats),selected))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

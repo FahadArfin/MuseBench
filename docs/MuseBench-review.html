@@ -1,7 +1,50 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>MuseBench · Product review</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#121419;color:#edf1fa;font:14px/1.5 "Segoe UI",sans-serif;--line:#2d323e;--blue:#79b6ff;--dim:#a1abbe}button,input,textarea,select{font:inherit;color:inherit;background:#252a34;border:1px solid transparent;border-radius:9px;padding:8px 13px;cursor:pointer}button:hover{background:#353e50}button:focus-visible{outline:2px solid var(--blue)}input,textarea{cursor:text;min-width:0}textarea{width:100%;resize:vertical;background:none;outline:none}aside{width:205px;position:fixed;inset:0 auto 0 0;background:#191c23;padding:18px 12px;border-right:1px solid var(--line);overflow:auto}aside button,.list button{background:none;width:100%;text-align:left;margin:2px 0}aside b{color:var(--blue);font-size:21px;padding:10px}aside i{display:inline-block;width:27px;font:18px "Segoe UI Symbol"}small,p,.dim{color:var(--dim)}small{display:block;font-size:12px;letter-spacing:.25px}aside small{margin:25px 12px 7px}.on{background:#203b60!important;color:#acd1ff}.primary{background:#166cde;color:white}.primary:hover{background:#257fea}main{margin-left:205px}header,.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}header{border-bottom:1px solid var(--line);padding:12px 3%;font-size:13px}.grow{flex:1}article{max-width:1450px;padding:24px 4%;margin:auto}h1{font-size:27px;letter-spacing:-.8px;margin:0 0 8px}h2{font-size:18px;margin:5px 0 12px}h3{margin:10px 0}.box,dialog{border:1px solid var(--line);background:#1a1e27;border-radius:16px;padding:19px;color:inherit}.split{display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:16px;margin-top:17px}.stage{position:relative;overflow:hidden;border-radius:15px;background:radial-gradient(ellipse at center,#332b54,#161928 75%);border:1px solid #363849}.stage svg{width:100%;display:block}.stage g[tabindex]{cursor:pointer}.stage g[tabindex]:hover{filter:brightness(1.3)}.line{padding:13px 0;border-bottom:1px solid var(--line)}.dot{color:#60e1c0}.tag{font-size:12px;background:#24313f;border-radius:14px;padding:4px 9px;color:#aad7ff}.hero{max-width:740px;margin:15vh auto 0;text-align:center}.composer{text-align:left;background:#22262f;border-radius:21px;padding:12px;margin:24px 0;border:1px solid #343946;box-shadow:0 16px 65px #0003}.composer button{background:#303540}.composer .call{background:white;color:#111;border-radius:50%;height:38px;width:38px;display:grid;place-content:center}.orb{width:128px;height:128px;border-radius:50%;margin:28px auto;background:radial-gradient(circle at 35% 25%,white,#90e7ff 14%,#208cff 39%,#6744ef 64%,#14283c 80%);box-shadow:0 0 86px #235fcd77;animation:breathe 3s ease-in-out infinite alternate}@keyframes breathe{to{transform:scale(1.08);filter:hue-rotate(26deg)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}dialog{width:min(480px,95vw);box-shadow:0 24px 100px #000a}dialog::backdrop{background:#050810a6}dialog button{margin:4px}dialog textarea{background:#12151b}.pin{position:absolute;z-index:5;background:#1671e6;border:2px solid white;transform:translate(-50%,-100%);border-radius:50% 50% 50% 0;padding:2px 8px}.aim *{cursor:crosshair!important}progress{width:100%;accent-color:#6eaaff}a{color:#86bcff}.strip{display:flex;gap:6px;overflow:auto;margin-top:12px}.strip button{min-width:90px;flex:1}.list button{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:14px}.list span{flex:1}.center{text-align:center}.danger{background:#ad3748}.pad{margin-top:18px}@media(max-width:1010px){.split{grid-template-columns:1fr}aside{width:166px;padding:12px 5px}main{margin-left:166px}aside button{padding:8px}article{padding:18px}}@media(max-width:650px){aside{position:static;width:auto;display:flex;overflow:auto;white-space:nowrap}aside small,aside b{display:none}main{margin:0}.hero{margin-top:5vh}}
-</style><aside id=nav></aside><main id=app></main><dialog id=modal></dialog>
+body:has(.office-grid){background:#10111a}
+body:has(.office-grid) article{max-width:1560px;padding:21px 2.5%}
+body:has(.office-grid) aside{background:#151621}
+.office-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(292px,24vw,370px);gap:18px;margin-top:18px;align-items:start}
+.roomMap,.inspector{border:1px solid #343448;background:#1b1c2b;border-radius:18px;overflow:hidden}
+.roomMap{background:#0b0c32}
+.studioMap{position:relative;aspect-ratio:4/3;background:url(../rust/crates/musebench-desktop/src/agent-office.png) center/100% 100%;width:100%}
+.viewport{overflow:auto;max-height:min(70vh,840px);scrollbar-width:thin;scrollbar-color:#454566 #171729}
+.station{position:absolute;transform:translate(-50%,-100%);padding:0;width:18%;height:23%;display:flex;align-items:flex-end;justify-content:center;background:none!important;border:none}
+.station span{display:flex;align-items:center;gap:7px;padding:4px 12px;border-radius:22px;font-size:clamp(11px,.9vw,14px);background:#121225ef;color:white;box-shadow:0 3px 10px #090617aa;border:1px solid #ffffff4a;transition:transform .16s;font-weight:600}
+.station:hover span,.station:focus-visible span{transform:translateY(-4px)}
+.station.chosen span{background:white;color:#111321;box-shadow:0 0 0 3px #97b9ff80,0 5px 18px #06061f}
+.indicator{width:8px;height:8px;border-radius:10px;background:var(--tone);flex:none;display:inline-block}
+.indicator.live{animation:pulse 2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px #5edab02e}}
+.inspector{padding:19px;background:linear-gradient(160deg,#23243a,#191a29 45%)}
+.inspector .row,.office-grid .row{gap:8px}
+.inspector h2{font-size:21px;margin:0 0 2px}
+.inspector h3{font-size:16px;font-weight:550}
+.inspector small{font-weight:500;color:#a8acc6}
+.inspector .line{border-color:#36384b;padding:17px 0}
+.inspector button,.rail button,.switcher button{background:#2a2b40;padding:6px 11px}
+.inspector button:hover,.rail button:hover,.switcher button:hover{background:#3b3e59}
+.inspector .primary{background:#396ee3}
+.inspector textarea{background:#131421;border:1px solid #373851;padding:11px;border-radius:11px;margin:13px 0 5px;min-height:64px}
+.inspector textarea:focus{border-color:#799dff}
+.portrait{flex:none;border-radius:50%;box-shadow:0 0 0 2px #8889ba60;background-image:url(../rust/crates/musebench-desktop/src/agent-office.png);background-size:800% auto}
+.rail{display:flex;align-items:center;gap:12px;padding:10px 14px;flex-wrap:wrap;background:#1a1b2b;border-top:1px solid #35364a;font-size:13px}
+.rail .stat{display:flex;align-items:center;gap:6px}
+.switcher{display:flex;gap:3px;background:#1a1b2a;border-radius:12px;padding:4px;border:1px solid #343448}
+.switcher button{background:none}
+.switcher .chosen{background:#393b56;color:#fff}
+.snapshot{padding:5px 0 4px 15px;margin:9px 0 0 4px;border-left:1px solid #474a67;position:relative}
+.snapshot:before{content:"";position:absolute;left:-4px;top:11px;width:7px;height:7px;background:var(--tone);border-radius:50%}
+.snapshot p{margin:6px 0 10px;color:#d6d7e9;font-size:13px}
+.snapshot code{font-size:12px;color:#afc4ff}
+.snapshot svg{width:100%;height:88px;object-fit:cover;border-radius:8px;background:#191d39}
+.office-grid .list{padding:9px;background:#191a27}
+.office-grid .list button{margin:0;padding:16px 12px}
+.office-grid .list .chosen{background:#383750}
+@media(min-width:1600px){.studioMap{max-width:calc(93vh);margin:auto}.viewport:has(.enlarged) .studioMap{max-width:none}}
+@media(max-width:1120px){body:has(.office-grid) aside b{font-size:18px;white-space:nowrap}body:has(.office-grid) aside{width:160px}body:has(.office-grid) main{margin-left:160px}.office-grid{gap:10px;grid-template-columns:minmax(0,1fr) 270px}.inspector{padding:13px}.station span{gap:4px;padding:3px 8px}}
+@media(max-width:960px){.office-grid{grid-template-columns:1fr}.inspector{display:grid;grid-template-columns:1fr 1fr;gap:10px}.inspector .line{border:0}}
+@media(max-width:650px){body:has(.office-grid) aside{width:auto}body:has(.office-grid) main{margin:0}.inspector{display:block}.station span{padding:2px 6px;font-size:10px}.rail{gap:8px}.rail .stat{font-size:11px}.studioMap{min-width:350px}.office-grid .list button{gap:6px;padding:12px 6px}}</style><aside id=nav></aside><main id=app></main><dialog id=modal></dialog>
 <script>
 const $=s=>document.getElementById(s),app=$('app'),modal=$('modal'),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const pages=['Chat','Agent room','Studio','Research','Timeline','Workflows','Context','Usage','Connections'], icons=['◯','⌘','◩','◎','⑂','⌬','▤','◴','⚙']
@@ -15,26 +58,36 @@ function draw(){
 $('nav').innerHTML='<b>∞ Muse Code</b><small>PROJECT</small>'+pages.map((p,i)=>(i==2?'<small>WORKSPACE</small>':i==7?'<small>SETTINGS</small>':'')+btn('<i>'+icons[i]+'</i>'+p,'go('+i+')',i==page?'on':'')).join('')+'<small>LOCAL REVIEW<br>Sample data only<br>No API calls or audio</small>'
 app.innerHTML='<header><strong>Harbor / '+pages[page]+'</strong><span class=grow></span><span class=tag>Interactive concept</span>'+btn(aim?'Click a spot':'＋ Comment','aim=!aim;draw()',aim?'primary':'')+btn('Notes · '+notes.length,'review()')+'</header><article>'+[chat,room,studio,research,timeline,workflow,context,usage,connections][page]()+'</article>'
 document.body.classList.toggle('aim',aim)
+if(page==1&&office&&zoom>1){
+let v=document.querySelector('.viewport')
+v.scrollLeft=v.scrollWidth*desks[selected][0]/100-v.clientWidth/2
+v.scrollTop=v.scrollHeight*desks[selected][1]/100-v.clientHeight*.6
+}
 let panel=document.querySelector('article');panel.style.position='relative'
 notes.forEach((n,i)=>{if(n.screen!=pages[page]||!n.rx||(page==1&&n.office!=office)||(page==2&&n.kind!=kinds[kind])||(page==0&&n.call!=call))return;let b=document.createElement('button');b.className='pin';b.style.left=n.rx*100+'%';b.style.top=n.ry*100+'%';b.textContent=i+1;b.title=n.comment;b.onclick=review;panel.append(b)})
 }
+const desks=[[40,40,40,23],[58,41,58,24],[30,57,30,42],[68,57,68,42],[30,84,30,66],[64,84,64,65]]
+const histories=['Assigned environment, lighting and motion passes.','Blocked out the pier and dock geometry.','Sampled the reference sky at blue hour.','Placed the opening shot on the timeline.','Compared the available asset formats.','Checked the scene against the render budget.']
+let messages=[]
+function tone(i){return ({Working:'#54dbaf',Approval:'#ffbc68',Paused:'#ccb0ff',Done:'#89abff'})[status[i]]}
+function dot(i){return '<i class="indicator '+(status[i]=='Working'?'live':'')+'" style="--tone:'+tone(i)+'"></i>'}
+function avatar(i,size){let [,,x,y]=desks[i];return '<div class=portrait style="width:'+size+'px;height:'+size+'px;background-position:'+((x-6.25)/.875)+'% '+((y-8.333)/.83333)+'%"></div>'}
+function pick(i){selected=(i+6)%6;draw()}
+function scaleOffice(n){zoom=Math.min(1.8,Math.max(1,Math.round((zoom+n)*10)/10));draw()}
 function officeArt(){
-let s='<svg viewBox="0 0 800 612" style="transform:scale('+zoom+')"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#5046b1"/><stop offset=".65" stop-color="#ea92b5"/><stop offset="1" stop-color="#ffcb96"/></linearGradient><pattern id="grid" width="100" height="50" patternUnits="userSpaceOnUse"><path d="M0 25L50 0L100 25L50 50Z" fill="#575878" stroke="#68688a"/></pattern></defs><path fill="#28273d" d="M20 360L400 170L780 360V381L400 571L20 381Z"/><path fill="url(#grid)" d="M20 360L400 170L780 360L400 550Z"/>'
-for(let a of [1,-1]){
-s+='<g transform="translate(400 38) scale('+a+' 1) skewY(26.565)"><rect width="380" height="132" fill="#8481aa" stroke="#c9c7ff" stroke-width="5"/><rect x="8" y="9" width="364" height="102" fill="url(#sky)"/>'
-for(let i=0;i<30;i++){let h=15+(i*37%54);s+='<rect x="'+(9+i*12)+'" y="'+(111-h)+'" width="13" height="'+h+'" fill="#393862"/><rect x="'+(12+i*12)+'" y="'+(117-h)+'" width="4" height="5" fill="#ffc89c"/>'}
-for(let i=0;i<6;i++)s+='<rect x="'+(i*72+7)+'" y="6" width="6" height="108" fill="#232342"/>'
-s+='</g>'}
-for(let x of [97,704,399]){let y=x==399?205:348;s+='<g transform="translate('+x+' '+y+')"><path d="M-16 -22H16L12 5H-12Z" fill="#ccbddb"/><path d="M0 -21Q-47 -83 -5 -40Q-4 -112 7 -45Q49 -87 3 -21Z" fill="#5be0b6"/></g>'}
-agents.forEach(([name,,,,,color],i)=>{
-let [x,y]=[[310,265],[501,265],[199,343],[602,343],[320,427],[486,427]][i]
-let skin=['#efb997','#a26a53','#f3ceb1','#b77b59','#eaaa80','#805844'][i]
-s+='<g tabindex="0" role="button" aria-label="'+name+'" onclick="pick('+i+')" onkeydown="if(event.key===\'Enter\')pick('+i+')" transform="translate('+x+' '+y+')"><ellipse cy="15" rx="79" ry="28" fill="#1c173d66" stroke="'+(selected==i?'#b3deff':'none')+'" stroke-width="3"/><g transform="scale('+(i%2?-1:1)+' 1)" stroke="#282345" stroke-width="3" stroke-linejoin="round"><path d="M-53 4V-38H59V0M14 25V-12" fill="none"/><path d="M-66 -35L-10 -63L73 -27L17 3Z" fill="#bcb9e4"/><path d="M-66 -35V-27L17 11L73 -19V-27L17 3Z" fill="#8682ae"/><path d="M27 -29V-50M15 -24L39 -35" /><path d="M5 -55V-89L56 -67V-32Z" fill="#151932"/><path d="M12 -74l31 13m-31 -5l17 7m-11 1l27 11" stroke="'+color+'"/><path d="M-49 -5V-41Q-25 -62 -9 -35L9 -23L4 -15L-14 -20V0Z" fill="'+color+'"/><rect x="-48" y="-79" width="38" height="38" rx="13" fill="'+skin+'"/><path d="M-50 -52V-78L-41 -88H-17L-6 -74L-26 -76L-34 -58Z" fill="#39314a"/><path d="M-18 -65v6m-9 -6v6"/><path d="M-46 -55V-69Q-34 -100 -10 -74" fill="none" stroke="'+color+'" stroke-width="5"/><rect x="-51" y="-68" width="14" height="19" rx="5" fill="'+color+'"/><path d="M-45 12v14m-18 4l18 -6l20 6"/><rect x="-68" y="-33" width="42" height="46" rx="11" fill="#393657"/></g><rect x="-43" y="34" width="86" height="27" rx="13" fill="'+(selected==i?'#e7f2ff':'#19192f')+'"/><circle cx="-28" cy="48" r="5" fill="'+tone(i)+'"/><text x="6" y="53" text-anchor="middle" font-weight="600" fill="'+(selected==i?'#15192a':'white')+'">'+name+'</text></g>'})
-return s+'</svg>'}
-function tone(i){return status[i]=='Working'?'#4bcfa9':status[i]=='Done'?'#82adff':'#ffb866'}
-function pick(i){selected=i;draw()}
-function room(){let a=agents[selected];return '<div class=row><h1 class=grow>Agent room</h1>'+btn('Office','office=true;draw()',office?'on':'')+btn('Developer list','office=false;draw()',!office?'on':'')+'</div><small>Harbor launch · 6 agents · '+status.filter(x=>x=='Working').length+' working · '+status.filter(x=>x=='Approval').length+' need review</small><div class=split><div><div class=stage>'+(office?officeArt():'<div class=list>'+agents.map((v,i)=>btn('<b style="color:'+v[5]+'">'+v[0]+'</b><span>'+v[2]+'<small>'+v[4]+'</small></span>'+status[i],'pick('+i+')',selected==i?'on':'')).join('')+'</div>')+'</div>'+(office?'<div class="row pad"><small class=grow>Select a desk to inspect its work</small>'+btn('−','zoom=Math.max(.8,zoom-.1);draw()')+btn(Math.round(zoom*100)+'%','zoom=1;draw()')+btn('+','zoom=Math.min(1.25,zoom+.1);draw()')+'</div>':'')+'</div><div class=box><small>DESK 0'+(selected+1)+' · '+a[1]+'</small><h1>'+a[0]+'</h1><span style="color:'+tone(selected)+'">● '+status[selected]+'</span><div class=line><small>Assignment</small><h3>'+a[2]+'</h3></div><div class=line><small>Latest snapshot · 14:32</small><p>'+a[3]+'</p><code>'+a[4]+'</code></div><p>'+esc(steers[selected]||'')+'</p>'+(status[selected]=='Done'?btn('Review output','go('+ (selected==4?3:2)+')'):'<textarea id=steer placeholder="Give '+a[0]+' direction…" class=box></textarea><div class="row pad">'+btn('Steer','direct()','primary')+btn(status[selected]=='Paused'?'Resume':status[selected]=='Approval'?'Approve':'Pause','change()')+'</div>')+'</div></div>'}
-function direct(){if($('steer').value.trim()){steers[selected]='Direction · '+$('steer').value;draw()}}
+return '<div class=viewport><div class="studioMap '+(zoom>1?'enlarged':'')+'" style="width:'+(zoom*100)+'%">'+agents.map(([name],i)=>
+'<button class="station '+(selected==i?'chosen':'')+'" style="left:'+desks[i][0]+'%;top:'+desks[i][1]+'%" onclick="pick('+i+')" aria-label="'+name+' · '+status[i]+'" aria-pressed="'+(i==selected)+'"><span>'+dot(i)+name+'</span></button>').join('')+'</div></div>'}
+function room(){
+let i=selected,a=agents[i],done=status[i]=='Done'
+let title='<div class=row><div class=grow><h1 style="margin:0">Agent room</h1><small>Harbor launch &nbsp; / &nbsp; 6 agents</small></div><div class=switcher>'+btn('Office','office=true;draw()',office?'chosen':'')+btn('Developer list','office=false;draw()',office?'':'chosen')+'</div></div>'
+let list='<div class=list>'+agents.map((v,j)=>btn(avatar(j,42)+'<span><b>'+v[0]+'</b><small>'+v[2]+'</small></span>'+dot(j)+status[j],'pick('+j+')',j==i?'chosen':'')).join('')+'</div>'
+let rail='<div class=rail>'+[...new Set(status)].map(s=>'<span class=stat>'+dot(status.indexOf(s))+status.filter(x=>x==s).length+' '+(s=='Approval'?'for review':s.toLowerCase())+'</span>').join('')+'<span class=grow></span>'+(office?btn('−','scaleOffice(-.2)')+btn(Math.round(zoom*100)+'%','scaleOffice(-1)')+btn('+','scaleOffice(.2)'):'')+'</div>'
+let identity='<div><div class=row><b class=grow>Agent details</b>'+btn('‹','pick(selected-1)')+btn('›','pick(selected+1)')+'</div><div class="row line">'+avatar(i,60)+'<div style="padding-left:6px"><h2>'+a[0]+'</h2><small>'+dot(i)+' '+status[i]+' &nbsp; · &nbsp; Desk 0'+(i+1)+'</small></div></div><div class=line><small>'+a[1]+' &nbsp; / &nbsp; Assignment</small><h3>'+a[2]+'</h3></div></div>'
+let preview=art().replace('<svg ','<svg preserveAspectRatio="xMidYMid slice" ')
+let history='<div class=line><b>Work snapshots</b><div class=snapshot style="--tone:'+tone(i)+'"><small>14:32 &nbsp; · &nbsp; <code>'+a[4]+'</code></small><p>'+a[3]+'</p>'+([0,1,2,3].includes(i)?preview:'')+'</div><div class=snapshot style="--tone:#7d819e"><small>14:17</small><p>'+histories[i]+'</p></div></div>'
+let controls=done?'<div class=pad>'+btn('Review output ↗','go('+(i==4?3:2)+')')+'</div>':'<div><textarea id=steer rows=2 oninput="messages[selected]=this.value" placeholder="Give '+a[0]+' direction…">'+esc(messages[i]||'')+'</textarea><div class=row>'+btn('Steer ↗','direct()','primary')+btn(status[i]=='Paused'?'Resume':status[i]=='Approval'?'Approve':'Pause','change()')+'</div></div>'
+return title+'<div class=office-grid><div class=roomMap>'+(office?officeArt():list)+rail+'</div><div class=inspector>'+identity+history+'<div>'+(steers[i]?'<p style="overflow-wrap:anywhere">'+esc(steers[i])+'</p>':'')+controls+'</div></div></div>'}
+function direct(){if($('steer').value.trim()){steers[selected]='Direction · '+$('steer').value;messages[selected]='';draw()}}
 function change(){status[selected]=status[selected]=='Working'?'Paused':'Working';draw()}
 function chat(){return '<div class=hero>'+(call?'<div class=orb></div><h1>'+(mute?'Muted':'Listening · demo')+'</h1><p>You · How is the launch going?</p>Muse · Nova needs your approval for the evening sky.<div class="row pad" style="justify-content:center">'+btn(mute?'Unmute':'Mute','mute=!mute;draw()')+btn('View Nova','call=false;selected=2;go(1)')+btn('End call','call=false;draw()','danger')+'</div><p>Voice API · '+cap+' min limit · up to $'+(cap*.02).toFixed(2)+'</p>':'<div style="color:#469cff;font:76px Arial">∞</div><h1>What shall we build?</h1>')+'<div class=composer><textarea id=draft rows=3 oninput="draft=this.value" placeholder="Message Muse in Harbor…">'+esc(draft)+'</textarea><div class=row>'+btn('＋ Studio','go(2)')+'<span class=grow></span>'+btn('Auto · '+mode+' ⌄','models()')+btn('🎙︎','dictate()')+btn(call?'■':'▂▅▇▃','talk()','call')+'</div></div><small>Mic · Dictate a draft &nbsp; / &nbsp; Waveform · Start a conversation</small></div>'}
 function dictate(){draft+=(draft?' ':'')+'Ask Nova to keep the sky a little warmer.';draw()}
