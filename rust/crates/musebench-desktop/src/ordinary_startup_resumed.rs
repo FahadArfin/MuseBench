@@ -65,7 +65,7 @@ impl OrdinaryStartupView {
                 written,
                 source.owned_active_turn_id().map(str::to_owned),
                 source.needs_recovery(),
-                update.status(),
+                update.status(), update,
             ))
         });
         cx.spawn(async move|this,cx|{
@@ -77,10 +77,11 @@ impl OrdinaryStartupView {
                 }
                 cli.running=false;
                 match result {
-                    Ok((written,active,recovery,status))=>{
+                    Ok((written,active,recovery,status,update))=>{
                         if let Some(o)=&mut cli.live.owners{o.owned_turn=active;o.needs_recovery=recovery;}
                         if written {
                             cli.live.history_dirty=true;if terminal{cli.notice=format!("Saved restored turn outcome: {status}."); if let Some(text)=note {cli.notice.push(' ');cli.notice.push_str(text);}}
+                            cli.live.dispatch.update(&root, version, update.activity_clipped(), update.visible_commands());
                             v.saved_tools_changed(&target,&root,version,cx);
                         }
                     }

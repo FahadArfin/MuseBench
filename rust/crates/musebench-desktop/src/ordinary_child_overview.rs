@@ -1,4 +1,5 @@
 use super::*;
+include!("ordinary_chat_dispatch.rs");
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Group {

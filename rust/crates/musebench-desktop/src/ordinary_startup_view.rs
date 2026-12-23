@@ -1530,7 +1530,7 @@ impl OrdinaryStartupView {
                     history=history.child(Button::new("ordinary.history.newer").label("Load newer messages").on_activate(busy,cx.listener(|this,_,w,cx|this.newer_saved_history(w,cx))));
                 }
                 let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if self.appearance.wide(){1080.}else{800.}))
-                    .flex().flex_col().child(history).children((!self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.restricted_response_preview(cx))
+                    .flex().flex_col().child(history).children(self.chat_dispatch(window, cx)).children((!self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.restricted_response_preview(cx))
                     .child(self.render_composer(busy,window,cx));
                 let timeline=if focused {None} else {self.prompt_timeline(window,cx)};
                 let inset=if timeline.is_some(){px(34.)}else{px(0.)};

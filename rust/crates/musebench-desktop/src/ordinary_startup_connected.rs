@@ -59,6 +59,7 @@ pub(super) struct Live {
     owners: Option<Owners>,
     _grant: Option<MuseImagePicker>,
     children: Vec<ChildReadTarget>,
+    dispatch: view::child_overview::Dispatch,
     observed_history: view::child_overview::ObservedHistory,
     page: usize,
     office: bool,

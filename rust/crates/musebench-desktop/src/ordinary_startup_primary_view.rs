@@ -728,6 +728,11 @@ impl OrdinaryStartupView {
                     return;
                 };
                 let committed=result.is_ok();
+                if let Some(update) = event.as_ref().filter(|_| committed) {
+                    if let Some(root) = update.turn_id() {
+                        cli.live.dispatch.update(root, update.tool_activity_version(), update.activity_clipped(), update.visible_commands());
+                    }
+                }
                 match result{
                     Ok((turn,recovery))=>{
                         if let Some(o)=&mut cli.live.owners{o.owned_turn=turn;o.needs_recovery=recovery;}

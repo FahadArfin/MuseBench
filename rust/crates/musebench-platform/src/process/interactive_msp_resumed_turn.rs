@@ -63,6 +63,11 @@ impl InteractiveResumedUpdate {
     }
     /// Changes only when the projected tool activity for this root changes.
     pub fn tool_activity_version(&self)->u64 {self.tools.version}
+    /// Only the existing bounded public projection, never raw tool arguments.
+    pub fn visible_commands(&self) -> impl Iterator<Item = &Value> {
+        self.tools.rows().filter(|row| row["title"] == "Run command")
+    }
+    pub fn activity_clipped(&self) -> bool { self.tools.truncated }
     pub(crate) fn tool_rows(&self)->impl Iterator<Item=&Value>{self.tools.rows()}
     pub(crate) fn tools_truncated(&self)->bool{self.tools.truncated}
     pub fn assistant_items(&self) -> &[(String, String)] {
