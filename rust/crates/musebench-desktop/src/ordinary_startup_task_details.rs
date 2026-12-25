@@ -254,7 +254,7 @@ impl OrdinaryStartupView {
                     v.read_saved_details(generation, index, section, 0, None, cx);
                 }
             })))
-            .child(Button::new("ordinary.details.close").label("Close details")
+            .child(Button::new("ordinary.details.close").label("Less detail")
                 .on_activate(false, cx.listener(move |v, _, _, cx| {
                     if v.overview.generation == generation && v.overview.details_serial == serial {
                         v.overview.details = None;
@@ -265,10 +265,11 @@ impl OrdinaryStartupView {
         let mut panel = div().id("ordinary.overview.task-details").role(Role::Group)
             .aria_label("Saved chat details").flex_shrink_0().flex().flex_col().gap_2().p_3()
             .child(controls)
-            .child(if details.reveal.is_some() { "Only the requested saved field is shown below. Current connection, permissions and shell access are unverified." } else { "This view shows saved metadata; saved request, plan and criteria remain hidden until you reveal one. Current connection, permissions and shell access are unverified." });
+            .child(div().text_sm().text_color(cx.theme().muted_foreground)
+                .child("Saved snapshot. Live access and permissions are unverified."));
         let Some(page) = &details.page else {
             return panel.child(if details.pending { "Loading saved details…" } else {
-                "Refresh the overview and reopen this chat’s details. If they remain unavailable, the record may exceed the size limit or require a newer reader."
+                "Reopen the project and check this chat’s details. If they remain unavailable, the record may exceed the size limit or require a newer reader."
             });
         };
         for fact in &page.facts {

@@ -41,7 +41,7 @@ pub(super) struct Overview {
     generation: u64,
     page: Option<Page>,
     archived: bool,
-    side_request: bool,
+    info_index: Option<usize>,
     pending: bool,
     scripts: bool,
     show_path: bool,
@@ -150,6 +150,18 @@ impl OrdinaryStartupView {
             .is_none_or(|b| b.project==row.project_id && b.task==row.id))
     }
 
+    fn submit_project_draft(&mut self, generation: u64, w: &mut Window, cx: &mut Context<Self>) {
+        if !self.current_hub(generation) || self.overview.tab != HubTab::Chats
+            || self.overview.archived || self.chat_selection_busy() || self.navigation.reviewing_navigation()
+            || shortcuts::native_composition() { return; }
+        let project = &self.overview.project;
+        let Some((input, _)) = self.overview.drafts.get(project) else { return; };
+        if input.update(cx, |field, cx| field.marked_text_range(w, cx).is_some()) { return; }
+        let text = input.read(cx).value().trim().to_owned();
+        if text.is_empty() || text.contains('\0') || text.encode_utf16().count() > 12000 { return; }
+        self.navigate_saved(navigation::Action::ProjectDraft(project.clone(), text), w, cx);
+    }
+
     fn start_hub_request(&mut self, lead:Option<&chat_library::Row>, text:String, w:&mut Window, cx:&mut Context<Self>) {
         if self.chat_selection_busy() || self.navigation.reviewing_navigation()
             || text.is_empty() || !self.hub_request_matches(&self.overview.project,&text,cx) {return;}
@@ -194,7 +206,6 @@ impl OrdinaryStartupView {
             });
             self.overview.drafts.insert(project.clone(), (editor, watch));
         }
-        if self.overview.project!=project {self.overview.side_request=false;}
         self.overview.project=project;
         self.overview.show_path=false;
         self.overview.handoff=None;
@@ -208,6 +219,7 @@ impl OrdinaryStartupView {
         self.overview.archived=archived;
         self.overview.pending=true;
         self.overview.page=None;
+        self.overview.info_index=None;
         self.overview.details=None;
         let project=self.overview.project.clone();
         let profile=self.saved.profile.clone();
@@ -257,19 +269,11 @@ impl OrdinaryStartupView {
             .child(div().flex().items_center().justify_between()
                 .child(Button::new("ordinary.overview.projects").ghost().icon(ShellIcon::ChevronLeft).label("All projects")
                     .on_activate(self.busy(),cx.listener(|v,_,w,cx|{v.show_sidebar_projects(w,cx);})))
-                .child(Button::new("ordinary.overview.refresh").ghost().icon(ShellIcon::RefreshCw)
-                    .tooltip("Refresh project").accessibility_label("Refresh overview")
-                    .on_activate(busy,cx.listener(move |v,_,_,cx|{
-                        if v.section==Section::Overview && v.overview.generation==generation {v.read_overview(archived,0,None,cx);}
-                    }))));
+            );
         let Some(page)=&data.page else {
-            return panel.child(if data.pending {"Loading project…"} else {"The project changed or is unavailable. Refresh to read it again."});
+            return panel.child(if data.pending {"Loading project…"} else {"Reopen this project from the sidebar to try again."});
         };
         let name=page.name.strip_suffix(" · tutorial").unwrap_or(&page.name).to_owned();
-        let id=page.id.clone();
-        let count=page.counts[0];
-        let meta=format!("{} {}{}", count, if count==1 {"chat"} else {"chats"},
-            page.branch.as_ref().filter(|b|!b.is_empty()).map(|b|format!("   ·   {b}")).unwrap_or_default());
         panel=panel.child(div().flex().items_center().gap_3().min_w_0().w_full()
             .child(div().size(px(48.)).flex_none().flex().items_center().justify_center()
                 .bg(accent.opacity(0.12)).rounded_xl()
@@ -277,11 +281,8 @@ impl OrdinaryStartupView {
             .child(div().flex_1().min_w_0().flex().flex_col().gap_1()
                 .child(div().id("ordinary.overview.name").role(Role::Heading).aria_label(name.clone())
                     .text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).truncate().child(name))
-                .child(div().text_sm().text_color(muted).truncate().child(meta)))
-            .child(Button::new("ordinary.overview.new").primary().icon(ShellIcon::Plus).label("New chat")
-                .on_activate(switching,cx.listener(move |v,_,w,cx|{
-                    if v.current_hub(generation) {v.new_project_chat(&id,w,cx);}
-                }))));
+                .children(page.branch.as_ref().filter(|b| !b.is_empty()).map(|branch|
+                    div().text_sm().text_color(muted).truncate().child(branch.clone())))));
         let mut nav=div().flex().items_center().gap_1().flex_wrap().pb_2().border_b_1().border_color(border);
         for (tab,key,label) in [(HubTab::Chats,"chats","Chats"),(HubTab::Agents,"agents","Agents"),(HubTab::Files,"files","Files & apps")] {
             nav=nav.child(Button::new(SharedString::from(format!("ordinary.overview.tab.{key}")))
@@ -370,69 +371,66 @@ impl OrdinaryStartupView {
                 let text=input.read(cx).value().trim().to_owned();
                 let invalid=text.contains('\0') || text.encode_utf16().count()>12000;
                 let editor=input.clone();
-                let lead=page.lead.clone();
-                let side=lead.is_some() && data.side_request;
+                let blocked = switching || invalid || text.is_empty() || self.navigation.reviewing_navigation();
                 let mut tools=div().flex().items_center().gap_1().min_w_0();
-                if let Some(target)=lead.clone() {
-                    for (value,id,label) in [
-                        (false,"ordinary.overview.mode.main","Main chat"),
-                        (true,"ordinary.overview.mode.side","New side chat"),
-                    ] {
-                        let field=input.clone();
-                        tools=tools.child(Button::new(id).ghost().compact().rounded(px(12.))
-                            .label(label).selected(side==value)
-                            .on_activate(switching,cx.listener(move|v,_,w,cx|{
-                                if !v.current_hub(generation) || v.overview.tab!=HubTab::Chats
-                                    || v.overview.archived || field.update(cx,|f,cx|f.marked_text_range(w,cx).is_some()) {return;}
-                                v.overview.side_request=value;
-                                field.read(cx).focus_handle(cx).focus(w,cx);
-                                cx.notify();
-                            })));
-                    }
-                    let title=target.title.clone();
-                    tools=tools.child(Button::new("ordinary.overview.main").ghost().compact().flex_1().min_w_0()
-                        .accessibility_label(format!("Open main chat · {title}"))
-                        .tooltip(format!("Open main chat · {title}"))
-                        .child(div().min_w_0().w_full().truncate().text_xs().text_color(muted).child(title))
-                        .on_activate(switching,cx.listener(move|v,_,w,cx|{
-                            if v.current_hub(generation) {v.open_hub_chat(&target,w,cx);}
-                        })));
-                } else {
-                    tools=tools.child(div().flex_1().text_sm().text_color(muted).child("Main chat"));
+                if let Some(target) = page.lead.clone() {
+                    use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+                    let view = cx.entity().downgrade();
+                    let in_use = self.hub_target_in_use(&target);
+                    let more = Button::new("ordinary.overview.more").ghost().icon(ShellIcon::Plus)
+                        .rounded_full().w(px(32.)).h(px(32.)).accessibility_label("Chat options")
+                        .tooltip("More ways to use this draft")
+                        .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+                            for (side, title) in [(false, "Continue main chat"), (true, "New side chat")] {
+                                let view = view.clone();
+                                let target = target.clone();
+                                let text = text.clone();
+                                let editor = editor.clone();
+                                menu = menu.item(PopupMenuItem::new(title)
+                                    .disabled(blocked || (!side && in_use))
+                                    .on_click(move |_, w, cx| {
+                                        let _ = view.update(cx, |v, cx| {
+                                            if blocked || !v.current_hub(generation) || v.overview.tab != HubTab::Chats
+                                                || v.overview.archived || v.chat_selection_busy() || v.navigation.reviewing_navigation()
+                                                || editor.read(cx).value().trim() != text
+                                                || editor.update(cx, |field, cx| field.marked_text_range(w, cx).is_some()) { return; }
+                                            if !side {
+                                                v.start_hub_request(Some(&target), text.clone(), w, cx);
+                                            } else if !v.navigation.side_text.read(cx).value().is_empty() {
+                                                v.status = "Finish your existing side chat draft first.".into();
+                                                cx.notify();
+                                            } else if v.navigate_local_section(Section::Code, w, cx) {
+                                                v.review_project_side_chat(target.clone(), text.clone(), w, cx);
+                                            }
+                                        });
+                                    }));
+                            }
+                            menu
+                        });
+                    tools = tools.child(more);
                 }
-                let (id,label)=if side {("ordinary.overview.start","Review side chat")}
-                    else if lead.is_some() {("ordinary.overview.continue","Continue in main chat")}
-                    else {("ordinary.overview.start","Start main chat")};
-                let target_busy=!side && lead.as_ref().is_some_and(|row|self.hub_target_in_use(row));
-                let hint=if target_busy {Some("Open the active main chat or choose New side chat.")}
-                    else if invalid {Some("Shorten your request to 12,000 characters.")}
-                    else {None};
-                let submit=Button::new(id).primary().icon(ShellIcon::ArrowUp)
+                let submit=Button::new("ordinary.overview.start").primary().icon(ShellIcon::ArrowUp)
                     .rounded(px(18.)).w(px(34.)).h(px(34.)).flex_none()
-                    .accessibility_label(label).tooltip(label)
-                    .on_activate(switching || target_busy || invalid || text.is_empty(), cx.listener(move |v,_,w,cx|{
-                        if !v.current_hub(generation) || v.overview.tab!=HubTab::Chats || v.chat_selection_busy()
-                            || v.overview.archived || (lead.is_some() && v.overview.side_request)!=side
-                            || v.navigation.reviewing_navigation()
-                            || editor.read(cx).value().trim()!=text
-                            || editor.update(cx,|field,cx|field.marked_text_range(w,cx).is_some()) {return;}
-                        if !side {
-                            v.start_hub_request(lead.as_ref(),text.clone(),w,cx);
-                        } else if let Some(row)=&lead {
-                            if !v.navigation.side_text.read(cx).value().is_empty() {
-                                v.status="Finish your existing side chat draft first.".into();cx.notify();return;
-                            }
-                            if v.navigate_local_section(Section::Code,w,cx) {
-                                v.review_project_side_chat(row.clone(),text.clone(),w,cx);
-                            }
-                        }
-                    }));
+                    .accessibility_label("Start new chat").tooltip("Start new chat")
+                    .on_activate(blocked, cx.listener(move |v,_,w,cx| v.submit_project_draft(generation,w,cx)));
+                let field = input.clone();
                 panel=panel.child(div().flex().flex_col().gap_1().px_3().pt_3().pb_2()
                     .rounded(px(20.)).bg(cx.theme().muted).border_1().border_color(border)
+                    .capture_key_down(cx.listener(move |v, event: &KeyDownEvent, w, cx| {
+                        if field.read(cx).focus_handle(cx).is_focused(w)
+                            && composer::input::submit_key(v, &event.keystroke)
+                            && !shortcuts::native_composition()
+                            && !field.update(cx, |f,cx| f.marked_text_range(w,cx).is_some()) {
+                            cx.stop_propagation();
+                            w.prevent_default();
+                            if !event.is_held { v.submit_project_draft(generation,w,cx); }
+                        }
+                    }))
                     .child(Textarea::new(input).appearance(false).bordered(false)
                         .aria_label("Project request").disabled(switching))
-                    .child(tools.child(submit)));
-                if let Some(hint)=hint {
+                    .child(tools.child(div().flex_1()).child(submit)));
+                if invalid {
+                    let hint = "Use up to 12,000 characters without null characters.";
                     panel=panel.child(div().text_sm().text_color(muted).child(hint));
                 }
             } else {
@@ -490,7 +488,8 @@ impl OrdinaryStartupView {
                     })));
             }
             let details=data.details.as_ref().filter(|d| d.index==i && d.window==self.saved.generation);
-            if !archived && (row.pinned || details.is_some()) {
+            let info_open = data.info_index == Some(i);
+            if !archived && (row.pinned || info_open) {
                 let pin_target = row.clone();
                 let label = if row.pinned {"Unpin chat"} else {"Pin chat"};
                 item=item.child(Button::new(("ordinary.overview.pin",i)).ghost().selected(row.pinned)
@@ -499,13 +498,17 @@ impl OrdinaryStartupView {
                         if v.current_hub(generation) {v.toggle_hub_pin(pin_target.clone(),w,cx);}
                     })));
             }
-            if details.is_none() {
-                item=item.child(Button::new(("ordinary.overview.details",i))
-                    .ghost().icon(ShellIcon::Info).tooltip(caption.clone()).accessibility_label(format!("Chat details for {}",row.title))
-                    .on_activate(busy,cx.listener(move|v,_,_,cx|{
-                        v.read_saved_details(generation,i,"runtime",0,None,cx);
-                    })));
-            }
+            item=item.child(Button::new(("ordinary.overview.details",i))
+                .ghost().icon(if info_open {ShellIcon::X} else {ShellIcon::Info})
+                .tooltip(if info_open {"Close info".to_owned()} else {caption.clone()})
+                .accessibility_label(format!("{} info for {}", if info_open {"Close"} else {"Show"}, row.title))
+                .on_activate(false,cx.listener(move|v,_,_,cx|{
+                    if !v.current_hub(generation) { return; }
+                    v.overview.info_index = (!info_open).then_some(i);
+                    v.overview.details = None;
+                    v.overview.details_serial = v.overview.details_serial.wrapping_add(1);
+                    cx.notify();
+                })));
             list=list.child(item.child(Button::new(("ordinary.overview.options",i))
                 .ghost().label("•••").tooltip("Chat options").accessibility_label(format!("Chat options for {}",row.title))
                 .on_activate(busy,cx.listener(move|v,_,w,cx|{
@@ -515,10 +518,21 @@ impl OrdinaryStartupView {
                         cx.notify();
                     }
                 }))));
-            if let Some(details)=details {
-                list=list.child(div().flex().flex_col().gap_2().rounded_xl().p_3().bg(cx.theme().muted.opacity(0.5))
-                    .child(div().text_sm().text_color(muted).child(caption))
-                    .child(self.render_saved_details(details,cx)));
+            if info_open {
+                let mut info = div().flex().flex_col().gap_2().rounded_xl().p_3().bg(cx.theme().muted.opacity(0.5));
+                let mut summary = div().flex().items_center().justify_between()
+                    .child(div().text_sm().text_color(muted).child(caption));
+                if details.is_none() {
+                    summary = summary.child(Button::new(("ordinary.overview.more-details",i))
+                        .ghost().compact().label("More details").on_activate(busy,cx.listener(move |v,_,_,cx|{
+                            if v.overview.info_index == Some(i) {
+                                v.read_saved_details(generation,i,"runtime",0,None,cx);
+                            }
+                        })));
+                }
+                info = info.child(summary);
+                if let Some(details) = details { info = info.child(self.render_saved_details(details,cx)); }
+                list = list.child(info);
             }
         }
         panel.child(list)
