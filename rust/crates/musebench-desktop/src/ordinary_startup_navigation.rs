@@ -589,7 +589,7 @@ impl OrdinaryStartupView {
                         let mut sidebar = sidebar;
                         if matches!(&action,Action::Project(_)|Action::Task(..)|Action::Listed(_)) {
                             let collection = &mut this.saved.sidebar.collections;
-                            if collection.settled() && collection.visible_page().is_some_and(|(section,_)| {
+                            if collection.settled() && collection.pages().into_iter().all(|(section,_)| {
                                 match section {
                                     musebench_platform::ordinary_profile::SidebarSection::Chats(id) =>
                                         sidebar.projects.iter().any(|p|p.id==id),
@@ -856,7 +856,7 @@ impl OrdinaryStartupView {
                         })));
             }
         }
-        bar = bar.child(self.organizer_button("ordinary.organize.tools",disabled,cx))
+        bar = bar
             .child(self.task_root_controls(disabled,cx))
             .child(self.working_copy_controls(disabled,cx))
             .child(self.project_check_controls(disabled,cx)).child(self.managed_worktree_controls(disabled,cx)).child(self.saved_relation_controls(disabled,cx));

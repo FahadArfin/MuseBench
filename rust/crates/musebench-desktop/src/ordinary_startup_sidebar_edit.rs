@@ -92,101 +92,6 @@ impl OrdinaryStartupView {
         self.navigation.organizer = None;
     }
 
-    pub(super) fn organizer_button(
-        &self,
-        id: &'static str,
-        busy: bool,
-        cx: &mut Context<Self>,
-    ) -> Button {
-        let label = if self.organizing() { "Close organizer" } else { "Organize sidebar" };
-        let button = if id == "ordinary.organize.sidebar" {
-            Button::new(id).accessibility_label(label)
-                .child(div().flex().items_center().gap_2().w_full()
-                    .child(gpui_kit::component::Icon::new(ShellIcon::SlidersHorizontal).size(px(16.)))
-                    .child(label))
-        } else {
-            Button::new(id).label(label)
-        };
-        button
-            .on_activate(
-                busy || (!self.organizing()
-                    && (self.navigation.unknown || self.saved.sidebar.active.is_none())),
-                cx.listener(|this, _, window, cx| {
-                    if this.organizing() {
-                        this.dismiss_organizer();
-                        cx.notify();
-                    } else {
-                        this.open_organizer(window, cx);
-                    }
-                }),
-            )
-    }
-
-    fn open_organizer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.busy() || self.navigation.unknown {
-            return;
-        }
-        if self.navigation.reviewing_navigation()
-            || !self.navigation_owners().is_empty()
-            || self.schedule_runtime.present()
-        {
-            self.status =
-                "Finish the active chat, form or scheduled run before organizing the sidebar."
-                    .into();
-            cx.notify();
-            return;
-        }
-        let Some(selection) = self.saved.sidebar.active.clone() else {
-            return;
-        };
-        if self.selected.as_ref() != Some(&selection) {
-            self.status = "Open the saved project before organizing its chats.".into();
-            cx.notify();
-            return;
-        }
-        if !self.navigate_local_section(Section::Code, window, cx) {
-            return;
-        }
-        self.loading = true;
-        self.status = "Reading the saved sidebar…".into();
-        let profile = self.saved.profile.clone();
-        let generation = self.saved.generation.clone();
-        let selected = selection.clone();
-        let read = cx.background_executor().spawn(async move {
-            SavedSidebar::read(
-                profile,
-                &selected.project_id,
-                selected.task_id.as_deref(),
-                Instant::now() + Duration::from_secs(15),
-            )
-        });
-        cx.spawn_in(window,async move|this,cx|{
-            let result=read.await;
-            let _=this.update_in(cx,|this,_,cx|{
-                this.loading=false;
-                if this.selected.as_ref()!=Some(&selection)
-                    || this.saved.sidebar.active.as_ref()!=Some(&selection)
-                    || this.saved.generation!=generation
-                    || this.section!=Section::Code || this.closing {cx.notify();return;}
-                match result {
-                    Ok(catalog) if catalog.owns_workspace(&this.saved.profile, this.saved.sidebar.active_project_root.as_deref())
-                        && !this.navigation.reviewing_navigation() && this.navigation_owners().is_empty()
-                        && !this.schedule_runtime.present() => {
-                        let section=if catalog.can_move_chat(){SidebarSection::Chats(selection.project_id)}
-                            else{SidebarSection::Projects};
-                        let page=catalog.position(&section).unwrap_or(0)/ORGANIZER_PAGE;
-                        this.navigation.organizer=Some(Organizer{catalog:Arc::new(catalog),generation,section,
-                            choosing_project:false,page,review:None});
-                        this.status="Choose a position or open another item.".into();
-                    },
-                    _=>this.status="The saved sidebar is unavailable. Finish pending work and reopen the saved project.".into(),
-                }
-                cx.notify();
-            });
-        }).detach();
-        cx.notify();
-    }
-
     fn review_sidebar_position(
         &mut self,
         displayed: &Organizer,
@@ -232,7 +137,7 @@ impl OrdinaryStartupView {
                     }
                     Err((ColdComposerError::Stale, _))=>{
                         this.dismiss_organizer();
-                        this.status="The workspace changed. Open Organize sidebar again to load the new order.".into();
+                        this.status="The workspace changed. Drag the row again to review its new position.".into();
                     }
                     Err((ColdComposerError::Unsupported, Some(reason))) if moving=>{
                         this.status=format!("This chat cannot move to another project. {reason}");
@@ -298,7 +203,7 @@ impl OrdinaryStartupView {
             .flex_col()
             .gap_3()
             .role(Role::Group)
-            .aria_label("Organize sidebar")
+            .aria_label("Review move")
             .overflow_y_scroll()
             .child(
                 div()
@@ -306,7 +211,7 @@ impl OrdinaryStartupView {
                     .flex_wrap()
                     .items_center()
                     .gap_2()
-                    .child(div().text_lg().child("Organize sidebar"))
+                    .child(div().text_lg().child("Review move"))
                     .child(
                         Button::new("ordinary.organize.done")
                             .label("Done")

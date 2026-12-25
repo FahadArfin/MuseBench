@@ -344,6 +344,8 @@ pub(crate) struct OrdinaryStartupView {
     selected: Option<Selection>,
     section: Section,
     workspace_expanded: bool,
+    code_workspace_expanded: bool,
+    projects_collapsed: bool,
     personal_product: bool,
     motion: workspace_motion::WorkspaceMotion,
     code_return: Section,
@@ -472,6 +474,8 @@ impl OrdinaryStartupView {
             selected,
             section: if personal_product { Section::Personal } else { Section::Code },
             workspace_expanded: false,
+            code_workspace_expanded: false,
+            projects_collapsed: false,
             personal_product,
             motion: Default::default(),
             code_return: Section::Code,
@@ -1081,25 +1085,26 @@ impl OrdinaryStartupView {
             .flex_col()
             .gap_1()
             .p_2()
-            .overflow_y_scroll()
-            .child(brand)
+            .overflow_y_scroll();
+        let header = div().flex_shrink_0().px_2().pt_2().child(brand)
             .children(rail.then(|| self.workspace_rail(&frame, busy, welcome, cx)));
         if !rail || !self.personal_product {
-        sidebar = sidebar.child(
-                frame.heading(div()
-                    .text_color(cx.theme().muted_foreground)
-                    .font_weight(FontWeight::SEMIBOLD).text_size(px(13.))
-                    .id("ordinary.native.projects.heading")
-                    .role(Role::Heading)
-                    .aria_label("Projects and chats")
-                    .mt_4().mb_1().px_2().child("Projects and chats"), "ordinary.native.projects.heading", "Projects and chats"),
-            );
         sidebar=self.sidebar_drag_scroll(sidebar,cx);
-        if self.saved.sidebar.active.is_some() || self.organizing() {
-            sidebar=sidebar.child(self.organizer_button("ordinary.organize.sidebar",busy,cx)
-                .ghost().w_full().justify_start());
-        }
         sidebar=self.render_collections(sidebar,selection_busy,cx);
+        let collapsed = self.projects_collapsed;
+        let projects = Button::new("ordinary.native.projects.heading").ghost().w_full().h(px(30.)).px_2()
+            .accessibility_label(if collapsed { "Expand Projects" } else { "Collapse Projects" })
+            .child(div().w_full().flex().items_center().gap_2().text_color(cx.theme().muted_foreground)
+                .child(gpui_kit::component::Icon::new(if collapsed {ShellIcon::ChevronRight} else {ShellIcon::ChevronDown}).size(px(14.)))
+                .child(div().text_size(px(13.)).child("Projects")))
+            .on_activate(false,cx.listener(|v,_,_,cx|{v.projects_collapsed = !v.projects_collapsed;cx.notify();}));
+        let all = Button::new("ordinary.sidebar.projects").ghost().icon(ShellIcon::FolderOpen)
+            .w(px(28.)).h(px(28.)).accessibility_label("Open projects").tooltip("Open projects")
+            .on_activate(busy,cx.listener(|v,_,w,cx|{v.navigate_local_section(Section::Projects,w,cx);}));
+        sidebar=sidebar.child(div().flex().items_center().gap_1()
+            .child(div().flex_1().min_w_0().child(projects))
+            .child(frame.button(all,"ordinary.sidebar.projects","Show Projects".into(),busy,self.section==Section::Projects)));
+        if !collapsed {
         sidebar=self.project_page_controls(sidebar,self.chat_selection_busy(),cx);
         for project in &self.saved.sidebar.projects {
             let id = project.id.clone();
@@ -1136,6 +1141,7 @@ impl OrdinaryStartupView {
                 project.id.clone(),project.id.clone(),project.name.clone(),None,project_row,cx));
             sidebar=self.render_expanded_project(sidebar,project,selection_busy,cx);
         }
+        }
         sidebar=sidebar.child(self.background_chat_controls(cx));
         } else if !self.navigation_owners().is_empty() {
             sidebar=sidebar.child(self.background_chat_controls(cx));
@@ -1143,7 +1149,7 @@ impl OrdinaryStartupView {
         let sidebar = div().w(sidebar_width).flex_shrink_0().min_h_0().flex().flex_col()
             .bg(cx.theme().sidebar).text_color(cx.theme().sidebar_foreground)
             .border_r_1().border_color(cx.theme().sidebar_border)
-            .child(sidebar)
+            .child(header).child(sidebar)
             .children(rail.then(|| self.sidebar_account(busy, cx)));
         let mut tabs = div().flex().items_center().flex_wrap().gap_1()
             .flex_shrink_0().w_full().pb_2().border_b_1().border_color(cx.theme().border);

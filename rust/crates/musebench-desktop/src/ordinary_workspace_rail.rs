@@ -251,7 +251,7 @@ impl OrdinaryStartupView {
     ) -> Div {
         #[cfg(feature="standalone")]
         if self.personal_product { return self.muse_navigation(busy,cx); }
-        let mut nav = div().w_full().flex().flex_col().gap(px(1.)).child(
+        let actions = div().w_full().flex().items_center().gap_1().child(div().min_w_0().flex_1().child(
             item(
                 "ordinary.sidebar.create",
                 ShellIcon::MessageSquarePlus,
@@ -270,9 +270,9 @@ impl OrdinaryStartupView {
                     }
                 }),
             ),
-        );
-        nav = nav.child(
-            item("ordinary.sidebar.search-chats", ShellIcon::Search, "Search chats")
+        )).child(
+            Button::new("ordinary.sidebar.search-chats").ghost().icon(ShellIcon::Search)
+                .w(px(32.)).h(px(32.)).rounded(px(7.)).accessibility_label("Search chats")
                 .tooltip("Search saved chats · Ctrl+K")
                 .selected(self.section == Section::Code && self.chat_library.is_open())
                 .on_activate(
@@ -291,18 +291,21 @@ impl OrdinaryStartupView {
                     }),
                 ),
         );
+        let expanded = self.code_workspace_expanded;
+        let mut nav = div().w_full().flex().flex_col().gap(px(1.)).child(actions)
+            .child(item("ordinary.code.workspace", if expanded { ShellIcon::ChevronDown } else { ShellIcon::ChevronRight }, "Workspace")
+                .toggled(expanded).accessibility_label(if expanded { "Collapse workspace" } else { "Expand workspace" })
+                .on_activate(false,cx.listener(|v,_,_,cx| {
+                    v.code_workspace_expanded = !v.code_workspace_expanded;
+                    cx.notify();
+                })));
+        if !expanded { return nav; }
         for (section, id, title, icon) in [
             (
                 Section::Home,
                 "ordinary.home.toggle",
                 "Home",
                 ShellIcon::House,
-            ),
-            (
-                Section::Projects,
-                "ordinary.sidebar.projects",
-                "Projects",
-                ShellIcon::FolderOpen,
             ),
             (Section::Spaces,"ordinary.tools.spaces","Spaces",ShellIcon::Layers),
             (Section::Sites,"ordinary.tools.sites","Sites",ShellIcon::Globe),

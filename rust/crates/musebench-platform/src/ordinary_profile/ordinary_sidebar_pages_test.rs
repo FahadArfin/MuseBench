@@ -101,3 +101,29 @@ fn saved_sidebars_page_original_order_and_reopen_the_selected_chat() {
         run("native-cold-sidebar-pages", "reopen", &args);
     }
 }
+
+#[test]
+fn sidebar_project_drag_persists_when_native_workspace_is_read_again() {
+    use super::super::closed_code_composer::{OrdinarySavedNavigation as Nav, SavedSidebar, SidebarSection};
+    use std::time::{Duration, Instant};
+
+    let fixture = Fixture::new();
+    let profile = Arc::new(fixture.create("project-drag").unwrap());
+    OrdinarySourceRoots::prepare(profile.clone()).unwrap().initialize_new_controller().unwrap();
+    let deadline = || Instant::now() + Duration::from_secs(10);
+    let first = Nav::create_project(profile.clone(), None, None, "Alpha", "", "", deadline()).unwrap();
+    let active = Nav::create_project(profile.clone(), Some(&first), None, "Bravo", "", "", deadline()).unwrap();
+    let section = SidebarSection::Projects;
+    let catalog = Arc::new(SavedSidebar::read(profile.clone(), &active, None, deadline()).unwrap());
+    let rows: Vec<_> = catalog.rows(&section).map(|(id, name, owner)|
+        (id.to_owned(), owner.to_owned(), name.to_owned(), None)).collect();
+    assert_eq!(rows.len(), 2);
+    let endpoint = |i: usize| (rows[i].0.as_str(), rows[i].1.as_str(), rows[i].2.as_str(), None);
+    let review = catalog.review_reorder(section.clone(), endpoint(1), endpoint(0), false, 0, Some(2), &rows).unwrap();
+    review.apply(Some(&active), None, deadline()).unwrap();
+    drop(review);
+    drop(catalog);
+    let fresh = SavedSidebar::read(profile, &active, None, deadline()).unwrap();
+    assert_eq!(fresh.rows(&section).map(|(id, _, _)| id).collect::<Vec<_>>(),
+        vec![rows[1].0.as_str(), rows[0].0.as_str()]);
+}

@@ -19,7 +19,7 @@ impl SidebarDrag {
 
     fn position(&self, view: &OrdinaryStartupView) -> Option<(usize, usize)> {
         let sidebar = &view.saved.sidebar;
-        let current_list = match (&self.token, sidebar.collections.token()) {
+        let current_list = match (&self.token, sidebar.collections.token(&self.section)) {
             (None, None) => true,
             (Some(old), Some(new)) => Arc::ptr_eq(old, &new),
             _ => false,
@@ -35,7 +35,7 @@ impl SidebarDrag {
                 p.id == self.id && p.id == self.owner && p.name == self.title)?;
             return Some((at, sidebar.projects.len()));
         }
-        let listed = view.visible_chat_rows();
+        let listed = view.section_rows(&self.section);
         let stamp = self.updated.as_ref()?;
         if self.token.as_deref() != Some(&self.section) { return None; }
         let at = listed.iter().position(|r| r.project_id == self.owner && r.id == self.id
@@ -55,14 +55,14 @@ impl SidebarDrag {
     fn page(&self, view: &OrdinaryStartupView) -> Option<SidebarDragPage> {
         self.position(view)?;
         let sidebar = &view.saved.sidebar;
-        let listed = view.visible_chat_rows();
+        let listed = view.section_rows(&self.section);
         let (start, total, rows) = if self.section == SidebarSection::Projects {
             let (start, total) = sidebar.project_page.as_ref()
                 .map_or((0, sidebar.projects.len()), |p| (p.start, p.total));
             (start, Some(total), sidebar.projects.iter()
                 .map(|p| (p.id.clone(), p.id.clone(), p.name.clone(), None)).collect())
         } else if self.updated.is_some() {
-            let (section, start) = sidebar.collections.visible_page()?;
+            let (section, start) = sidebar.collections.pages().into_iter().find(|(s,_)| s == &self.section)?;
             if section != self.section { return None; }
             (start, None, listed.iter().map(|r| (
                 r.id.clone(), r.project_id.clone(), r.title.clone(), Some(r.updated_at.clone())
@@ -140,7 +140,7 @@ struct SidebarDragLabel;
 struct ReorderPages {
     projects: Option<usize>,
     chats: Option<usize>,
-    collection: Option<(SidebarSection, usize)>,
+    collections: Vec<(SidebarSection, usize)>,
 }
 
 impl ReorderPages {
@@ -148,7 +148,7 @@ impl ReorderPages {
         Self {
             projects: sidebar.project_page.as_ref().map(|p| p.start),
             chats: sidebar.chat_page.as_ref().map(|p| p.start),
-            collection: sidebar.collections.visible_page(),
+            collections: sidebar.collections.pages(),
         }
     }
 
@@ -156,7 +156,8 @@ impl ReorderPages {
     // at their current offsets and follow the moved row into its new page.
     fn follow_shift(&mut self, section: &SidebarSection, listed: bool, position: usize) {
         if listed {
-            self.collection = Some((section.clone(), position));
+            self.collections.retain(|(s,_)| s != section);
+            self.collections.push((section.clone(), position));
         } else if *section == SidebarSection::Projects {
             if self.projects.is_some() {
                 self.projects = Some(position - position % 100);
@@ -177,10 +178,10 @@ impl ReorderPages {
             let rows = OrdinaryWorker::read_bootstrap_task_page(profile.clone(), &active.project_id, None, start, None, deadline).ok()??;
             sidebar.replace_visible_tasks(serde_json::from_value(rows).ok()?, active.task_id.as_deref());
         }
-        if let Some((section, start)) = self.collection {
+        for (section, start) in self.collections {
             let page = musebench_platform::ordinary_profile::SidebarCollection::containing(
-                profile, section, start, deadline).ok()?;
-            sidebar.collections = sidebar_collections::Collections::restored(page);
+                profile.clone(), section, start, deadline).ok()?;
+            sidebar.collections.restore(page);
         }
         Some(())
     }

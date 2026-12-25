@@ -7,76 +7,80 @@ use musebench_platform::ordinary_profile::{SidebarCollection, SidebarSection};
 mod traversal;
 
 #[derive(Default)]
-pub(super) struct Collections {
-    request: Option<Arc<SidebarSection>>,
+pub(super) struct Collections(Vec<OpenList>);
+
+struct OpenList {
+    token: Arc<SidebarSection>,
     page: Option<Arc<SidebarCollection>>,
     pending: bool,
     changed: bool,
 }
+
 impl Collections {
-    pub(super) fn restored(page: SidebarCollection) -> Self {
-        Self {
-            request: Some(Arc::new(page.section.clone())),
-            page: Some(Arc::new(page)),
-            pending: false,
-            changed: false,
-        }
+    pub(super) fn restore(&mut self, page: SidebarCollection) {
+        self.close(&page.section);
+        self.0.push(OpenList { token: Arc::new(page.section.clone()), page: Some(Arc::new(page)), pending: false, changed: false });
     }
-    pub(super) fn token(&self) -> Option<Arc<SidebarSection>> {
-        self.request.clone()
+    fn close(&mut self, section: &SidebarSection) {
+        self.0.retain(|list| list.token.as_ref() != section);
+    }
+    fn get(&self, section: &SidebarSection) -> Option<&OpenList> {
+        self.0.iter().find(|list| list.token.as_ref() == section)
+    }
+    pub(super) fn token(&self, section: &SidebarSection) -> Option<Arc<SidebarSection>> {
+        self.get(section).map(|list| list.token.clone())
+    }
+    fn current(&self, token: &Arc<SidebarSection>) -> bool {
+        self.get(token).is_some_and(|list| Arc::ptr_eq(token, &list.token))
     }
     pub(super) fn settled(&self) -> bool {
-        !self.pending && !self.changed
+        self.0.iter().all(|list| !list.pending && !list.changed)
     }
-    pub(super) fn visible_page(&self) -> Option<(SidebarSection, usize)> {
-        let page = self.page.as_ref()?;
-        Some((page.section.clone(), page.start))
+    pub(super) fn pages(&self) -> Vec<(SidebarSection, usize)> {
+        self.0.iter().filter_map(|l| l.page.as_ref().map(|p| (p.section.clone(),p.start))).collect()
     }
-    fn shows(&self, section: &SidebarSection) -> bool {
-        self.request.as_deref() == Some(section)
-    }
+    fn shows(&self, section: &SidebarSection) -> bool { self.get(section).is_some() }
 }
 
 impl OrdinaryStartupView {
-    pub(super) fn visible_chat_rows(&self) -> &[musebench_platform::ordinary_profile::SidebarChat] {
-        let sidebar = &self.saved.sidebar;
-        let data = &sidebar.collections;
-        // Only collection rows have a visible parent and a rendered focus target.
-        // The selected project's bootstrap task page remains available to navigation.
-        data.page.as_ref().filter(|page| {
-            !data.pending && data.shows(&page.section) && match &page.section {
-                SidebarSection::Pinned | SidebarSection::Recents => true,
-                SidebarSection::Chats(id) => self.project_is_expanded(id),
-                _ => false,
-            }
-        }).map_or(&[][..], |page| page.rows.as_slice())
+    pub(super) fn section_rows(&self, section: &SidebarSection) -> &[musebench_platform::ordinary_profile::SidebarChat] {
+        if matches!(section, SidebarSection::Chats(id) if self.projects_collapsed || !self.project_is_expanded(id)) {
+            return &[];
+        }
+        self.saved.sidebar.collections.get(section).filter(|list| !list.pending)
+            .and_then(|list| list.page.as_ref()).map_or(&[], |p| p.rows.as_slice())
+    }
+    fn visible_chat_rows(&self) -> Vec<(SidebarSection, &musebench_platform::ordinary_profile::SidebarChat)> {
+        [SidebarSection::Pinned, SidebarSection::Recents].into_iter()
+            .chain(self.saved.sidebar.projects.iter().map(|p| SidebarSection::Chats(p.id.clone())))
+            .flat_map(|section| self.section_rows(&section).iter().map(move |r| (section.clone(),r))).collect()
     }
 
     pub(super) fn prepare_sidebar_chat_focus(&mut self, cx: &mut Context<Self>) {
         // A pinned/recent chat can also appear in the project list. Each
         // occurrence needs its own focus handle, even for the same task.
         let listed = self.visible_chat_rows();
-        let keys = listed.iter().map(|r| (&r.project_id, &r.id, true));
+        let keys = listed.iter().map(|(section,r)| (&r.project_id, &r.id, section));
         let old = &self.keyboard.chat_rows;
-        if keys.clone().eq(old.iter().map(|r| (&r.project, &r.id, r.listed))) {
+        if keys.clone().eq(old.iter().map(|r| (&r.project, &r.id, &r.section))) {
             return;
         }
-        self.keyboard.chat_rows = keys.map(|(project, id, listed)| {
-            let prior = old.iter().find(|r| r.listed == listed && r.project == *project && r.id == *id);
+        self.keyboard.chat_rows = keys.map(|(project, id, section)| {
+            let prior = old.iter().find(|r| &r.section == section && r.project == *project && r.id == *id);
             shortcuts::ChatFocus {
                 project: project.clone(),
                 id: id.clone(),
-                listed,
+                section: section.clone(),
                 focus: prior.map_or_else(|| cx.focus_handle(), |r| r.focus.clone()),
                 anchor: ScrollAnchor::for_handle(self.keyboard.sidebar_scroll.clone()),
             }
         }).collect();
     }
 
-    pub(super) fn sidebar_chat_button(&self, project: &str, id: &str, listed: bool, button: Button) -> Stateful<Div> {
-        let anchor = div().id(SharedString::from(format!("ordinary.sidebar.anchor.{listed}.{project}.{id}")));
+    pub(super) fn sidebar_chat_button(&self, project: &str, id: &str, section: &SidebarSection, button: Button) -> Stateful<Div> {
+        let anchor = div().id(SharedString::from(format!("ordinary.sidebar.anchor.{section:?}.{project}.{id}")));
         let Some(row) = self.keyboard.chat_rows.iter().find(|r|
-            r.listed == listed && r.project == project && r.id == id
+            &r.section == section && r.project == project && r.id == id
         ) else { return anchor.child(button) };
         anchor.anchor_scroll(Some(row.anchor.clone())).child(button.track_focus(&row.focus))
     }
@@ -85,18 +89,18 @@ impl OrdinaryStartupView {
         let sidebar = &self.saved.sidebar;
         let data = &sidebar.collections;
         if self.selected != sidebar.active || self.page_changed || self.project_page_changed
-            || data.pending || data.changed
+            || !data.settled()
         {
             return None;
         }
         let listed = self.visible_chat_rows();
-        let rows: Vec<_> = listed.iter().map(|r| (r.project_id.as_str(), r.id.as_str()))
+        let rows: Vec<_> = listed.iter().map(|(_,r)| (r.project_id.as_str(), r.id.as_str()))
             .collect();
         let current = self.selected.as_ref().and_then(|s| {
             Some((s.project_id.as_str(), s.task_id.as_deref()?))
         });
         let index = traversal::adjacent(&rows, current, previous)?;
-        listed.get(index).cloned().map(navigation::Action::Listed)
+        listed.get(index).map(|(_,row)| (*row).clone()).map(navigation::Action::Listed)
     }
 
     fn browse_collection(
@@ -125,7 +129,7 @@ impl OrdinaryStartupView {
             }
             return;
         };
-        if self.visible_chat_rows().iter().any(|r| r.project_id == selected.project_id && r.id == id)
+        if self.section_rows(&section).iter().any(|r| r.project_id == selected.project_id && r.id == id)
             && self.saved.sidebar.collections.shows(&section)
         {
             return;
@@ -154,15 +158,14 @@ impl OrdinaryStartupView {
             return;
         }
         let data = &mut self.saved.sidebar.collections;
-        let previous = data.page.clone().filter(|old| old.section == section);
-        if direction.is_some() && (previous.is_none() || data.pending || data.changed) {
+        let old = data.get(&section);
+        let previous = old.and_then(|l| l.page.clone());
+        if direction.is_some() && (previous.is_none() || old.is_some_and(|l| l.pending || l.changed)) {
             return;
         }
+        data.close(&section);
         let token = Arc::new(section);
-        data.request = Some(token.clone());
-        data.pending = true;
-        data.changed = false;
-        data.page = previous.clone();
+        data.0.push(OpenList { token: token.clone(), pending: true, changed: false, page: previous.clone() });
         let profile = self.saved.profile.clone();
         let which = token.clone();
         let position = reveal.as_ref().map(|(position, _)| *position);
@@ -178,20 +181,15 @@ impl OrdinaryStartupView {
             let result = read.await;
             let _ = this.update_in(cx, |this, _, cx| {
                 let data = &mut this.saved.sidebar.collections;
-                if !data
-                    .request
-                    .as_ref()
-                    .is_some_and(|r| Arc::ptr_eq(&token, r))
-                {
-                    return;
-                }
+                if !data.current(&token) { return; }
                 if reveal.as_ref().is_some_and(|(_, selected)| this.selected.as_ref() != Some(selected)
                     || this.saved.sidebar.active.as_ref() != Some(selected))
                 {
-                    *data = Collections::default();
+                    data.close(&token);
                     cx.notify();
                     return;
                 }
+                let Some(data) = data.0.iter_mut().find(|l| Arc::ptr_eq(&l.token,&token)) else { return; };
                 data.pending = false;
                 match result {
                     Ok(page) if reveal.as_ref().is_none_or(|(_, selected)| page.rows.iter().any(|r|
@@ -217,7 +215,7 @@ impl OrdinaryStartupView {
         cx: &mut Context<Self>,
     ) {
         if self.saved.sidebar.collections.shows(&section) {
-            self.saved.sidebar.collections = Collections::default();
+            self.saved.sidebar.collections.close(&section);
             cx.notify();
         } else {
             self.browse_collection(section, None, w, cx);
@@ -225,7 +223,7 @@ impl OrdinaryStartupView {
     }
 
     fn project_is_expanded(&self, id: &str) -> bool {
-        matches!(self.saved.sidebar.collections.request.as_deref(),Some(SidebarSection::Chats(p)) if p==id)
+        self.saved.sidebar.collections.shows(&SidebarSection::Chats(id.to_owned()))
             && self.saved.sidebar.projects.iter().any(|p| p.id == id)
     }
     pub(super) fn expand_project_button(
@@ -291,9 +289,9 @@ impl OrdinaryStartupView {
                             this.toggle_collection(section.clone(), w, cx)
                         }),
                     );
-            side = side.child(self.sidebar_collection_drop_target(toggle, destination, cx));
+            side = side.child(self.sidebar_collection_drop_target(toggle, destination.clone(), cx));
             if active {
-                side = side.child(self.collection_rows(busy, cx));
+                side = side.child(self.collection_rows(&destination, busy, cx));
             }
         }
         side
@@ -306,13 +304,13 @@ impl OrdinaryStartupView {
         cx: &mut Context<Self>,
     ) -> T {
         if self.project_is_expanded(&project.id) {
-            sidebar.child(self.collection_rows(busy, cx))
+            sidebar.child(self.collection_rows(&SidebarSection::Chats(project.id.clone()), busy, cx))
         } else {
             sidebar
         }
     }
 
-    fn collection_rows(&self, busy: bool, cx: &mut Context<Self>) -> Div {
+    fn collection_rows(&self, section: &SidebarSection, busy: bool, cx: &mut Context<Self>) -> Div {
         let data = &self.saved.sidebar.collections;
         let mut output = div()
             .flex()
@@ -320,49 +318,19 @@ impl OrdinaryStartupView {
             .pl_3()
             .min_w_0()
             .w_full();
-        let Some(token) = data.request.clone() else {
+        let Some(data) = data.get(section) else {
             return output;
         };
+        let token = data.token.clone();
         if data.pending {
             return output.child(div().px_2().py_1().text_xs()
                 .text_color(cx.theme().muted_foreground).child("Loading chats…"));
         }
-        let refresh_token = token.clone();
-        let refresh = Button::new("ordinary.sidebar.collection.refresh")
-            .ghost().w(px(26.)).h(px(26.)).px(px(0.))
-            .accessibility_label("Refresh chat list").tooltip("Refresh chat list")
-            .child(Icon::new(ShellIcon::RefreshCw).size(px(14.))
-                .text_color(cx.theme().muted_foreground))
-            .on_activate(
-                false,
-                cx.listener(move |this, _, w, cx| {
-                    if this
-                        .saved
-                        .sidebar
-                        .collections
-                        .request
-                        .as_ref()
-                        .is_some_and(|t| Arc::ptr_eq(t, &refresh_token))
-                    {
-                        this.browse_collection((*refresh_token).clone(), None, w, cx);
-                    }
-                }),
-            );
         let Some(page) = &data.page else {
-            return output.child(div().flex().items_center().gap_1().px_1()
-                .child(div().flex_1().min_w_0().px_1().py_1().text_xs().text_color(cx.theme().muted_foreground)
-                    .child("Chat list unavailable. Check the project folders and refresh."))
-                .child(refresh));
+            return output.child(div().px_2().text_xs().text_color(cx.theme().muted_foreground)
+                .child("Chat list unavailable. Reopen this section to retry."));
         };
-        if page.rows.is_empty() {
-            return output.child(div().flex().items_center().gap_1().px_1()
-                .child(div().flex_1().min_w_0().px_1().py_1().text_xs().text_color(cx.theme().muted_foreground).child(match &page.section {
-                    SidebarSection::Pinned => "No pinned chats.",
-                    SidebarSection::Recents => "No recent chats.",
-                    _ => "No chats in this project.",
-                }))
-                .child(refresh));
-        }
+        if page.rows.is_empty() { return output; }
         for row in &page.rows {
             let current = self
                 .selected
@@ -385,20 +353,15 @@ impl OrdinaryStartupView {
                     .size(px(14.)).flex_none().text_color(cx.theme().muted_foreground)))
                 .child(details);
             let group = div().w_full().min_w_0().child(self.sidebar_chat_button(
-                &row.project_id, &row.id, true,
-                Button::new(SharedString::from(format!("ordinary.sidebar.collection.chat.{}",row.id)))
+                &row.project_id, &row.id, section,
+                Button::new(SharedString::from(format!("ordinary.sidebar.collection.chat.{section:?}.{}",row.id)))
                     .ghost().selected(current).w_full().h(px(if show_project { 42. } else { 32. })).px_2()
                     .accessibility_label(label).child(content)
                     .on_activate(
                         busy,
                         cx.listener(move |this, _, w, cx| {
                             let state = &this.saved.sidebar.collections;
-                            if !state.pending
-                                && state
-                                    .request
-                                    .as_ref()
-                                    .is_some_and(|t| Arc::ptr_eq(t, &visible))
-                            {
+                            if state.current(&visible) {
                                 this.navigate_saved(
                                     navigation::Action::Listed(entry.clone()),
                                     w,
@@ -427,21 +390,14 @@ impl OrdinaryStartupView {
                 let reviewed = token.clone();
                 actions = actions.child(
                     Button::new(SharedString::from(format!(
-                        "ordinary.sidebar.collection.{label}"
+                        "ordinary.sidebar.collection.{section:?}.{label}"
                     )))
                     .ghost().h(px(26.)).px_1().text_xs()
                     .label(label)
                     .on_activate(
                         false,
                         cx.listener(move |this, _, w, cx| {
-                            if this
-                                .saved
-                                .sidebar
-                                .collections
-                                .request
-                                .as_ref()
-                                .is_some_and(|t| Arc::ptr_eq(t, &reviewed))
-                            {
+                            if this.saved.sidebar.collections.current(&reviewed) {
                                 this.browse_collection((*reviewed).clone(), Some(forward), w, cx);
                             }
                         }),
@@ -455,7 +411,30 @@ impl OrdinaryStartupView {
             count = count.text_xs().text_color(cx.theme().muted_foreground)
                 .child(format!("{}–{} of {}", page.start + 1, page.start + page.rows.len(), page.total));
         }
-        footer = footer.child(count).child(actions.child(refresh));
+        else { return output; }
+        footer = footer.child(count).child(actions);
         output.child(footer)
     }
+}
+
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn sidebar_sections_keep_independent_requests_and_reject_late_results() {
+    let mut lists = Collections::default();
+    let mut open = |section: SidebarSection| {
+        let token = Arc::new(section);
+        lists.0.push(OpenList {token: token.clone(), page: None, pending: true, changed: false});
+        token
+    };
+    let pins = open(SidebarSection::Pinned);
+    let recent = open(SidebarSection::Recents);
+    let one = open(SidebarSection::Chats("one".into()));
+    let two = open(SidebarSection::Chats("two".into()));
+    lists.close(&one);
+    assert!(!lists.current(&one));
+    assert!(lists.current(&pins) && lists.current(&recent) && lists.current(&two));
+    lists.close(&pins);
+    assert!(lists.current(&two) && lists.current(&recent));
+    assert!(!lists.current(&Arc::new(SidebarSection::Recents)));
 }

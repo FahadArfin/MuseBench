@@ -461,22 +461,6 @@ impl OrdinaryStartupView {
                         .on_activate(self.busy(),cx.listener(|this,_,_,cx|this.check_interrupted_chats(cx))))
                     .child(Button::new("ordinary.background.recovery.cancel").label("Cancel")
                         .on_activate(self.background_chats.recovery_pending,cx.listener(|this,_,_,cx|{this.background_chats.recovery_review=false;cx.notify();})));
-            } else if !self.saved.sidebar.projects.is_empty() || self.saved.sidebar.active.is_some() {
-                group = group.child(
-                    Button::new("ordinary.background.recovery.review")
-                        .ghost().w_full().accessibility_label("Review interrupted chats…")
-                        .child(div().flex().items_center().gap_2().w_full().min_w_0()
-                            .child(gpui_kit::component::Icon::new(ShellIcon::Clock3).size(px(16.)))
-                            .child(div().min_w_0().text_ellipsis().child("Review interrupted chats…")))
-                        .tooltip("Review interrupted chat runs…")
-                        .on_activate(
-                            self.busy(),
-                            cx.listener(|this, _, _, cx| {
-                                this.background_chats.recovery_review = true;
-                                cx.notify();
-                            }),
-                        ),
-                );
             }
         }
         group

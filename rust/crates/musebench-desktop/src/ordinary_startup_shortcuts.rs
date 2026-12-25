@@ -26,7 +26,7 @@ pub(super) struct WorkspaceKeyboard {
 pub(super) struct ChatFocus {
     pub(super) project: String,
     pub(super) id: String,
-    pub(super) listed: bool,
+    pub(super) section: musebench_platform::ordinary_profile::SidebarSection,
     pub(super) focus: FocusHandle,
     pub(super) anchor: ScrollAnchor,
 }
