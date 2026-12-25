@@ -83,11 +83,7 @@ impl OrdinaryStartupView {
         pane.meta.reset();
         pane.collections.hide();
         pane.recovery = None;
-        pane.selected = None;
-        pane.message.clear();
-        pane.signals.borrow_mut().notice = "";
-        pane.place(cx);
-        cx.notify();
+        self.select_personal(PersonalDestination::Chat, w, cx);
         !self.personal_browser.unknown
     }
 

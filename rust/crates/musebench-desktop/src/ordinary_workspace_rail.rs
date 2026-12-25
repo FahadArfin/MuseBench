@@ -150,7 +150,7 @@ impl OrdinaryStartupView {
                         v.personal_product = true;
                         v.account_open = false;
                         v.chat_focus = false;
-                        v.select_personal(musebench_core::personal::PersonalDestination::Bot,w,cx);
+                        v.personal_home(w,cx);
                         cx.notify();
                         return;
                     }
@@ -175,16 +175,10 @@ impl OrdinaryStartupView {
         use musebench_core::personal::PersonalDestination as Destination;
         let current = self.personal_destination();
         let blocked = busy || self.personal_switch_blocked();
-        let home = item("ordinary.muse.home",ShellIcon::MessageSquarePlus,"New chat")
-            .selected(self.section==Section::Personal && current.is_none())
-            .on_activate(blocked, cx.listener(|v, _, w, cx| {
-                v.switch_product(true, w, cx);
-                v.cycle_home_draft(false, w, cx);
-            }));
-        let mut nav = div().flex().flex_col().w_full().gap(px(2.)).child(home);
+        let mut nav = div().flex().flex_col().w_full().gap(px(2.));
         for (id,label,icon,dest) in [
-            ("ordinary.muse.bot","Muse AI",ShellIcon::Sparkles,Destination::Bot),
             ("ordinary.muse.chat","Meta AI Chat",ShellIcon::MessagesSquare,Destination::Chat),
+            ("ordinary.muse.bot","Muse AI",ShellIcon::Sparkles,Destination::Bot),
             ("ordinary.muse.ideas","Ideas",ShellIcon::Lightbulb,Destination::Ideas),
             ("ordinary.muse.goals","Goals",ShellIcon::Target,Destination::Goals),
         ] {

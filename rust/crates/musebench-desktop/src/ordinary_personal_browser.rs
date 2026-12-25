@@ -210,6 +210,7 @@ impl Tab {
 }
 #[derive(Default)]
 pub(in crate::ordinary_startup_view) struct Pane {
+    pub(in crate::ordinary_startup_view) default_chat_pending: bool,
     tabs: Vec<Tab>,
     drain: BrowserDrain,
     collections: collections::Collections,
@@ -242,6 +243,10 @@ pub(in crate::ordinary_startup_view) struct Pane {
     pub(in crate::ordinary_startup_view) browser_focus: bool,
 }
 impl Pane {
+    pub(in crate::ordinary_startup_view) fn with_default_chat(default_chat_pending: bool) -> Self {
+        Self { default_chat_pending, ..Self::default() }
+    }
+
     pub(in crate::ordinary_startup_view) fn capture_surface(&self,cx:&App)->Option<(ICoreWebView2Controller,ICoreWebView2,u64)> {
         if self.profile_private() { return None; }
         if !self.visible || self.closing || self.unknown {return None;}

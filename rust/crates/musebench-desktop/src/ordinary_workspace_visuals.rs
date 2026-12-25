@@ -306,7 +306,9 @@ pub(crate) fn run() {
             };
             gpui_kit::open_window(options, cx, move |w, cx| {
                 cx.new(|cx| {
-                    let view = OrdinaryStartupView::new(saved, w, cx);
+                    let mut view = OrdinaryStartupView::new(saved, w, cx);
+                    // This offline draft fixture must never open a live provider.
+                    view.personal_browser.default_chat_pending = false;
                     cx.spawn_in(w, async move |this, cx| {
                         if seeded {
                             capture_when(&this, cx, "chat.jpg", Stage::SeededChat).await;

@@ -431,8 +431,7 @@ impl OrdinaryStartupView {
     }
     pub(crate) fn new(saved: SavedWorkspace, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let selected = saved.sidebar.active.clone();
-        // New profiles land on the offline Muse surface. Keep a saved coding session
-        // directly reachable on restart. Product selection never launches a browser.
+        // Empty profiles start in Meta AI Chat. Preserve saved coding sessions on restart.
         let personal_product = cfg!(feature="standalone") && saved.inputs.worker().is_none()
             && selected.is_none() && saved.sidebar.projects.is_empty();
         let appearance=appearance::Appearance::new(saved.preferences.clone());
@@ -499,7 +498,7 @@ impl OrdinaryStartupView {
             tray: Default::default(),
             app_control: Default::default(),
             #[cfg(feature="standalone")]
-            personal_browser:Default::default(),
+            personal_browser:personal_destinations::Pane::with_default_chat(personal_product),
             #[cfg(feature="standalone")]
             personal_pins_export:Default::default(),
             schedule_pane: saved_schedules::Pane::default(),

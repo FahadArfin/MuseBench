@@ -449,6 +449,7 @@ fn private_personal_window_phase() {
                 move |window, cx| {
                     cx.new(|cx| {
                         let mut view = OrdinaryStartupView::new(saved, window, cx);
+                        view.personal_browser.default_chat_pending = false;
                         view.personal_browser.fixture_routes = Some(Routes::Fixture {
                             origin: format!("http://127.0.0.1:{}", spec.port),
                         });

@@ -171,6 +171,7 @@ impl OrdinaryStartupView {
             pane.meta.reset();
             pane.message.clear();
         }
+        pane.default_chat_pending = false;
         pane.selected = Some(kind);
         pane.signals.borrow_mut().notice = "";
         pane.place(cx);
@@ -316,6 +317,15 @@ impl OrdinaryStartupView {
             self.personal_browser.message = "The Personal profile changed. Reopen Personal to continue.".into();
         }
         self.sync_browser_handoff(window, cx);
+        // Consume the startup route once. Never retry a failed or deliberately closed session on repaint.
+        if self.personal_browser.default_chat_pending && !self.personal_switch_blocked() {
+            self.personal_browser.default_chat_pending = false;
+            if self.personal_browser.selected.is_none() && self.personal_browser.recovery.is_none()
+                && self.personal_browser.message.is_empty() {
+                self.select_personal(PersonalDestination::Chat, window, cx);
+            }
+        }
+        #[cfg(test)]
         if self.personal_browser.selected.is_none() && self.personal_browser.recovery.is_none()
             && !self.personal_browser.preparing && self.personal_browser.creating.is_none()
             && !self.personal_browser.unknown && !self.personal_browser.closing
@@ -374,7 +384,7 @@ impl OrdinaryStartupView {
         let selected_destination = pane.selected.and_then(Kind::destination);
         let mut destinations = div().flex().flex_wrap().items_center().gap_1()
             .child(Button::new("ordinary.personal.home.return").ghost().icon(ShellIcon::House)
-                .compact().tooltip("Muse AI home").accessibility_label("Muse AI home").on_activate(selecting_blocked,
+                .compact().tooltip("Meta AI Chat").accessibility_label("Meta AI Chat").on_activate(selecting_blocked,
                     cx.listener(|view, _, w, cx| { view.personal_home(w, cx); })));
         for (id, label, destination, icon) in [
             (
