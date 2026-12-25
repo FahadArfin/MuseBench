@@ -100,12 +100,14 @@ pub(super) fn render(v: &OrdinaryStartupView, cx: &mut Context<OrdinaryStartupVi
     let mut body = div().flex().flex_col().gap_1();
     let mut controls = div().flex().flex_wrap().items_center().gap_1();
     for (n, &(clip, _)) in shots.iter().enumerate() {
+        if shots.len() == 1 { break; }
         controls = controls.child(Button::new(("studio.clip",n)).compact().ghost()
             .label((n+1).to_string()).selected(n==i).tooltip(CARDS[1][clip].0)
             .on_activate(false,cx.listener(move |v,_,_,cx| {v.studio.video.selected=n;cx.notify();})));
     }
     controls = controls.child(div().text_sm().child(CARDS[1][shot].0));
     for (k, (label, hint)) in [(format!("{secs}s"),"Loop duration"),("←".into(),"Earlier"),("→".into(),"Later"),("×".into(),"Remove")].into_iter().enumerate() {
+        if shots.len() == 1 && matches!(k,1|2) { continue; }
         controls = controls.child(Button::new(("studio.shot", k)).ghost().compact()
             .label(label).tooltip(hint).accessibility_label(hint)
             .on_activate(v.studio.video.pending || v.studio.video.saving || k==1 && i==0 || k==2 && i+1==shots.len(),
@@ -124,7 +126,8 @@ pub(super) fn render(v: &OrdinaryStartupView, cx: &mut Context<OrdinaryStartupVi
                 cx.notify();
               })));
     }
-    controls=controls.child(div().flex_1()).child(div().text_xs().child(format!("{}s",duration(shots))));
+    controls = controls.child(div().flex_1());
+    if shots.len() > 1 { controls = controls.child(div().text_xs().child(format!("{}s",duration(shots)))); }
     let can_save = v.studio.video.output.is_some() && v.studio.video.rendered_shots == *shots;
     if !can_save {
     controls = controls.child(

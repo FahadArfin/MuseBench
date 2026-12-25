@@ -335,17 +335,19 @@ pub(super) fn view(
     use gpui_kit::{canvas, point, PathBuilder};
 
     let mut panel = div().flex().flex_col().gap_2().w_full()
+        .child(div().flex().items_center().justify_between()
+        .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Wireframe"))
         .child(Button::new("studio.mesh.import").ghost().label("Paste OBJ").on_activate(false, cx.listener(|v, _, _, cx| {
             let state = &mut v.studio.mesh;
             match cx.read_from_clipboard().and_then(|item| item.text()) {
                 Some(text) => match Mesh::import_obj(text.as_bytes()) {
-                    Ok(mesh) => { state.mesh = Some(mesh); state.orbit = Orbit::default(); state.message = "OBJ imported into the local preview.".into(); }
+                    Ok(mesh) => { state.mesh = Some(mesh); state.orbit = Orbit::default(); state.message = "".into(); }
                     Err(error) => { state.message = format!("Import failed: {error}. The previous mesh is unchanged."); }
                 },
                 None => { state.message = "Clipboard has no OBJ text.".into(); }
             }
             cx.notify();
-        })));
+        }))));
     if !state.message.is_empty() {
         panel = panel.child(state.message.clone());
     }
@@ -379,12 +381,6 @@ pub(super) fn view(
         .absolute()
         .size_full();
         panel = panel
-            .child(format!(
-                "{} vertices · {} faces · wireframe{}",
-                mesh.vertex_count(),
-                mesh.face_count(),
-                if stride > 1 { " (sampled)" } else { "" }
-            ))
             .child(
                 div()
                     .relative()
@@ -422,9 +418,8 @@ pub(super) fn view(
             );
         }
         panel = panel
-            .child(controls)
-            .child(
-                Button::new("studio.mesh.export")
+            .child(controls.child(div().flex_1()).child(
+                Button::new("studio.mesh.export").compact().ghost().tooltip("Copy mesh geometry without materials")
                     .label("Copy OBJ")
                     .on_activate(
                         false,
@@ -436,14 +431,13 @@ pub(super) fn view(
                                         text.to_owned(),
                                     ));
                                     v.studio.mesh.message =
-                                        "Validated OBJ copied to clipboard.".into();
+                                        "Copied".into();
                                 }
                             }
                             cx.notify();
                         }),
                     ),
-            )
-            .child(EXPORT_GUIDANCE);
+            ));
         if mesh.material_notice {
             panel = panel
                 .child("Material names are present but materials are not previewed or included.");
