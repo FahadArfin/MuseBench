@@ -794,6 +794,7 @@ impl OrdinaryStartupView {
             .min_w_0()
             .gap_1()
             .child(content);
+        let mut research_actions = None;
         // Only extract from the complete, original message, never a shortened
         // display projection. These are references, not verified citations.
         if message.role == "assistant" && message.offset == 0 && !message.capture_truncated
@@ -849,7 +850,7 @@ impl OrdinaryStartupView {
                 .on_activate(busy || self.history_tools.exporting, cx.listener(move |this, _, w, cx| {
                     research_export::save(this, export_id.clone(), export_revision.clone(), export_text.clone(), w, cx);
                 })));
-            group = group.child(actions);
+            research_actions = Some(actions);
         }
         if let Some(selected) = self.selected.as_ref().filter(|s| Some(*s) == self.saved.sidebar.active.as_ref()) {
             for link in &message.preview_links {
@@ -904,7 +905,7 @@ impl OrdinaryStartupView {
         if message.capture_truncated {
             group = group.child("The original history capture was truncated.");
         }
-        group=self.render_response_actions(message,group,reader_actions,cx);
+        group=self.render_response_actions(message,group,reader_actions,research_actions,cx);
         for (i, a) in message.attachments.iter().enumerate() {
             group = group.child(a.label());
             if let Some(button) = self.saved_screenshot_button(message, i, busy, cx) {

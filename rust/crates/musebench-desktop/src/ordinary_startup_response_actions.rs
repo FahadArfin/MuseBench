@@ -72,6 +72,7 @@ impl Drop for Request {
 }
 #[derive(Default)]
 pub(super) struct ResponseActions {
+    expanded: Option<(Option<Selection>, String, String)>,
     request: Option<Request>,
     comparison:Option<comparison::Comparison>,
     comparison_job:Option<Arc<AtomicBool>>,
@@ -403,10 +404,11 @@ impl OrdinaryStartupView {
         message: &Message,
         mut group: Stateful<Div>,
         reader_actions: Option<Div>,
+        research_actions: Option<Div>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         if message.omitted() || !matches!(message.role.as_str(), "assistant" | "user") {
-            return group.children(reader_actions);
+            return group.children(reader_actions).children(research_actions);
         }
         let user = message.role == "user";
         let current = self.response_actions.request.as_ref().filter(|r| {
@@ -468,8 +470,14 @@ impl OrdinaryStartupView {
             .items_center()
             .gap(px(2.));
         if user { row = row.justify_end(); }
+        let identity = (self.selected.clone(), message.id.clone(), message.response_revision().to_owned());
+        let expanded = self.response_actions.expanded.as_ref() == Some(&identity);
         for (key, label, action) in actions {
             if user && !matches!(key, "copy" | "quote") { continue; }
+            if !user && !expanded && matches!(key, "quote" | "validate-schema" | "draft-skill") {
+                continue;
+            }
+            if key == "helpful" && action.is_none() { continue; }
             let icon = match key {
                 "copy" => ShellIcon::Copy,
                 "quote" => ShellIcon::Quote,
@@ -502,62 +510,65 @@ impl OrdinaryStartupView {
         }
         row = row.children(reader_actions);
         if user { return group.child(row); }
-        row=row.children(self.reply_comparison_button(message,cx).map(|button| button.ghost().compact()));
+        row = row.children(research_actions);
         let target = ReplyTarget {
             message: message.id.clone(),
             revision: message.response_revision().to_owned(),
             turn: message.turn_id.clone(),
         };
-        let fork = target.clone();
-        let connected = self.local_cli.connected_muse();
-        let (reason, retry) = if connected {
-            (None, false)
-        } else {
-            self.saved_fork_reason(&fork.message, cx)
-        };
-        let owner = self.selected.clone();
-        let serial = self.notices.history_serial();
-        let fork_button = Button::new(SharedString::from(format!(
-                "ordinary.saved.reply.{}.fork",
-                target.message
-            )))
-            .ghost().compact();
-        let fork_button = if let Some(reason) = reason {
-            fork_button.icon(if retry {ShellIcon::RefreshCw} else {ShellIcon::GitFork})
-                .tooltip(reason).accessibility_label(reason)
-        } else {
-            fork_button.icon(ShellIcon::GitFork).tooltip("Fork from here").accessibility_label("Fork from here")
-        };
-        row = row.child(
-            fork_button
-            .on_activate(
-                if connected {
-                    self.background_writes_active() || self.chat_selection_busy()
-                } else {
-                    self.busy() || (reason.is_some() && !retry)
-                } || self.closing,
-                cx.listener(move |v, _, w, cx| {
-                    if v.selected != owner || v.notices.history_serial() != serial
-                        || v.local_cli.connected_muse() != connected || v.closing
-                    {
-                        return;
-                    }
-                    if retry {
-                        *v.response_actions.fork_points.get_mut() = None;
-                        cx.notify();
-                        return;
-                    }
-                    if reason.is_some() { return; }
-                    v.response_actions.request = None;
-                    if v.local_cli.connected_muse() {
-                        v.open_native_fork_from_reply(fork.clone(), w, cx);
+        if expanded {
+            row=row.children(self.reply_comparison_button(message,cx).map(|button| button.ghost().compact()));
+            let fork = target.clone();
+            let connected = self.local_cli.connected_muse();
+            let (reason, retry) = if connected {
+                (None, false)
+            } else {
+                self.saved_fork_reason(&fork.message, cx)
+            };
+            let owner = self.selected.clone();
+            let serial = self.notices.history_serial();
+            let fork_button = Button::new(SharedString::from(format!(
+                    "ordinary.saved.reply.{}.fork",
+                    target.message
+                )))
+                .ghost().compact();
+            let fork_button = if let Some(reason) = reason {
+                fork_button.icon(if retry {ShellIcon::RefreshCw} else {ShellIcon::GitFork})
+                    .tooltip(reason).accessibility_label(reason)
+            } else {
+                fork_button.icon(ShellIcon::GitFork).tooltip("Fork from here").accessibility_label("Fork from here")
+            };
+            row = row.child(
+                fork_button
+                .on_activate(
+                    if connected {
+                        self.background_writes_active() || self.chat_selection_busy()
                     } else {
-                        v.load_related_chats_from_reply(fork.clone(), w, cx);
-                    }
-                }),
-            ),
-        );
-        if target.turn.is_some() {
+                        self.busy() || (reason.is_some() && !retry)
+                    } || self.closing,
+                    cx.listener(move |v, _, w, cx| {
+                        if v.selected != owner || v.notices.history_serial() != serial
+                            || v.local_cli.connected_muse() != connected || v.closing
+                        {
+                            return;
+                        }
+                        if retry {
+                            *v.response_actions.fork_points.get_mut() = None;
+                            cx.notify();
+                            return;
+                        }
+                        if reason.is_some() { return; }
+                        v.response_actions.request = None;
+                        if v.local_cli.connected_muse() {
+                            v.open_native_fork_from_reply(fork.clone(), w, cx);
+                        } else {
+                            v.load_related_chats_from_reply(fork.clone(), w, cx);
+                        }
+                    }),
+                ),
+            );
+        }
+        if message.turn_id.is_some() {
             row = row.child(
                 Button::new(SharedString::from(format!(
                     "ordinary.saved.reply.{}.changes",
@@ -571,6 +582,16 @@ impl OrdinaryStartupView {
                 ),
             );
         }
+        let more = if expanded { "Fewer reply actions" } else { "More reply actions" };
+        row = row.child(Button::new(SharedString::from(format!("ordinary.saved.reply.{}.more", message.id)))
+            .ghost().compact().icon(ShellIcon::Ellipsis).selected(expanded)
+            .tooltip(more).accessibility_label(more)
+            .on_activate(self.closing, cx.listener(move |v, _, _, cx| {
+                if v.selected == identity.0 {
+                    v.response_actions.expanded = (!expanded).then(|| identity.clone());
+                    cx.notify();
+                }
+            })));
         if let Some(time) = message
             .at
             .as_deref()
