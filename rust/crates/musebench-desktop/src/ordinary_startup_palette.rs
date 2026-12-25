@@ -61,7 +61,6 @@ impl Action {
             Self::Go(Section::Work) => ShellIcon::BriefcaseBusiness,
             Self::Go(Section::Sites) => ShellIcon::Globe,
             Self::Go(Section::Spaces) => ShellIcon::Layers,
-            Self::Go(Section::Workflows) => ShellIcon::Workflow,
             Self::Go(Section::Personal) | Self::Go(Section::Imports) => ShellIcon::NotebookPen,
             _ => ShellIcon::Search,
         }
@@ -236,9 +235,7 @@ impl OrdinaryStartupView {
         if self.section != Section::Profile {
             add("Open profile activity", Action::ProfileActivity);
         }
-        if self.section != Section::Workflows {
-            add("Open workflows", Action::Go(Section::Workflows));
-        }
+
         if self.section == Section::Work && self.work.palette_import_available() {
             add("Import Work project (.musework)", Action::ImportWorkProject);
         }

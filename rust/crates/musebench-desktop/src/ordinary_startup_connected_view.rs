@@ -594,6 +594,14 @@ impl OrdinaryStartupView {
         }
         self.child_panel(panel,inventory_visible,false,cx)
     }
+    pub(in crate::ordinary_startup_view) fn summary_agents(&self) -> Vec<String> {
+        if !self.agent_inventory_visible() { return Vec::new(); }
+        let mut counts = std::collections::BTreeMap::new();
+        for child in self.local_cli.live.children.iter().filter(|t| t.role == "subagent") {
+            *counts.entry(child_overview::status(child)).or_insert(0usize) += 1;
+        }
+        counts.into_iter().map(|(state, count)| format!("{count} {}", state.to_lowercase())).collect()
+    }
     pub(in crate::ordinary_startup_view) fn room_button(&self,cx:&mut Context<Self>)->Button{
         Button::new("open.agent.room").label("Agent room").on_activate(false,cx.listener(|v,_,_,cx|{
             v.local_cli.live.room_open=true;v.local_cli.live.office=true;cx.notify();

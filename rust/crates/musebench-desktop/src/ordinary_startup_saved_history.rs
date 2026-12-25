@@ -253,6 +253,12 @@ pub(super) fn retained_window(messages:&[Message], discard_newer:bool, keep:Opti
     range
 }
 impl Message {
+    pub(super) fn summary_sources(&self) -> impl Iterator<Item = (&str, bool)> {
+        self.attachments.iter().filter(|_| !self.unverified_attachments && !self.omitted())
+            .map(|a| (a.name.as_str(), false))
+            .chain(self.preview_links.iter().filter(|_| !self.omitted()).map(|l| (l.title.as_str(), true)))
+    }
+
     // Hash only bounded presentation identity, not retained text. A dynamic
     // attachment, preview or screenshot is deliberately unprovable here.
     pub(super) fn row_layout_identity(&self) -> Option<[u8; 32]> {

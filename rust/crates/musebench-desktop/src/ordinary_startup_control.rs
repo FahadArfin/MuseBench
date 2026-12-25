@@ -851,7 +851,6 @@ impl OrdinaryStartupView {
             Section::Goal => "goal",
             Section::PromptShelf => "promptShelf",
             Section::RunOptions => "runOptions",
-            Section::Workflows => "workflows",
             Section::Personal => "personal",
             Section::Guidance => "guidance",
         }

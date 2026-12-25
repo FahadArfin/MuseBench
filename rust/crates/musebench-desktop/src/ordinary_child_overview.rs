@@ -142,7 +142,7 @@ fn partition_floors(buckets: &[Vec<usize>]) -> Vec<Floor> {
     }
     out
 }
-fn status(t: &ChildReadTarget) -> &str {
+pub(super) fn status(t: &ChildReadTarget) -> &str {
     let control = t.control_status.as_deref().unwrap_or("");
     if matches!(t.status.as_str(), "failed" | "error") {
         return "Failed";

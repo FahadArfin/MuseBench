@@ -85,8 +85,8 @@ mod reports;
 mod checkpoints;
 #[path = "ordinary_startup_schedules.rs"]
 mod saved_schedules;
-#[path = "ordinary_startup_workflows.rs"]
-mod saved_workflows;
+#[path = "ordinary_chat_summary.rs"]
+mod chat_summary;
 #[path = "ordinary_startup_prompt_shelf.rs"]
 mod saved_shelf;
 #[path = "ordinary_startup_queue.rs"]
@@ -261,7 +261,6 @@ enum Section {
     Profile,
     Goal,
     PromptShelf,
-    Workflows,
     Personal,
     Guidance,
     Appearance,
@@ -406,8 +405,7 @@ pub(crate) struct OrdinaryStartupView {
     checkpoints:checkpoints::CheckpointPane,
     response_actions: reply_actions::ResponseActions,
     history_tools:history_tools::HistoryTools,
-    workflows:saved_workflows::Library,
-    workflow_ui:saved_workflows::WorkflowUi,
+    summary: Option<chat_summary::Summary>,
     work: work::WorkBrowse,
     finance: finance::FinanceBrowse,
     sites: Option<sites::StartupSites>,
@@ -536,8 +534,7 @@ impl OrdinaryStartupView {
             checkpoints:checkpoints::CheckpointPane::default(),
             response_actions:Default::default(),
             history_tools:history_tools::HistoryTools::new(window,cx),
-            workflows:Default::default(),
-            workflow_ui:Default::default(),
+            summary: None,
             work,
             finance,
             sites: None,
@@ -700,7 +697,6 @@ impl OrdinaryStartupView {
             Section::Finance => Some(ToolGroup::Finance),
             Section::Sites => Some(ToolGroup::Sites),
             Section::Spaces => Some(ToolGroup::Spaces),
-            Section::Workflows=>Some(ToolGroup::Workflows),
             Section::Code | Section::Home | Section::Overview | Section::Imports | Section::RunOptions | Section::PromptShelf | Section::Goal | Section::Guidance | Section::Personal | Section::Profile => None,
         };
         self.open_group(group, window, cx);
@@ -1197,7 +1193,7 @@ impl OrdinaryStartupView {
                 cx.listener(move |this, _, window, cx| this.open_group(Some(group), window, cx)),
             ));
         }
-        tabs=tabs.children(self.mobile_sharing_control(cx)).child(self.workflow_button(busy,cx));
+        tabs=tabs.children(self.mobile_sharing_control(cx));
         tabs = tabs.child(div().w(px(1.)).h(px(18.)).mx_1().bg(cx.theme().border));
         let destinations = [
             (Section::Work, "ordinary.tools.work", "Work library", ShellIcon::BriefcaseBusiness),
@@ -1278,8 +1274,8 @@ impl OrdinaryStartupView {
                 tabs = tabs.child(tools_button(self.chat_tools_expanded, cx));
             }
             tabs = tabs.children(self.mobile_sharing_control(cx));
-            if self.section == Section::Code && !welcome && self.selected.is_some() {
-                tabs = tabs.child(self.workflow_button(busy, cx));
+            if compact && !self.room_visible() {
+                tabs = tabs.child(self.summary_button(cx));
             }
         }
         if !welcome && (focused || self.chat_tools_expanded) && self.can_toggle_chat_focus() {
@@ -1361,7 +1357,6 @@ impl OrdinaryStartupView {
                         }))))
                     .child(wrap_native_section(self.render_profile_activity(busy,cx).into_any_element()));
             }
-            Section::Workflows=>content=content.child(wrap_native_section(self.render_workflows(busy,cx).into_any_element())),
             Section::PromptShelf=>content=content.child(wrap_native_section(self.render_saved_shelf(busy,cx).into_any_element())),
             Section::Goal=>content=content.child(wrap_native_section(self.render_goal(cx).into_any_element())),
             Section::Guidance=>content=content.child(wrap_native_section(self.render_guidance(cx).into_any_element())),
@@ -1550,9 +1545,14 @@ impl OrdinaryStartupView {
                     .child(self.render_composer(busy,window,cx));
                 let timeline=if focused {None} else {self.prompt_timeline(window,cx)};
                 let inset=if timeline.is_some(){px(34.)}else{px(0.)};
-                content=content.child(div().min_h_0().flex_1().flex().relative().px(inset).justify_center()
+                let chat=div().min_h_0().min_w_0().flex_1().flex().relative().px(inset).justify_center()
                     .child(conversation)
-                    .children(timeline.map(|rail|div().absolute().left_0().top_0().bottom_0().flex().flex_col().justify_center().child(rail))));
+                    .children(timeline.map(|rail|div().absolute().left_0().top_0().bottom_0().flex().flex_col().justify_center().child(rail)));
+                let mut row = div().flex().relative().min_h_0().flex_1().child(chat);
+                if compact && self.summary_visible() {
+                    row = row.child(self.summary_panel(workspace_width, cx));
+                }
+                content = content.child(row);
             }
         }
         let content = if settings_page {

@@ -68,7 +68,6 @@ const COMMANDS: &[Command] = &[
     command("mention", "Mention file", "Search project files to attach", ""),
     command("exit", "Close window", "Close with the usual draft and background settings", "quit"),
     command("shortcuts", "Keyboard shortcuts", "Keyboard reference: F6/Shift+F6 cycle visible workspace areas including the sidebar; Ctrl+Tab switches chats; Alt+Shift+Up/Down reorders rows.", ""),
-    command("workflows", "Workflows", "Review saved workflows", ""),
 ];
 
 const THEMES: &[Command] = &[

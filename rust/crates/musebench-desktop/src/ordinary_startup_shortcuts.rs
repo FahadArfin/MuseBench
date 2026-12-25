@@ -215,7 +215,6 @@ impl OrdinaryStartupView {
             Section::RunOptions => Some("Run options"),
             Section::Work => Some("Work library and editor"),
             Section::Profile => Some("Profile activity"),
-            Section::Workflows => Some("Workflows"),
             Section::PromptShelf => Some("Prompt Shelf"),
             Section::Goal => Some("Goal"),
             Section::Guidance => Some("Project guidance"),

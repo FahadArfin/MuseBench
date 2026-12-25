@@ -36,7 +36,7 @@ impl OrdinaryStartupView {
             return false;
         }
         if !matches!(id, "settings" | "shortcuts" | "customize" | "plugins" | "mcp" | "hooks"
-            | "skills" | "workflows" | "usage" | "logout" | "project" | "tasks" | "theme"
+            | "skills" | "usage" | "logout" | "project" | "tasks" | "theme"
             | "pet" | "exit" | "copy" | "init" | "recap" | "feedback" | "resume" | "rename")
             && self.selected != self.saved.sidebar.active
         {
@@ -181,7 +181,6 @@ impl OrdinaryStartupView {
         self.composer.status.clear();
         match id {
             "settings" => { self.settings_overview(w, cx); }
-            "workflows" => { self.navigate_local_section(Section::Workflows, w, cx); }
             "customize" => { self.select_customize_tab("skills", w, cx); }
             "skills" | "mcp" | "plugins" | "hooks" => { self.select_customize_tab(id, w, cx); }
             "shortcuts" | "usage" | "logout" => {

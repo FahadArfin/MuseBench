@@ -449,6 +449,7 @@ impl OrdinaryStartupView {
         self.navigation.writing = true;
         self.navigation.switching_chat = switching || matches!(&action, Action::SearchOpen(_));
         if self.navigation.switching_chat {
+            self.summary = None;
             self.chat_tools_expanded = false;
         }
         self.status = "Updating the saved workspace…".into();

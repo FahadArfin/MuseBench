@@ -644,7 +644,6 @@ impl OrdinaryStartupView {
         }
         if !self.goal_allows_navigation(window,cx,false) {return false;}
         if !self.guidance_allows_navigation(window,cx,false) {return false;}
-        if self.workflow_edit_open(){self.section=Section::Workflows;self.status="Save or discard the workflow review first.".into();cx.notify();return false;}
         if self.shelf.dirty(window,cx){self.section=Section::PromptShelf;self.status="Save or discard the prompt edits first.".into();cx.notify();return false;}
         if self.prompt_queue.dirty(window,cx) {
             self.section=Section::Code;self.status="Save or discard the queued text edit before leaving this chat.".into();cx.notify();return false;
@@ -846,7 +845,6 @@ impl OrdinaryStartupView {
             cx.notify();
             return false;
         }
-        if self.workflow_edit_open(){self.section=Section::Workflows;self.status="Save or discard the workflow review first.".into();cx.notify();return false;}
         if self.shelf.dirty(window,cx){self.section=Section::PromptShelf;self.status="Save or discard the prompt edits first.".into();cx.notify();return false;}
         if self.prompt_queue.dirty(window,cx){
             self.section=Section::Code;self.status="Save or discard the queued text edit before closing.".into();cx.notify();return false;
@@ -880,7 +878,7 @@ impl OrdinaryStartupView {
             cx.notify();
             return false;
         }
-        if self.settings_routes.policy_writing() || self.customize.pending || self.workflows.writing || self.shelf.writing || self.prompt_queue.writing || self.navigation.writing || self.appearance.writing || self.composer.saving() || self.finance.is_writing() || self.finance.is_busy() || self.work.is_busy()
+        if self.settings_routes.policy_writing() || self.customize.pending || self.shelf.writing || self.prompt_queue.writing || self.navigation.writing || self.appearance.writing || self.composer.saving() || self.finance.is_writing() || self.finance.is_busy() || self.work.is_busy()
             || self.sites.as_ref().is_some_and(|sites| sites.ui.busy()) || self.spaces.as_ref().is_some_and(|s|s.busy()) {
             self.status = "An operation is in progress. Wait for its result before closing.".into();
             cx.notify();

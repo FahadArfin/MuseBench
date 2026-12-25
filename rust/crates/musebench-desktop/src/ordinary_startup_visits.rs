@@ -64,7 +64,7 @@ impl OrdinaryStartupView {
             // These tools carry a chat-specific review. A history entry must
             // return to the chat, never replay an approval or re-arm a tool.
             Section::Goal | Section::Guidance | Section::RunOptions |
-            Section::Workflows | Section::PromptShelf => Visit::Code(self.selected.clone()),
+            Section::PromptShelf => Visit::Code(self.selected.clone()),
             section => Visit::Area(section),
         }
     }
