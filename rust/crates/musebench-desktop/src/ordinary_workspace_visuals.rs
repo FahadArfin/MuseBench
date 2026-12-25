@@ -37,6 +37,7 @@ enum Stage {
     Spaces,
     Sites,
     Finance,
+    SearchResults,
     SeededChat,
     Profile,
     Settings,
@@ -90,6 +91,7 @@ fn ready(v: &OrdinaryStartupView, w: &Window, cx: &App, stage: Stage) -> bool {
         Stage::Created => v.section == Section::Code
             && v.selected.as_ref().is_some_and(|s| s.task_id.is_some())
             && !v.navigation.reviewing_navigation() && draft.is_empty(),
+        Stage::SearchResults => v.section == Section::Code && v.chat_library.has_results(),
         Stage::Search => v.section == Section::Code && v.chat_library.is_open(),
         Stage::Account => v.section == Section::Code && v.account_open,
         Stage::NarrowHome => v.section == Section::Code && v.welcome_open
@@ -312,6 +314,14 @@ pub(crate) fn run() {
                     cx.spawn_in(w, async move |this, cx| {
                         if seeded {
                             capture_when(&this, cx, "chat.jpg", Stage::SeededChat).await;
+                            if std::env::var_os("MUSEBENCH_VISUAL_SEARCH").is_some() {
+                                this.update_in(cx, |v, w, cx| {
+                                    v.search_project_chats(w, cx);
+                                    v.search_project_chats(w, cx);
+                                }).unwrap();
+                                capture_when(&this, cx, "results.jpg", Stage::SearchResults).await;
+                                this.update_in(cx, |v, _, cx| { v.chat_library.dismiss(); cx.notify(); }).unwrap();
+                            }
                             if std::env::var_os("MUSEBENCH_VISUAL_VOICE").is_some(){
                                 for (stage,name) in ["composer-empty.jpg","dictate-setup.jpg","call-setup.jpg","access.jpg","reasoning.jpg"].into_iter().enumerate(){
                                     this.update_in(cx,|v,w,cx|v.fixture_voice_setup(stage,w,cx)).unwrap();

@@ -50,49 +50,57 @@ impl OrdinaryStartupView {
         self.saved.sidebar.collections.get(section).filter(|list| !list.pending)
             .and_then(|list| list.page.as_ref()).map_or(&[], |p| p.rows.as_slice())
     }
-    fn visible_chat_rows(&self) -> Vec<(SidebarSection, &musebench_platform::ordinary_profile::SidebarChat)> {
-        self.group_order().into_iter().flat_map(|g| match g {
-            0 => vec![SidebarSection::Pinned],
-            1 => vec![SidebarSection::Recents],
-            _ => self.saved.sidebar.projects.iter().map(|p| SidebarSection::Chats(p.id.clone())).collect(),
-        })
-            .flat_map(|section| self.section_rows(&section).iter().map(move |r| (section.clone(),r))).collect()
+    // Each page owns a contiguous run of rows. Borrow it instead of copying
+    // every project id and materializing the entire list on each repaint.
+    fn visible_chat_rows(&self) -> impl Iterator<Item = (&SidebarSection, &musebench_platform::ordinary_profile::SidebarChat)> + '_ {
+        let sidebar = &self.saved.sidebar;
+        self.group_order().into_iter().flat_map(move |group| {
+            let first = match group {
+                0 => sidebar.collections.get(&SidebarSection::Pinned),
+                1 => sidebar.collections.get(&SidebarSection::Recents),
+                _ => None,
+            };
+            let projects = if group == 2 && !self.projects_collapsed {
+                sidebar.projects.as_slice()
+            } else { &[] };
+            first.into_iter().chain(projects.iter().filter_map(|p|
+                sidebar.collections.get(&SidebarSection::Chats(p.id.clone()))))
+        }).filter(|list| !list.pending)
+          .filter_map(|list| list.page.as_deref())
+          .flat_map(|page| page.rows.iter().map(move |row| (&page.section, row)))
     }
 
     pub(super) fn prepare_sidebar_chat_focus(&mut self, cx: &mut Context<Self>) {
-        // A pinned/recent chat can also appear in the project list. Each
-        // occurrence needs its own focus handle, even for the same task.
-        let listed = self.visible_chat_rows();
-        let keys = listed.iter().map(|(section,r)| (&r.project_id, &r.id, section));
         let old = &self.keyboard.chat_rows;
-        if keys.clone().eq(old.iter().map(|r| (&r.project, &r.id, &r.section))) {
-            return;
-        }
-        self.keyboard.chat_rows = keys.map(|(project, id, section)| {
-            let prior = old.iter().find(|r| &r.section == section && r.project == *project && r.id == *id);
+        fn key(r: &shortcuts::ChatFocus) -> (&SidebarSection, &String, &String) { (&r.section, &r.project, &r.id) }
+        if self.visible_chat_rows().map(|(section, r)| (section, &r.project_id, &r.id))
+            .eq(old.iter().map(key)) { return; }
+
+        // A pinned chat may also appear in Recents and in its project.
+        // Reuse only that occurrence's focus handle when groups move.
+        let prior: std::collections::HashMap<_, _> =
+            old.iter().map(|r| (key(r), &r.focus)).collect();
+        let mut starts = std::collections::HashMap::new();
+        let rows = self.visible_chat_rows().enumerate().map(|(i, (section, r))| {
+            starts.entry(section.clone()).or_insert(i);
+            let handle = prior.get(&(section, &r.project_id, &r.id)).copied();
             shortcuts::ChatFocus {
-                project: project.clone(),
-                id: id.clone(),
+                project: r.project_id.clone(),
+                id: r.id.clone(),
                 section: section.clone(),
-                focus: prior.map_or_else(|| cx.focus_handle(), |r| r.focus.clone()),
+                focus: handle.cloned().unwrap_or_else(|| cx.focus_handle()),
                 anchor: ScrollAnchor::for_handle(self.keyboard.sidebar_scroll.clone()),
             }
         }).collect();
-    }
-
-    pub(super) fn sidebar_chat_button(&self, project: &str, id: &str, section: &SidebarSection, button: Button) -> Stateful<Div> {
-        let anchor = div().id(SharedString::from(format!("ordinary.sidebar.anchor.{section:?}.{project}.{id}")));
-        let Some(row) = self.keyboard.chat_rows.iter().find(|r|
-            &r.section == section && r.project == project && r.id == id
-        ) else { return anchor.child(button) };
-        anchor.anchor_scroll(Some(row.anchor.clone())).child(button.track_focus(&row.focus))
+        self.keyboard.chat_rows = rows;
+        self.keyboard.chat_starts = starts;
     }
 
     pub(super) fn numbered_chat(&self, index: usize) -> Option<navigation::Action> {
         let sidebar=&self.saved.sidebar;
         if self.selected!=sidebar.active || self.page_changed || self.project_page_changed
             || !sidebar.collections.settled() {return None;}
-        self.visible_chat_rows().get(index).map(|(_,row)|navigation::Action::Listed((*row).clone()))
+        self.visible_chat_rows().nth(index).map(|(_,row)|navigation::Action::Listed(row.clone()))
     }
     pub(super) fn adjacent_visible_chat(&self, previous: bool) -> Option<navigation::Action> {
         let sidebar = &self.saved.sidebar;
@@ -102,7 +110,7 @@ impl OrdinaryStartupView {
         {
             return None;
         }
-        let listed = self.visible_chat_rows();
+        let listed: Vec<_> = self.visible_chat_rows().collect();
         let rows: Vec<_> = listed.iter().map(|(_,r)| (r.project_id.as_str(), r.id.as_str()))
             .collect();
         let current = self.selected.as_ref().and_then(|s| {
@@ -338,7 +346,8 @@ impl OrdinaryStartupView {
                 .child("Chat list unavailable. Reopen this section to retry."));
         };
         if page.rows.is_empty() { return output; }
-        for row in &page.rows {
+        let start = self.keyboard.chat_starts.get(section).copied();
+        for (offset, row) in page.rows.iter().enumerate() {
             let current = self.section == Section::Code && !self.welcome_open && self
                 .selected
                 .as_ref()
@@ -355,8 +364,13 @@ impl OrdinaryStartupView {
                 details = details.child(div().text_xs().text_color(cx.theme().muted_foreground)
                     .overflow_hidden().whitespace_nowrap().text_ellipsis().child(row.project_name.clone()));
             }
-            let position=self.keyboard.chat_rows.iter().take(9).position(|r|
-                r.id==row.id && r.project==row.project_id && &r.section==section);
+            let focus = start.and_then(|base| {
+                let i = base + offset;
+                self.keyboard.chat_rows.get(i).filter(|r|
+                    &r.section == section && r.project == row.project_id && r.id == row.id
+                ).map(|r| (i, r))
+            });
+            let position = focus.map(|(i, _)| i).filter(|i| *i < 9);
             let hint=position.map_or_else(||row.title.clone(),|i|format!("{}   Ctrl+{}",row.title,i+1));
             let content = div().w_full().min_w_0().flex().items_center().gap_2()
                 .when(!show_project,|row|row.pl_1())
@@ -365,9 +379,7 @@ impl OrdinaryStartupView {
                 .children((row.pinned && !show_project).then(||Icon::new(ShellIcon::Pin)
                     .size(px(14.)).flex_none().text_color(cx.theme().muted_foreground)))
                 .child(details);
-            let group = div().w_full().min_w_0().child(self.sidebar_chat_button(
-                &row.project_id, &row.id, section,
-                Button::new(SharedString::from(format!("ordinary.sidebar.collection.chat.{section:?}.{}",row.id)))
+            let button = Button::new(SharedString::from(format!("ordinary.sidebar.collection.chat.{section:?}.{}",row.id)))
                     .ghost().w_full().h(px(if show_project { 42. } else { 32. })).rounded(px(16.)).px_3()
                     .accessibility_label(label).tooltip(hint).child(content)
                     .on_activate(
@@ -382,8 +394,16 @@ impl OrdinaryStartupView {
                                 );
                             }
                         }),
-                    ),
-            ));
+                    );
+            let anchor = div().id(SharedString::from(format!(
+                "ordinary.sidebar.anchor.{section:?}.{}.{}", row.project_id, row.id
+            )));
+            let anchor = match focus {
+                Some((_, entry)) => anchor.anchor_scroll(Some(entry.anchor.clone()))
+                    .child(button.track_focus(&entry.focus)),
+                None => anchor.child(button),
+            };
+            let group = div().w_full().min_w_0().child(anchor);
             output = output.child(self.sidebar_key_row(
                 page.section.clone(),
                 row.id.clone(),
