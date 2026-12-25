@@ -329,7 +329,7 @@ impl OrdinaryStartupView {
         };
         if page.rows.is_empty() { return output; }
         for row in &page.rows {
-            let current = self
+            let current = self.section == Section::Code && !self.welcome_open && self
                 .selected
                 .as_ref()
                 .is_some_and(|s| s.project_id == row.project_id && s.task_id.as_ref() == Some(&row.id));
@@ -339,6 +339,7 @@ impl OrdinaryStartupView {
             let label = if current { format!("{} (selected)", row.title) } else { row.title.clone() };
             let mut details = div().flex_1().min_w_0().flex().flex_col()
                 .child(div().text_size(px(13.)).overflow_hidden().whitespace_nowrap().text_ellipsis()
+                    .when(current, |title| title.text_color(cx.theme().primary).font_weight(FontWeight::MEDIUM))
                     .child(row.title.clone()));
             if show_project {
                 details = details.child(div().text_xs().text_color(cx.theme().muted_foreground)
@@ -352,7 +353,7 @@ impl OrdinaryStartupView {
             let group = div().w_full().min_w_0().child(self.sidebar_chat_button(
                 &row.project_id, &row.id, section,
                 Button::new(SharedString::from(format!("ordinary.sidebar.collection.chat.{section:?}.{}",row.id)))
-                    .ghost().selected(current).w_full().h(px(if show_project { 42. } else { 32. })).rounded(px(16.)).px_3()
+                    .ghost().w_full().h(px(if show_project { 42. } else { 32. })).rounded(px(16.)).px_3()
                     .accessibility_label(label).child(content)
                     .on_activate(
                         busy,

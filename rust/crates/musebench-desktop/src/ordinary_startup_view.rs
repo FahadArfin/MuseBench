@@ -1110,7 +1110,8 @@ impl OrdinaryStartupView {
         sidebar=self.project_page_controls(sidebar,self.chat_selection_busy(),cx);
         for project in &self.saved.sidebar.projects {
             let id = project.id.clone();
-            let label = if self.selected.as_ref().is_some_and(|s| s.project_id == id) {
+            let active_project = self.section == Section::Overview && self.overview.project == id;
+            let label = if active_project {
                 format!("{} (selected)", project.name)
             } else {
                 project.name.clone()
@@ -1122,9 +1123,10 @@ impl OrdinaryStartupView {
                 .child(div().flex_1().min_w_0().child(
                 Button::new(SharedString::from(format!("ordinary.project.{id}")))
                     .ghost().w_full().px_1().h(px(32.))
-                    .selected(if self.section == Section::Overview { self.overview.project == id }
-                        else { !welcome && self.selected.as_ref().is_some_and(|s| s.project_id == id) })
-                    .accessibility_label(label).justify_start().child(div().min_w_0().truncate().child(project.name.clone()))
+                    .accessibility_label(label)
+                    .child(div().w_full().min_w_0().flex().justify_start()
+                        .text_color(if active_project { cx.theme().primary } else { cx.theme().foreground })
+                        .child(div().min_w_0().truncate().child(project.name.clone())))
                     .on_activate(
                         selection_busy,
                         cx.listener(move |this, _, window, cx| {
