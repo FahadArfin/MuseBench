@@ -188,7 +188,7 @@ impl OrdinaryStartupView {
             ("ordinary.muse.goals","Goals",ShellIcon::Target,Destination::Goals),
         ] {
             if integrated && dest==Destination::Chat {continue;}
-            extra=extra.child(item(id,icon,label).selected(self.section==Section::Personal && current==Some(dest))
+            extra=extra.child(item(id,icon,label).selected(self.section==Section::Personal && current==Some(dest) && !self.muse_spaces_active())
                 .on_activate(blocked,cx.listener(move|v,_,w,cx|{
                     if !v.personal_switch_blocked() && v.navigate_local_section(Section::Personal,w,cx) {
                         v.account_open=false;
@@ -214,7 +214,7 @@ impl OrdinaryStartupView {
         for (section,id,icon,label) in [
             (Section::Work,"ordinary.tools.work",ShellIcon::BriefcaseBusiness,"Work library"),
             (Section::Finance,"ordinary.tools.finance",ShellIcon::ChartNoAxesCombined,"Finance"),
-            (Section::Spaces,"ordinary.tools.spaces",ShellIcon::Layers,"Spaces"),
+
             (Section::Sites,"ordinary.tools.sites",ShellIcon::Globe,"Sites"),
         ] {
             nav=nav.child(item(id,icon,label).selected(self.section==section && !(section==Section::Work && self.studio.open))
@@ -222,8 +222,16 @@ impl OrdinaryStartupView {
                     if v.navigate_local_section(section,w,cx) {v.studio.open=false;v.account_open=false;}
                 })));
         }
+        nav=nav.child(self.muse_spaces_item(blocked,cx));
         nav.child(item("ordinary.sidebar.plugins",ShellIcon::Boxes,"Plugins")
             .on_activate(blocked,cx.listener(|v,_,w,cx|{ v.select_customize_tab("plugins",w,cx); })))
+    }
+
+    #[cfg(feature="standalone")]
+    fn muse_spaces_item(&self, blocked: bool, cx: &mut Context<Self>) -> Button {
+        item("ordinary.muse.spaces", ShellIcon::Layers, "Shared spaces")
+            .selected(self.muse_spaces_active())
+            .on_activate(blocked, cx.listener(|v,_,w,cx| v.open_muse_spaces(w,cx)))
     }
 
     pub(super) fn sidebar_visibility_button(&self, cx: &mut Context<Self>) -> Button {
@@ -320,6 +328,7 @@ impl OrdinaryStartupView {
                 "Home",
                 ShellIcon::House,
             ),
+            #[cfg(not(feature="standalone"))]
             (Section::Spaces,"ordinary.tools.spaces","Spaces",ShellIcon::Layers),
             (Section::Sites,"ordinary.tools.sites","Sites",ShellIcon::Globe),
         ] {
@@ -337,6 +346,8 @@ impl OrdinaryStartupView {
             );
             nav = nav.child(frame.button(button, id, label, busy, active));
         }
+        #[cfg(feature="standalone")]
+        { nav=nav.child(self.muse_spaces_item(busy || self.personal_switch_blocked(),cx)); }
         nav.child(
             item("ordinary.sidebar.plugins", ShellIcon::Boxes, "Plugins").on_activate(
                 busy,

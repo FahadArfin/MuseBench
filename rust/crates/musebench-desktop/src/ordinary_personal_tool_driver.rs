@@ -1,4 +1,4 @@
-//! Only the original Muse dock's three named navigation controls are addressable.
+//! Only the original Muse dock's named navigation controls are addressable.
 //! No page script, account data, text extraction, or operating system input.
 use super::tool_navigation::{Control, Decision, Navigation, Observation, Tool};
 use super::*;
@@ -166,8 +166,10 @@ impl Pane {
             ServiceStatus::Confirmed => match tool {
                 Tool::Search => "Muse Search is open.",
                 Tool::Feed => "Muse Feed is open.",
+                Tool::Spaces => "",
                 Tool::Library => "Muse Library is open.",
             },
+            ServiceStatus::Unavailable if tool == Tool::Spaces => "Open Spaces or Library in Muse after signing in.",
             ServiceStatus::Unavailable => "This shortcut is unavailable on the current Muse page.",
             ServiceStatus::Uncertain => {
                 "Muse could not confirm the shortcut. Check the page before trying again."

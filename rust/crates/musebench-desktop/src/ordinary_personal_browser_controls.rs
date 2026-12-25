@@ -620,6 +620,23 @@ impl OrdinaryStartupView {
         }
         navigation = navigation.child(div().id("ordinary.personal.destinations.heading").role(Role::Heading)
             .flex_1().min_w_0().aria_label(state.origin.clone()));
+        if kind == MUSE_SPACES {
+            let document = tab.state.clone();
+            navigation = navigation
+                .child(Button::new("spaces.browse").compact().ghost().icon(ShellIcon::Layers)
+                    .label("Shared spaces").tooltip("Browse spaces in Muse")
+                    .on_activate(selecting_blocked, cx.listener(|v,_,w,cx| v.open_muse_spaces(w,cx))))
+                .child(Button::new("spaces.link").compact().label("Paste link")
+                    .tooltip("Open a copied Muse space link")
+                    .on_activate(selecting_blocked || !space_ready(&state), cx.listener(move |v,_,_,cx|{
+                        v.paste_space_link(&document,epoch,history,cx);
+                    })))
+                .child(Button::new("spaces.local").compact().ghost().icon(ShellIcon::FolderOpen)
+                    .tooltip("Local spaces").accessibility_label("Local spaces")
+                    .on_activate(selecting_blocked, cx.listener(|v,_,w,cx|{
+                        v.navigate_local_section(Section::Spaces,w,cx);
+                    })));
+        }
         let provider = personal_external_destination(kind, pane.account_opener);
         if let Some(destination) = provider.filter(|_| download || permission) {
             let document = tab.state.clone();

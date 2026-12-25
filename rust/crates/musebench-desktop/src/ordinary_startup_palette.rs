@@ -247,7 +247,7 @@ impl OrdinaryStartupView {
             (Section::Work, "Work library"),
             (Section::Finance, "Finance"),
             (Section::Sites, "Sites"),
-            (Section::Spaces, "Spaces"),
+            (Section::Spaces, "Local spaces"),
             (Section::Personal, "Personal"),
         ] {
             if self.section != section {

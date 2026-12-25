@@ -748,6 +748,7 @@ impl Pane {
     }
 }
 include!("ordinary_personal_browser_controls.rs");
+include!("ordinary_muse_spaces.rs");
 #[cfg(test)]
 include!("ordinary_personal_browser_test.rs");
 #[cfg(test)]
