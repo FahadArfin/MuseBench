@@ -1048,6 +1048,8 @@ impl OrdinaryStartupView {
         self.animate_workspace(window,cx);
         let settings_page = !compatibility && matches!(self.section,Section::Appearance|Section::Profile);
         let show_sidebar = !settings_page && !self.chat_focus_active() && !self.appearance.collapsed();
+        #[cfg(feature="standalone")]
+        let show_sidebar = show_sidebar && !(self.section == Section::Personal && self.personal_browser.browser_focus);
         let rail = show_sidebar && !compatibility;
         let welcome = !compatibility && self.section == Section::Code
             && (self.selected.is_none() || self.welcome_open)

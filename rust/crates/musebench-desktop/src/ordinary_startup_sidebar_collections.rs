@@ -352,7 +352,7 @@ impl OrdinaryStartupView {
             let group = div().w_full().min_w_0().child(self.sidebar_chat_button(
                 &row.project_id, &row.id, section,
                 Button::new(SharedString::from(format!("ordinary.sidebar.collection.chat.{section:?}.{}",row.id)))
-                    .ghost().selected(current).w_full().h(px(if show_project { 42. } else { 32. })).px_2()
+                    .ghost().selected(current).w_full().h(px(if show_project { 42. } else { 32. })).rounded(px(16.)).px_3()
                     .accessibility_label(label).child(content)
                     .on_activate(
                         busy,

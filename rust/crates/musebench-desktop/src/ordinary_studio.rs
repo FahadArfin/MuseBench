@@ -1,5 +1,35 @@
 use super::*;
 use gpui_kit::component::input::{Textarea, TextareaState};
+const INSPIRATION: [(&str, &str); 12] = [
+    ("Bioluminescence", "Photograph a luminous cyan jellyfish in a midnight ocean."),
+    ("Editorial", "Style an editorial portrait in vivid tangerine with oversized sunglasses."),
+    ("Architecture", "Design a curved futuristic home in a mossy rainforest."),
+    ("Character", "Render a fluffy lavender monster with tiny horns in a pastel studio."),
+    ("Alpenglow", "Paint a rose sunrise over glacial peaks as a travel print."),
+    ("Exploded view", "Render a cobalt running shoe with each sole layer suspended in air."),
+    ("Gold leaf", "Illustrate a graceful white crane with gold leaf on black silk."),
+    ("Film still", "Frame a red vintage race car under cherry blossoms on a rainy Tokyo street."),
+    ("Food styling", "Photograph a strawberry cream cake on a blush pink set."),
+    ("Miniature", "Sculpt a tiny terracotta bookshop filled with plants and books."),
+    ("Liquid metal", "Create a luminous iridescent chrome flower against black."),
+    ("Paper craft", "Layer cut paper into a bright toucan among mint leaves."),
+];
+
+fn art_cell(scene: usize, mode: usize) -> (usize, usize, usize) {
+    if scene < 5 { (5, scene, mode) } else { (4, (scene-5)%4, (scene-5)/4) }
+}
+
+fn scene_image(atlas: &Arc<Image>, scene: usize, mode: usize) -> impl IntoElement {
+    static EXTRA: std::sync::OnceLock<Arc<Image>> = std::sync::OnceLock::new();
+    let source = if scene < 5 { atlas } else {
+        EXTRA.get_or_init(|| Arc::new(Image::from_bytes(ImageFormat::Png, include_bytes!("studio-inspiration.png").to_vec())))
+    };
+    let (cols, x, y) = art_cell(scene, mode);
+    img(source.clone()).object_fit(ObjectFit::Fill).absolute()
+        .w(relative(cols as f32)).h(relative(3.))
+        .left(relative(-(x as f32))).top(relative(-(y as f32)))
+}
+
 const CARDS: [[(&str, &str); 5]; 3] = [
     [
         (
@@ -102,7 +132,7 @@ impl OrdinaryStartupView {
         if self.studio.mode == 0 {
             if let Some(i) = self.studio.object {
                 if prompt.trim().is_empty() {
-                    prompt = CARDS[0][self.studio.scene].1.to_string();
+                    prompt = CARDS[0].iter().chain(INSPIRATION.iter()).nth(self.studio.scene).unwrap().1.to_string();
                 }
                 let position = ["left", "center", "right"][self.studio.position];
                 let size = ["small", "medium", "large"][self.studio.scale];
@@ -131,17 +161,11 @@ impl OrdinaryStartupView {
         let canvas = div()
             .relative()
             .w(px(200.))
-            .h(px(264.))
+            .h(px(if self.studio.scene < 5 {264.} else {200.}))
             .rounded_lg()
             .overflow_hidden()
             .child(
-                img(atlas.clone())
-                    .object_fit(ObjectFit::Fill)
-                    .absolute()
-                    .w(relative(5.))
-                    .h(relative(3.))
-                    .left(relative(-(self.studio.scene as f32)))
-                    .top(px(0.)),
+                scene_image(atlas, self.studio.scene, 0),
             )
             .child(
                 div()
@@ -264,45 +288,44 @@ impl OrdinaryStartupView {
             ))
         });
         let mode = self.studio.mode;
-        let mut tabs = div().flex().items_center().gap_2();
-        for (i, name) in ["Images", "Video", "3D objects"].into_iter().enumerate() {
-            tabs = tabs.child(
-                Button::new(("studio.mode", i))
-                    .ghost()
-                    .label(name)
-                    .selected(mode == i)
-                    .on_activate(
-                        false,
-                        cx.listener(move |v, _, _, cx| {
-                            v.studio.mode = i;
-                            cx.notify();
-                        }),
-                    ),
-            );
+        let motion = cx.theme().motion.duration_normal;
+        let mut tabs = div().flex().items_center().gap_1().rounded(px(24.)).bg(cx.theme().muted).p_1();
+        for (i, (name, icon)) in [("Images",ShellIcon::ImagePlus), ("Video",ShellIcon::Clapperboard), ("3D objects",ShellIcon::Boxes)].into_iter().enumerate() {
+            let mut button = Button::new(("studio.mode", i)).ghost().rounded(px(20.)).h(px(40.))
+                .accessibility_label(name).tooltip(name).selected(mode == i)
+                .child(gpui_kit::component::Icon::new(icon).size(px(21.))
+                    .text_color(if i == mode {cx.theme().primary} else {cx.theme().muted_foreground}));
+            if mode == i {
+                let label = div().overflow_hidden().whitespace_nowrap().font_weight(FontWeight::SEMIBOLD).child(name);
+                let width = [56., 48., 84.][i];
+                button = if motion.is_zero() {button.child(label)} else {
+                    button.child(label.with_animation(("studio.mode.expand", i), Animation::new(motion)
+                        .with_easing(|t| 1. - (1. - t).powi(3)), move |el,t| el.w(px(width*t)).opacity(t)))
+                };
+            }
+            tabs = tabs.child(button.on_activate(false, cx.listener(move |v,_,_,cx| {
+                v.studio.mode = i;
+                cx.notify();
+            })));
         }
-        let mut grid = div().flex().flex_wrap().gap_2().w_full();
-        let cols = if w.viewport_size().width < px(800.) {
-            2.
-        } else if w.viewport_size().width < px(1100.) {
-            3.
-        } else {
-            5.
-        };
-        for (i, (title, brief)) in CARDS[mode].iter().copied().enumerate() {
+        let mut grid = div().flex().flex_col().gap_2().w_full().overflow_hidden();
+        let mut strip = div().flex().items_center().w_full();
+        let visible = if w.viewport_size().width < px(800.) {2.} else if w.viewport_size().width < px(1100.) {3.} else {5.};
+        let mut cards = CARDS[mode].to_vec();
+        if mode == 0 { cards.extend(INSPIRATION); }
+        let mut travel = 0.;
+        for (i, (title, brief)) in cards.iter().copied().enumerate() {
+            let span = if mode == 0 { [1.16,0.85,1.04,0.91,1.04][i%5] } else {1.};
+            let fraction = span / visible;
+            travel += fraction;
             let tile = div()
                 .relative()
                 .w_full()
-                .aspect_ratio(0.76)
+                .h(px(if mode == 0 { if i < 9 {174.} else {150.} } else {208.}))
                 .rounded_xl()
                 .overflow_hidden()
                 .child(
-                    img(atlas.clone())
-                        .object_fit(ObjectFit::Fill)
-                        .absolute()
-                        .w(relative(5.))
-                        .h(relative(3.))
-                        .left(relative(-(i as f32)))
-                        .top(relative(-(mode as f32))),
+                    scene_image(atlas, i, mode),
                 )
                 .child(
                     div()
@@ -317,11 +340,8 @@ impl OrdinaryStartupView {
                         .text_size(px(13.))
                         .child(title),
                 );
-            grid = grid.child(
-                div()
-                    .w(relative(0.94 / cols))
-                    .flex_grow(1.)
-                    .min_w_0()
+            strip = strip.child(
+                div().w(relative(fraction)).flex_none().px_1().min_w_0()
                     .id(("studio.card", i))
                     .role(Role::Button)
                     .aria_label(title)
@@ -347,6 +367,7 @@ impl OrdinaryStartupView {
                                     || CARDS
                                         .iter()
                                         .flatten()
+                                        .chain(INSPIRATION.iter())
                                         .any(|(_, sample)| *sample == old.as_ref())
                                 {
                                     brief.to_owned()
@@ -360,6 +381,23 @@ impl OrdinaryStartupView {
                         cx.notify();
                     })),
             );
+            if i + 1 == cards.len() || (mode == 0 && i == 8) {
+                let distance = (travel - 1.0_f32).max(0.);
+                let reverse = i > 8;
+                let lane = div().w_full().overflow_hidden();
+                if distance > 0.001 && !motion.is_zero() {
+                    let shift = strip.relative().with_animation(("studio.drift", mode * 20 + i),
+                        Animation::new(Duration::from_secs(90)).repeat(), move |el,t| {
+                            let phase = (1. - (t * std::f32::consts::TAU).cos()) / 2.;
+                            el.left(relative(-distance * if reverse {1. - phase} else {phase}))
+                        });
+                    grid = grid.child(lane.child(shift));
+                } else {
+                    grid = grid.child(lane.child(strip.flex_wrap()));
+                }
+                strip = div().flex().items_center().w_full();
+                travel = 0.;
+            }
         }
         let mut board = div().flex().flex_col().gap_1().mt_2();
         if mode == 1 {
@@ -515,26 +553,15 @@ impl OrdinaryStartupView {
             .flex_col()
             .gap_4()
             .p_5()
-            .child(
-                div()
-                    .text_size(px(28.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Creative Studio"),
-            )
-            .child(tabs)
+            .child(div().flex().items_center().flex_wrap().gap_4()
+                .child(div().text_size(px(28.)).font_weight(FontWeight::SEMIBOLD).child("Creative Studio"))
+                .child(tabs))
             .child(
                 div()
                     .id("studio.gallery")
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .child(div().mb_3().text_color(cx.theme().muted_foreground).child(
-                        [
-                            "Choose a starting point",
-                            "Start a storyboard",
-                            "Choose an object for your image",
-                        ][mode],
-                    ))
                     .child(grid)
                     .child(board)
                     .children((mode == 0).then(|| self.studio_cutout_view(cx)))
@@ -572,10 +599,12 @@ fn compose_preview(
     (scene, object, scale, position): (usize, usize, usize, usize),
 ) -> Option<Vec<u8>> {
     use ::image::{ImageFormat, imageops, load_from_memory};
-    let base = load_from_memory(include_bytes!("studio-gallery.png")).ok()?;
+    let bytes: &[u8] = if scene < 5 {include_bytes!("studio-gallery.png")} else {include_bytes!("studio-inspiration.png")};
+    let base = load_from_memory(bytes).ok()?;
     let items = load_from_memory(include_bytes!("studio-objects.png")).ok()?;
-    let (w, h) = (base.width() / 5, base.height() / 3);
-    let mut out = base.crop_imm(scene as u32 * w, 0, w, h).to_rgba8();
+    let (cols, x, y) = art_cell(scene, 0);
+    let (w, h) = (base.width() / cols as u32, base.height() / 3);
+    let mut out = base.crop_imm(x as u32 * w, y as u32 * h, w, h).to_rgba8();
     let cell = items.width() / 5;
     let cut = items.crop_imm(
         object as u32 * cell,

@@ -78,7 +78,7 @@ impl OrdinaryStartupView {
             || !self.personal_browser.same_personal_profile(&self.saved.profile)
         { return false; }
         let pane = &mut self.personal_browser;
-        pane.tools_open = false;
+        pane.browser_focus = false;
         pane.timeline = None;
         pane.meta.reset();
         pane.collections.hide();

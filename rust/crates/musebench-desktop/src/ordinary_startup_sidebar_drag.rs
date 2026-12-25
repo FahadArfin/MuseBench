@@ -217,9 +217,7 @@ impl OrdinaryStartupView {
         let mut target = div().id(SharedString::from(format!("ordinary.sidebar.before.{key}")))
             .flex().items_center().min_w_0();
         if can_drag {
-            target = target.child(div().id(SharedString::from(format!("ordinary.sidebar.drag.{key}")))
-                .role(Role::Label).aria_label(format!("Drag to move or reorder {}", item.row.title))
-                .cursor_pointer().p_1().child("\u{28bf}")
+            target = target
                 .on_drag(item.clone(), |source, _, _, cx| {
                     let label = cx.new(|_| SidebarDragLabel);
                     if let Ok(mut held) = source.gesture.lock() {
@@ -229,7 +227,7 @@ impl OrdinaryStartupView {
                         });
                     }
                     label
-                }));
+                });
         }
         let target = target.child(div().min_w_0().flex_1().child(row))
             .on_drop(cx.listener(move |view, source: &ReviewedSidebarDrag, w, cx| {

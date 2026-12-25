@@ -414,7 +414,7 @@ impl OrdinaryStartupView {
                 .role(Role::Status).text_sm().text_color(cx.theme().muted_foreground)
                 .child("Use Ctrl+V in the message box. Review before sending."));
         }
-        let expanded = pane.tools_open || pane.collections.panel_open() || editing_profile
+        let expanded = pane.collections.panel_open() || editing_profile
             || pane.selected == Some(Kind::MetaApps);
         let mut tools = div().flex().flex_wrap().items_center().gap_1()
             .children(layout).children(live_tabs);
@@ -494,6 +494,14 @@ impl OrdinaryStartupView {
             panel = panel.child(div().flex().gap_2().child(account).child(close));
         }
         let Some(tab) = pane.selected.and_then(|kind| pane.tab(kind)) else {
+            if pane.browser_focus {
+                destinations = destinations.child(Button::new("personal.browser.restore").ghost()
+                    .icon(ShellIcon::PanelLeft).accessibility_label("Return to workspace")
+                    .on_activate(false,cx.listener(|v,_,_,cx| {
+                        v.personal_browser.browser_focus = false;
+                        cx.notify();
+                    })));
+            }
             let message = if pane.message.is_empty() {
                 "Your provider may ask you to sign in the first time you open it in this profile."
             } else {
@@ -547,10 +555,13 @@ impl OrdinaryStartupView {
                 !(matches!(kind, Kind::Tool(_)) && (state.failed || state.expired))),
         ] {
             let document = tab.state.clone();
-            navigation = navigation.child(Button::new(id).ghost().compact().tooltip(label).accessibility_label(label)
+            let restart = action == 2 && kind == Kind::Destination(PersonalDestination::Bot)
+                && !state.auth && state.origin == "https://muse.ai";
+            let hint = if restart { "Reload. Shift-click to reopen Muse sign-in from the home page" } else { label };
+            navigation = navigation.child(Button::new(id).ghost().compact().tooltip(hint).accessibility_label(label)
                 .icon(match action {0=>ShellIcon::ArrowLeft,1=>ShellIcon::ArrowRight,_=>ShellIcon::RefreshCw}).on_activate(
                 busy || !allowed || !state.visible,
-                cx.listener(move |this, _, _, cx| {
+                cx.listener(move |this, _, w, cx| {
                     let pane = &mut this.personal_browser;
                     if pane.selected != Some(kind) || !pane.visible || pane.unknown || pane.closing
                         || pane.signals.borrow().invalidate.is_some() || pane.signals.borrow().popup.is_some()
@@ -582,6 +593,7 @@ impl OrdinaryStartupView {
                         match action {
                             0 => raw.GoBack(),
                             1 => raw.GoForward(),
+                            _ if restart && w.modifiers().shift => raw.Navigate(&HSTRING::from(PersonalDestination::Bot.target())),
                             _ => raw.Reload(),
                         }
                     };
@@ -599,11 +611,11 @@ impl OrdinaryStartupView {
             .flex_1().min_w_0().truncate().text_sm().text_color(cx.theme().muted_foreground)
             .child(state.origin.clone()));
         let provider = personal_external_destination(kind, pane.account_opener);
-        if let Some(destination) = provider {
+        if let Some(destination) = provider.filter(|_| download || permission) {
             let document = tab.state.clone();
             navigation = navigation.child(
                 Button::new("ordinary.personal.external")
-                    .ghost().compact().icon(ShellIcon::Globe).tooltip("Open provider in default browser")
+                    .ghost().compact().icon(ShellIcon::ExternalLink).tooltip("Open provider in default browser")
                     .accessibility_label("Open provider in default browser")
                     .on_activate(
                         busy,
@@ -674,11 +686,16 @@ impl OrdinaryStartupView {
                     })),
             );
         }
-        navigation = navigation.child(Button::new("personal.browser.tools").ghost().compact()
-            .icon(ShellIcon::SlidersHorizontal).label("Tools").selected(pane.tools_open)
-            .on_activate(false,cx.listener(|v,_,_,cx|{
-                v.personal_browser.tools_open = !v.personal_browser.tools_open;
-                cx.notify();
+        let focused = pane.browser_focus;
+        let label = if focused { "Return to workspace" } else { "Expand in-app browser" };
+        navigation = navigation.child(Button::new("personal.browser.focus").ghost().compact()
+            .icon(if focused {ShellIcon::PanelLeft} else {ShellIcon::Globe})
+            .tooltip(label).accessibility_label(label).selected(focused)
+            .on_activate(false, cx.listener(move |v,_,_,cx|{
+                if v.section == Section::Personal && v.personal_browser.selected == Some(kind) {
+                    v.personal_browser.browser_focus = !focused;
+                    cx.notify();
+                }
             })));
         panel
             .child(bar.child(navigation.children(recovery).children(close_chat)).children(extras))

@@ -177,7 +177,7 @@ impl CutoutState {
             image: None,
             cutout: None,
             add: true,
-            note: "Paste an image to begin.",
+            note: "",
         }
     }
 }
@@ -362,7 +362,6 @@ impl OrdinaryStartupView {
             .flex_col()
             .gap_2()
             .mt_3()
-            .child("Manual cutout · select grid cells; automatic object detection is unavailable.")
             .child(controls)
             .child(state.note)
     }

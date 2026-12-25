@@ -130,7 +130,6 @@ pub(super) struct Customize {
     shown: bool,
     show_sources: bool,
     topic: &'static str,
-    show_all: bool,
     kind: &'static str,
     query: Entity<InputState>,
     _watch: Subscription,
@@ -191,7 +190,6 @@ impl Customize {
         self.kind = tab;
         self.show_sources = false;
         self.topic = "";
-        self.show_all = false;
         self.reset_query = true;
         self.offset = 0;
         self.details = None;
@@ -222,7 +220,6 @@ impl Customize {
         self.inspection = None;
         self.show_sources = false;
         self.topic = "";
-        self.show_all = false;
         self.reset_query = true;
         self.offset = 0;
         self.details = None;
@@ -274,7 +271,6 @@ impl Customize {
             shown: false,
             show_sources: false,
             topic: "",
-            show_all: false,
             kind: "skills",
             query,
             _watch: watch,
@@ -418,7 +414,7 @@ impl OrdinaryStartupView {
             || state.plugin_edits(cx);
         use gpui_kit::component::{Icon, Selectable};
         let muted = cx.theme().muted_foreground;
-        let (browse, hint, manage) = directory::labels(state.kind);
+        let (browse, _hint, manage) = directory::labels(state.kind);
         let border = cx.theme().border;
         let mut panel = div().min_w_0().flex().flex_col().gap_2();
         if !state.shown {
@@ -430,8 +426,12 @@ impl OrdinaryStartupView {
             ("plugins", "Plugins"), ("skills", "Skills"), ("connectors", "Connectors"),
             ("mcp", "MCP servers"), ("hooks", "Hooks"),
         ] {
+            let icon = match kind {
+                "plugins" => ShellIcon::Puzzle, "skills" => ShellIcon::Sparkles,
+                "connectors" => ShellIcon::Plug, "mcp" => ShellIcon::Server, _ => ShellIcon::Webhook,
+            };
             tabs = tabs.child(Button::new(SharedString::from(format!("settings.customize.tab.{kind}")))
-                .ghost().compact().selected(state.kind == kind).toggled(state.kind == kind).label(label)
+                .ghost().icon(icon).rounded(px(14.)).h(px(34.)).selected(state.kind == kind).toggled(state.kind == kind).label(label)
                 .bg(if state.kind == kind {cx.theme().background} else {cx.theme().muted})
                 .text_color(if state.kind == kind {cx.theme().foreground} else {muted})
                 .on_activate(busy || dirty, cx.listener(move |this, _, w, cx| {
@@ -453,7 +453,7 @@ impl OrdinaryStartupView {
             && state.hooks.is_none() && !state.confirm {
             tools = tools.child(Button::new("settings.customize.sources").ghost()
                 .icon(ShellIcon::SlidersHorizontal).selected(inspecting)
-                .label(if open {"Browse"} else {manage})
+                .label(if open {"Browse"} else if matches!(tab, "plugins" | "skills") {"Installed"} else {manage})
                 .tooltip("Installed extensions and tool sources")
                 .on_activate(busy || dirty || state.pending,
                     cx.listener(move |v,_,_,cx| {
@@ -467,6 +467,9 @@ impl OrdinaryStartupView {
                             }
                             v.customize.show_sources = !open;
                             v.customize.details = None;
+                            if !open && matches!(tab, "plugins" | "skills" | "mcp") {
+                                v.refresh_customize(cx);
+                            }
                             cx.notify();
                         }
                     })));
@@ -578,7 +581,7 @@ impl OrdinaryStartupView {
             .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(browse))
             .child(div().text_xs().text_color(muted).rounded_lg().px_2().py_1()
                 .bg(cx.theme().muted).child(total_available.to_string())))
-            .child(div().text_sm().text_color(muted).child(hint));
+            ;
         let search_query = state.query.read(cx).value().to_string();
         let search_field = state.query.clone();
         let search_kind = state.kind;
@@ -609,7 +612,6 @@ impl OrdinaryStartupView {
                         || v.customize.pending || !w.is_window_active() || shortcuts::native_composition() { return; }
                     v.customize.topic=key;
                     v.customize.offset=0;
-                    v.customize.show_all=false;
                     v.customize.details=None;
                     cx.notify();
                 })));
@@ -617,12 +619,11 @@ impl OrdinaryStartupView {
         panel = panel.child(filters);
         let matched = directory::filtered(state.kind, &search_query, topic);
         let total = matched.len();
-        let compact = topic.is_empty() && search_query.is_empty() && state.offset == 0 && !state.show_all && total > 10;
-        let limit = if compact { 8 } else { 30 };
+        let limit = 30;
         if total == 0 {
             panel = panel.child(div().id("settings.customize.search.empty").role(Role::Status)
                 .child("No matches. Try another search or select All."));
-        } else if !compact && (total > 30 || !search_query.is_empty() || !topic.is_empty()) {
+        } else if total > 30 || !search_query.is_empty() || !topic.is_empty() {
             panel = panel.child(div().text_sm().text_color(muted).child(format!(
                 "{}–{} of {total}", state.offset + 1, (state.offset + 30).min(total)
             )));
@@ -641,15 +642,14 @@ impl OrdinaryStartupView {
                 format!("{}  ·  {}", directory::category_label(&entry.category), publisher)
             };
             let tile = Button::new(SharedString::from(format!("settings.customize.item.{}", entry.id)))
-                .ghost().selected(expanded).toggled(expanded).w_full().min_w_0().h(px(88.)).rounded_lg().px_2()
+                .ghost().selected(expanded).toggled(expanded).w_full().min_w_0().h(px(68.)).rounded(px(14.)).px_3().bg(cx.theme().muted.opacity(0.55))
                 .accessibility_label(format!("{title} · {publisher} · {}",entry.summary))
                 .tooltip(entry.summary.clone())
                 .child(div().flex().items_center().min_w_0().w_full().gap_3()
                     .child(directory::mark(entry,cx))
                     .child(div().flex_1().min_w_0().flex().flex_col().gap_1()
                         .child(div().truncate().font_weight(FontWeight::SEMIBOLD).child(title))
-                        .child(div().truncate().text_sm().text_color(muted).child(entry.summary.clone()))
-                        .child(div().truncate().text_xs().text_color(muted).child(publisher))))
+                        .child(div().truncate().text_sm().text_color(muted).child(entry.summary.clone()))))
                 .on_activate(
                     busy || state.pending,
                     cx.listener(move |this, _, w, cx| {
@@ -669,7 +669,7 @@ impl OrdinaryStartupView {
                     }),
                 );
             let cell = div().flex_grow(1.).min_w(px(268.)).max_w_full().py_1()
-                .border_b_1().border_color(border).child(tile);
+                .child(tile);
             if !expanded {
                 grid = grid.child(cell.w(relative(0.48)));
                 continue;
@@ -679,14 +679,25 @@ impl OrdinaryStartupView {
             {
                 let detail = div().flex().flex_col().gap_2().p_3().rounded_lg()
                     .bg(cx.theme().muted.opacity(0.45)).text_sm()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(entry.summary.clone()))
-                    .child(entry.description.clone())
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(publisher))
+                    .children((entry.description != entry.summary).then(|| entry.description.clone()))
                     .child(div().pt_1().font_weight(FontWeight::SEMIBOLD).child(match entry.compatibility.as_str() {
                         "unverified" => "Setup · Compatibility unverified", "template" => "Draft template",
                         "recipe" => "Server setup", _ => "Setup requirements",
                     }))
                     .child(div().text_color(muted).child(entry.setup.clone()));
                 panel = panel.child(detail);
+                if !inspecting && matches!(tab, "plugins" | "skills") {
+                    panel = panel.child(Button::new("settings.customize.setup.local").compact()
+                        .label(if tab == "plugins" {"Manage local plugins"} else {"Manage local skills"})
+                        .on_activate(busy || dirty || state.pending, cx.listener(move |v,_,_,cx| {
+                            if v.customize.shown_tab() != Some(tab) || v.customize.pending { return; }
+                            v.customize.show_sources = true;
+                            v.customize.details = None;
+                            v.refresh_customize(cx);
+                            cx.notify();
+                        })));
+                }
                 if state.kind == "hooks" {
                     if !inspecting && state.notice.is_empty() {
                         panel = panel.child(self.hook_controls(busy, cx));
@@ -699,16 +710,7 @@ impl OrdinaryStartupView {
             }
         }
         panel = panel.child(grid);
-        if compact {
-            panel=panel.child(Button::new("settings.customize.show_all").ghost()
-                .label(format!("Show more · {} remaining", total - limit)).icon(ShellIcon::ChevronDown)
-                .on_activate(busy || state.pending,cx.listener(move|v,_,_,cx|{
-                    if v.customize.shown_tab()==Some(search_kind) && v.customize.topic == topic && v.customize.query.read(cx).value().is_empty() {
-                        v.customize.show_all=true;
-                        cx.notify();
-                    }
-                })));
-        } else if total > 30 {
+        if total > 30 {
             let prev_query = search_query.clone(); let next_query = search_query.clone();
             let prev_field = search_field.clone(); let next_field = search_field.clone();
             panel = panel

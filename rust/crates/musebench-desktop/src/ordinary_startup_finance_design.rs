@@ -195,68 +195,34 @@ impl FinanceBrowse {
         compatibility: bool,
         cx: &mut Context<OrdinaryStartupView>,
     ) -> Div {
-        let actions = div()
-            .flex()
-            .items_center()
-            .flex_wrap()
-            .gap_2()
-            .child(
-                Button::new("startup.finance.plaid.setup")
-                    .primary()
-                    .h(px(36.))
-                    .rounded(px(10.))
-                    .label("Set up Plaid")
-                    .on_activate(
-                        !self.can_open_settings(),
-                        cx.listener(|v, _, w, cx| {
-                            if v.section == super::super::Section::Finance
-                                && v.finance.show_onboarding()
-                            {
-                                v.finance.open_settings(w, cx);
-                            }
-                        }),
-                    ),
-            )
-            .child(
-                Button::new("startup.finance.csv.open")
-                    .h(px(36.))
-                    .rounded(px(10.))
-                    .label("Import CSV")
-                    .on_activate(
-                        self.busy,
-                        cx.listener(|this, _, w, cx| {
-                            if this.section == super::super::Section::Finance
-                                && !this.finance.read_only()
-                            {
-                                this.finance.start_import_form(w, cx);
-                            }
-                        }),
-                    ),
-            );
-        let header = div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .justify_between()
-            .gap_3()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        finance_text("startup.finance.heading", Role::Heading, "Finance")
-                            .text_size(px(29.))
-                            .font_weight(FontWeight::SEMIBOLD),
-                    )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child("Add your accounts or explore a sample."),
-                    ),
-            )
-            .child(actions);
+        static ART: std::sync::OnceLock<std::sync::Arc<Image>> = std::sync::OnceLock::new();
+        let image = ART.get_or_init(|| std::sync::Arc::new(Image::from_bytes(
+            ImageFormat::Png, include_bytes!("finance-connect.png").to_vec())));
+        let connect = div().flex().items_center().gap_3().rounded(px(18.)).overflow_hidden()
+            .bg(rgb(0x071936)).pr_4().child(img(image.clone()).w(px(142.)).h(px(92.)).object_fit(ObjectFit::Cover))
+            .child(div().flex_1().min_w_0().flex().flex_col().gap_1()
+                .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(rgb(0xffffff)).child("Connect yours now"))
+                .child(div().text_sm().text_color(rgb(0xb0ccef)).child("Link accounts with Plaid")))
+            .child(Button::new("startup.finance.plaid.setup").primary().rounded(px(16.)).label("Connect")
+                .on_activate(!self.can_open_settings(),cx.listener(|v,_,w,cx|{
+                    if v.section == super::super::Section::Finance && v.finance.show_onboarding() {
+                        v.finance.open_settings(w,cx);
+                    }
+                })));
+        let motion = cx.theme().motion.duration_normal;
+        let banner = if motion.is_zero() { connect.into_any_element() } else {
+            connect.with_animation("finance.connect.enter", Animation::new(motion * 2)
+                .with_easing(|t| 1. - (1. - t).powi(3)),
+                |el,t| el.relative().top(px(12. * (1. - t))).opacity(t)).into_any_element()
+        };
+        let import = Button::new("startup.finance.csv.open").ghost().label("Import CSV")
+            .on_activate(self.busy, cx.listener(|this,_,w,cx|{
+                if this.section == super::super::Section::Finance && !this.finance.read_only() {
+                    this.finance.start_import_form(w,cx);
+                }
+            }));
+        let header = finance_text("startup.finance.heading", Role::Heading, "Finance")
+            .text_size(px(29.)).font_weight(FontWeight::SEMIBOLD);
         let mut hero = card(cx).gap_3().p_5().child(
             div()
                 .flex()
@@ -328,6 +294,7 @@ impl FinanceBrowse {
             .gap_3()
             .pt_3()
             .child(div().w_full().max_w(px(940.)).child(header))
+            .child(div().w_full().max_w(px(940.)).child(banner))
             .child(div().w_full().max_w(px(940.)).child(hero));
         if let Some((_, report)) = &self.sample_report {
             body = body.child(div().w_full().max_w(px(940.))
@@ -347,6 +314,7 @@ impl FinanceBrowse {
                         "Bank statements",
                         cx,
                     ))
+                    .child(import)
                     .child(
                         Button::new("startup.finance.guide.toggle")
                             .ghost()
@@ -475,6 +443,8 @@ impl FinanceBrowse {
             }
             body = body.child(div().w_full().max_w(px(940.)).child(tools));
         }
-        body
+        div().w_full().min_h_0().flex_1().flex().flex_col()
+            .child(div().id("finance.onboarding.scroll").flex_1().min_h_0().overflow_y_scroll()
+                .child(body.pb_5().flex_shrink_0()))
     }
 }

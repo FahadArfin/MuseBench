@@ -239,7 +239,7 @@ pub(in crate::ordinary_startup_view) struct Pane {
     message: String,
     appearance: Option<(String, String)>,
     original_layout: bool,
-    tools_open: bool,
+    pub(in crate::ordinary_startup_view) browser_focus: bool,
 }
 impl Pane {
     pub(in crate::ordinary_startup_view) fn capture_surface(&self,cx:&App)->Option<(ICoreWebView2Controller,ICoreWebView2,u64)> {
@@ -275,7 +275,7 @@ impl Pane {
         if self.visible != show {
             self.visible = show;
             if !show {
-                self.tools_open = false;
+                self.browser_focus = false;
                 self.collections.hide();self.meta.reset();
                 let pending = self.signals.borrow_mut().popup.take();
                 drop(pending);
