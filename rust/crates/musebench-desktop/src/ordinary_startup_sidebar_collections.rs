@@ -88,6 +88,12 @@ impl OrdinaryStartupView {
         anchor.anchor_scroll(Some(row.anchor.clone())).child(button.track_focus(&row.focus))
     }
 
+    pub(super) fn numbered_chat(&self, index: usize) -> Option<navigation::Action> {
+        let sidebar=&self.saved.sidebar;
+        if self.selected!=sidebar.active || self.page_changed || self.project_page_changed
+            || !sidebar.collections.settled() {return None;}
+        self.visible_chat_rows().get(index).map(|(_,row)|navigation::Action::Listed((*row).clone()))
+    }
     pub(super) fn adjacent_visible_chat(&self, previous: bool) -> Option<navigation::Action> {
         let sidebar = &self.saved.sidebar;
         let data = &sidebar.collections;
@@ -349,8 +355,13 @@ impl OrdinaryStartupView {
                 details = details.child(div().text_xs().text_color(cx.theme().muted_foreground)
                     .overflow_hidden().whitespace_nowrap().text_ellipsis().child(row.project_name.clone()));
             }
+            let position=self.keyboard.chat_rows.iter().take(9).position(|r|
+                r.id==row.id && r.project==row.project_id && &r.section==section);
+            let hint=position.map_or_else(||row.title.clone(),|i|format!("{}   Ctrl+{}",row.title,i+1));
             let content = div().w_full().min_w_0().flex().items_center().gap_2()
-                .when(!show_project,|row|row.pl_4())
+                .when(!show_project,|row|row.pl_1())
+                .child(div().w(px(4.)).h(px(if current {15.}else{4.})).flex_none().rounded_full()
+                    .when(current,|dot|dot.bg(cx.theme().primary)))
                 .children((row.pinned && !show_project).then(||Icon::new(ShellIcon::Pin)
                     .size(px(14.)).flex_none().text_color(cx.theme().muted_foreground)))
                 .child(details);
@@ -358,7 +369,7 @@ impl OrdinaryStartupView {
                 &row.project_id, &row.id, section,
                 Button::new(SharedString::from(format!("ordinary.sidebar.collection.chat.{section:?}.{}",row.id)))
                     .ghost().w_full().h(px(if show_project { 42. } else { 32. })).rounded(px(16.)).px_3()
-                    .accessibility_label(label).child(content)
+                    .accessibility_label(label).tooltip(hint).child(content)
                     .on_activate(
                         busy,
                         cx.listener(move |this, _, w, cx| {

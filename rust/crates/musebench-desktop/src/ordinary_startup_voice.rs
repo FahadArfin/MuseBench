@@ -42,6 +42,7 @@ pub(super) struct VoicePane {
     _changes: Subscription,
 }
 impl VoicePane {
+    pub(super) fn setup_pending(&self)->bool {self.quick.is_some()}
     pub(super) fn new(window: &mut Window, cx: &mut Context<OrdinaryStartupView>) -> Self {
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)

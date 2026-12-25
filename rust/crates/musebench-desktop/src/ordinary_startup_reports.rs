@@ -6,6 +6,7 @@ use musebench_platform::ordinary_profile::{
 
 #[derive(Default)]
 pub(super) struct ReportPanel {
+    from_summary:bool,
     owner: Option<Selection>,
     request: Option<Request>,
     page: Option<Page>,
@@ -57,6 +58,15 @@ impl ReportPanel{
     }
 }
 impl OrdinaryStartupView {
+    pub(super) fn open_summary_file(&mut self,run:&str,revision:&str,path:&str,w:&mut Window,cx:&mut Context<Self>){
+        if self.report_owner().is_none() || self.chat_selection_busy() || self.closing {return;}
+        self.reports.from_summary=true;
+        self.read_bound_report(Request::Files{run:run.into(),page:0},None,Some((revision.into(),path.into())),w,cx);
+    }
+    pub(super) fn summary_diff_visible(&self)->bool{
+        self.reports.from_summary && self.reports.request.is_some()
+            && self.reports.owner.is_some() && self.reports.owner==self.report_owner()
+    }
     fn report_owner(&self) -> Option<Selection> {
         self.selected
             .clone()

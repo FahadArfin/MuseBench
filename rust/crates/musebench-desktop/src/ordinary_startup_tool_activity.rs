@@ -225,7 +225,7 @@ impl OrdinaryStartupView {
         let bound=state.owner.as_ref()==Some(target) && state.owner_generation.as_ref()==Some(&self.saved.generation)
             && state.owner_profile.as_ref().is_some_and(|p|Arc::ptr_eq(p,&self.saved.profile));
         let open=bound && state.inline;
-        if !running && !open && !self.messages.iter().any(|m|m.turn_id.is_some() || m.role=="assistant" || m.role=="tool") {
+        if !running && !open && !self.messages.iter().any(|m|m.turn_id.is_some() || m.role=="tool") {
             return None;
         }
         let mut line=div().w_full().min_w_0().flex().items_center().gap_1();
@@ -238,10 +238,14 @@ impl OrdinaryStartupView {
             line=line.child(indicator);
         }
         let owner=target.clone();
-        let label=if running {"Working…"} else if open {"Chat activity"} else {"View activity"};
+        let label=if running {"Working…".to_owned()} else if open {
+            state.page.as_ref().filter(|p|p.offset==0 && !p.more && !p.rows.is_empty())
+                .map(|p|format!("{} {}",p.rows.len(),if p.rows.len()==1{"step"}else{"steps"}))
+                .unwrap_or_else(||"Activity".into())
+        } else {"View activity".into()};
         let toggle=Button::new("ordinary.chat.activity").ghost().compact()
             .icon(if open {ShellIcon::ChevronDown} else {ShellIcon::ChevronRight})
-            .label(label).tooltip("Commands, files and other tool activity")
+            .label(label.clone()).tooltip("Commands, files and other tool activity")
             .accessibility_label(format!("{} · {}",label,if open {"Collapse activity"} else {"Expand activity"}))
             .on_activate(self.closing,cx.listener(move|v,_,_,cx|{
                 if v.selected.as_ref()!=Some(&owner) || v.saved.sidebar.active.as_ref()!=Some(&owner) {return;}
@@ -293,7 +297,11 @@ impl OrdinaryStartupView {
                         .icon(if expanded {ShellIcon::ChevronDown}else{ShellIcon::ChevronRight})
                         .accessibility_label(format!("{title} · {}",row.status))
                         .child(div().flex_1().min_w_0().truncate().child(title))
-                        .child(div().text_xs().text_color(cx.theme().muted_foreground).child(row.status.clone()))
+                        .child(if row.status.eq_ignore_ascii_case("completed"){
+                            div().text_sm().text_color(rgb(0x41be99)).child("✓")
+                        }else{
+                            div().text_xs().text_color(cx.theme().muted_foreground).child(row.status.clone())
+                        })
                         .on_activate(false,cx.listener(move|v,_,_,cx|{
                             if v.tool_activity.request==request && v.tool_activity.inline {
                                 if expanded {v.tool_activity.inline_detail.remove(&key);}
@@ -304,11 +312,20 @@ impl OrdinaryStartupView {
                         })));
                     if expanded {
                         let mut details=div().w_full().min_w_0().flex().flex_col().px_3().py_2()
-                            .rounded_lg().bg(cx.theme().muted).gap_1().text_color(cx.theme().foreground);
-                        for value in [&row.subject,&row.detail,&row.output] {
-                            if !value.is_empty() {details=details.child(value.clone());}
+                            .rounded_xl().bg(cx.theme().muted).gap_1().text_color(cx.theme().foreground)
+                            .font_family("Consolas").text_size(px(13.));
+                        if !row.subject.is_empty(){
+                            details=details.child(div().flex().items_start().gap_2()
+                                .children(row.title.to_ascii_lowercase().contains("command").then(||
+                                    div().text_color(cx.theme().primary).child(">")))
+                                .child(div().flex_1().min_w_0().child(row.subject.clone())));
                         }
-                        if row.detail.is_empty() && row.output.is_empty() {details=details.child(row.tool.clone());}
+                        for value in [&row.detail,&row.output] {
+                            if !value.is_empty() && value!=&row.subject {
+                                details=details.child(div().text_color(cx.theme().muted_foreground).child(value.clone()));
+                            }
+                        }
+                        if row.subject.is_empty() && row.detail.is_empty() && row.output.is_empty() {details=details.child(row.tool.clone());}
                         if row.truncated || row.run_truncated {details=details.child("Partial capture");}
                         log=log.child(details);
                     }

@@ -275,6 +275,33 @@ impl OrdinaryStartupView {
         true
     }
 
+    pub(super) fn chat_starters(&self,busy:bool,width:Pixels,w:&mut Window,cx:&mut Context<Self>)->Option<AnyElement>{
+        if width<px(560.) || w.viewport_size().height<px(600.) || self.composer.tools_open
+            || !self.composer.input.read(cx).value().is_empty() || self.voice_in_progress()
+            || self.composer.voice.setup_pending() || self.pending_project_request(cx).is_some()
+            || !self.composer_available() {return None;}
+        let mut row=div().flex().flex_wrap().items_center().justify_center().gap_2().mt_3();
+        for (id,icon,label,prompt) in [
+            ("tour",ShellIcon::Layers,"Explore code","Walk me through this project’s architecture, entry points and how to run it locally."),
+            ("changes",ShellIcon::FileDiff,"Review changes","Review the current changes for bugs and missing tests. Give me file references and prioritize by impact."),
+            ("tests",ShellIcon::Terminal,"Run tests","Identify and run the relevant tests for this project. Summarize failures and suggest the smallest fixes."),
+        ]{
+            let target=self.selected.clone();
+            row=row.child(Button::new(id).ghost().outline().rounded_full().px_3().icon(icon).label(label)
+                .tooltip(prompt).accessibility_label(format!("Draft prompt · {label}"))
+                .on_activate(busy,cx.listener(move|v,_,w,cx|{
+                    if v.selected==target && v.composer_available() && !v.busy() && !v.voice_in_progress()
+                        && v.composer.input.read(cx).value().is_empty() && !v.composer.composing(w,cx)
+                    {v.set_command_draft(prompt,w,cx);}
+                })));
+        }
+        let motion=cx.theme().motion.duration_normal;
+        Some(if motion.is_zero(){row.into_any_element()}else{
+            row.with_animation("chat.starters.in",Animation::new(motion).with_easing(|t|1.-(1.-t).powi(3)),
+                |el,t|el.relative().top(px(5.*(1.-t))).opacity(t)).into_any_element()
+        })
+    }
+
     fn composer_available(&self) -> bool {
         self.section == Section::Code && !self.opening && !self.closing && !self.has_full_view() && !self.organizing() && !self.workspace_tools_open() && self.feedback.is_none() && !self.plan.open() && !self.project_preview.active()
             && self.document_viewer.is_none() && !self.gallery.open() && !self.session_browser_open() && !self.context_review_open()

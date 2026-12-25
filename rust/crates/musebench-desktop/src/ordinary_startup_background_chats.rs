@@ -355,8 +355,22 @@ impl OrdinaryStartupView {
                 .child(div().id("ordinary.project.agents.status").role(Role::Status)
                     .aria_value(summary.clone()).text_sm().text_color(cx.theme().muted_foreground).child(summary)));
         if count == 0 {
-            card = card.child(div().text_sm().text_color(cx.theme().muted_foreground)
-                .child("Connect Muse in a project chat to follow its progress here."));
+            let id=project.to_owned();
+            card = card.child(div().flex().flex_col().items_center().gap_2().py_6()
+                .child(div().flex().items_center().justify_center().size(px(46.)).rounded_full()
+                    .bg(cx.theme().primary.opacity(0.1))
+                    .child(Icon::new(ShellIcon::Layers).size(px(23.)).text_color(cx.theme().primary)))
+                .child(div().font_weight(FontWeight::MEDIUM).child("Start a task with Muse"))
+                .child(div().text_sm().text_color(cx.theme().muted_foreground).text_center()
+                    .child("Follow active chats and review requests here."))
+                .child(Button::new("overview.agents.new").primary().rounded_full()
+                    .icon(ShellIcon::Plus).label("New project chat")
+                    .on_activate(self.chat_selection_busy(),cx.listener(move|v,_,w,cx|{
+                        if v.section==Section::Overview && v.overview.project==id {
+                            v.new_project_chat(&id,w,cx);
+                        }
+                    }))));
+
         } else {
             card = card.child(rows).child(div().text_xs().text_color(cx.theme().muted_foreground)
                 .child("Agent lists are snapshots. Open a chat to inspect results or respond to requests."));

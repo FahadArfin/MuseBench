@@ -1263,14 +1263,22 @@ impl OrdinaryStartupView {
                     .and_then(|id| self.saved.sidebar.known_tasks().find(|r| &r.id == id))
                     .map(|r| r.title.clone()).unwrap_or_else(|| "Chat".into());
                 if let Some(active) = self.selected.clone() {
-                    tabs = tabs.child(Button::new("ordinary.chat.project-hub").ghost().icon(ShellIcon::FolderOpen)
-                        .tooltip("Project overview").accessibility_label("Project overview")
+                    let project=self.saved.sidebar.projects.iter().find(|p|p.id==active.project_id)
+                        .map(|p|p.name.clone()).unwrap_or_else(||"Project".into());
+                    let mut hub=Button::new("ordinary.chat.project-hub").ghost().rounded_full().icon(ShellIcon::FolderOpen)
+                        .tooltip(format!("Open {project}")).accessibility_label(format!("Open project {project}"));
+                    if workspace_width>=px(730.) {
+                        hub=hub.child(div().max_w(px(158.)).truncate().text_sm().text_color(cx.theme().muted_foreground)
+                            .child(project));
+                    }
+                    tabs = tabs.child(hub
                         .on_activate(busy, cx.listener(move |v, _, w, cx| {
                             if v.selected.as_ref() == Some(&active) {
                                 v.open_project_overview(active.project_id.clone(), w, cx);
                             }
                         })));
                 }
+                if workspace_width>=px(730.) {tabs=tabs.child(div().text_color(cx.theme().muted_foreground).mr_1().child("/"));}
                 tabs = tabs.child(div().id("ordinary.chat.heading").role(Role::Heading).window_control_area(WindowControlArea::Drag)
                     .flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()
                     .font_weight(FontWeight::SEMIBOLD).text_size(px(17.))
@@ -1457,6 +1465,12 @@ impl OrdinaryStartupView {
                         .child(self.saved_shelf_button(busy,cx)))
                 };
                 content=content.child(tools);
+                if compact && !self.chat_tools_expanded && self.summary_diff_visible() {
+                    content=content.child(div().id("summary.diff").min_h_0()
+                        .max_h(window.viewport_size().height*0.50).overflow_y_scroll()
+                        .rounded_xl().p_3().border_1().border_color(cx.theme().border)
+                        .child(self.saved_report_controls(cx)));
+                }
                 if self.chat_find_open() {
                     content=content.child(div().id("ordinary.code.find-panel")
                         .role(Role::Group).aria_label(if self.history_tools.share_private() {"Share chat preview"} else {"Search this chat"})
@@ -1561,7 +1575,8 @@ impl OrdinaryStartupView {
                 let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if self.appearance.wide(){1080.}else{800.}))
                     .flex().flex_col().child(history).children(self.chat_dispatch(window, cx)).children((!self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.restricted_response_preview(cx))
                     .child(self.render_composer(busy,window,cx))
-                    .children(start.then(||div().flex_1().min_h_0()));
+                    .children(start.then(||div().flex_1().min_h_0()
+                        .children(self.chat_starters(busy,workspace_width,window,cx))));
                 let docked_summary=compact && self.summary_visible() && workspace_width>=px(912.);
                 let room=workspace_width-if docked_summary{px(296.)}else{px(0.)};
                 let timeline=if focused || room<px(620.) {None} else {self.prompt_timeline(window,cx)};
@@ -1577,7 +1592,12 @@ impl OrdinaryStartupView {
                                 v.summary=None;cx.notify();
                             })));
                     }
-                    row = row.child(self.summary_panel(workspace_width, cx));
+                    let panel=self.summary_panel(workspace_width,cx);
+                    let motion=cx.theme().motion.duration_normal;
+                    row=if motion.is_zero(){row.child(panel)}else{
+                        row.child(panel.with_animation("summary.enter",Animation::new(motion)
+                            .with_easing(|t|1.-(1.-t).powi(3)),|el,t|el.right(px(-12.*(1.-t))).opacity(t)))
+                    };
                 }
                 content = content.child(row);
             }

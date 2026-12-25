@@ -1,6 +1,24 @@
 use super::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 
+fn chat_number(key: &Keystroke) -> Option<usize> {
+    let m = &key.modifiers;
+    if !m.control || m.shift || m.alt || m.platform { return None; }
+    match key.key.as_bytes() {
+        [n @ b'1'..=b'9'] => Some(usize::from(*n - b'1')),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn numbered_chat_shortcuts_are_exact() {
+    for (text, index) in [("ctrl-1",Some(0)),("ctrl-9",Some(8)),("ctrl-0",None),
+        ("ctrl-shift-2",None),("alt-1",None),("2",None)] {
+        assert_eq!(chat_number(&Keystroke::parse(text).unwrap()), index);
+    }
+}
+
 pub(super) struct WorkspaceKeyboard {
     pub(super) sidebar: FocusHandle,
     pub(super) sidebar_scroll: ScrollHandle,
@@ -115,10 +133,10 @@ impl WorkspaceKeyboard {
                 return;
             }
             let focus_mode = key.modifiers.control && key.modifiers.shift && key.key == "f";
-            let cycle_chat = key.modifiers.control && key.key == "tab";
+            let cycle_chat = (key.modifiers.control && key.key == "tab") || chat_number(key).is_some();
             let recent = recent_shortcut_key(key);
             let unread = key.modifiers.control && key.modifiers.shift && key.key == "u";
-            if normal || escape || travel || focus_mode || cycle_chat || recent || unread || key.key == "f6" {
+            if (key.modifiers.control && key.modifiers.shift && key.key=="s") || normal || escape || travel || focus_mode || cycle_chat || recent || unread || key.key == "f6" {
                 let _ = target.update(cx, |view, cx| {
                     if view.workspace_shortcut(key, window, cx) {
                         window.prevent_default();
@@ -365,7 +383,17 @@ impl OrdinaryStartupView {
                 return self.show_prompt_recall(window, cx),
             "escape" if self.context_review_open() => {self.clear_context_review();cx.notify();},
             _ if self.context_review_open() => return true,
-            "tab" if key.modifiers.control && !key.modifiers.alt && !key.modifiers.platform => {
+            "s" if key.modifiers.control && key.modifiers.shift && !key.modifiers.alt && !key.modifiers.platform => {
+                if self.section!=Section::Code || self.chat_focus_active() || self.welcome_open
+                    || self.private_workspace_visible(cx) || self.chat_find_open() || self.organizing()
+                    || self.navigation.reviewing_navigation() || self.navigation.recent_open()
+                    || self.chat_library.is_open() || self.room_visible() || self.session_browser_open()
+                    || self.selected.as_ref().is_none_or(|s|s.task_id.is_none()) {return false;}
+                self.toggle_summary(cx);
+                return true;
+            }
+            _ if (key.key=="tab" && key.modifiers.control && !key.modifiers.alt && !key.modifiers.platform)
+                || chat_number(key).is_some() => {
                 if self.section != Section::Code || self.chat_selection_busy()
                     || self.chat_focus_active() || self.appearance.collapsed()
                     || self.private_workspace_visible(cx) || self.navigation.reviewing_navigation()
@@ -374,7 +402,13 @@ impl OrdinaryStartupView {
                 {
                     return false;
                 }
-                let Some(action) = self.adjacent_visible_chat(key.modifiers.shift) else {
+                let action = if let Some(index) = chat_number(key) {
+                    if self.personal_product || self.voice_in_progress() || self.session_browser_open() {return false;}
+                    self.numbered_chat(index)
+                } else {
+                    self.adjacent_visible_chat(key.modifiers.shift)
+                };
+                let Some(action) = action else {
                     return false;
                 };
                 // Use the same dirty-draft and ownership checks as a sidebar click.
@@ -524,6 +558,8 @@ pub(super) fn shortcut_reference(enter: bool, keyboard: &WorkspaceKeyboard, cx: 
         ("New chat", "Ctrl+N"),
         ("Toggle recent chats", "Ctrl+Shift+J"),
         ("Close recent chats", "Escape"),
+        ("Toggle chat summary", "Ctrl+Shift+S"),
+        ("Jump to visible chat", "Ctrl+1 … Ctrl+9"),
         ("Next visible chat", "Ctrl+Tab"),
         ("Previous visible chat", "Ctrl+Shift+Tab"),
         ("Next unread chat", "Ctrl+Shift+U"),

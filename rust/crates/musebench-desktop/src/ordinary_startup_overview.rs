@@ -286,7 +286,9 @@ impl OrdinaryStartupView {
         let mut nav=div().flex().items_center().gap_1().flex_wrap().pb_2().border_b_1().border_color(border);
         for (tab,key,label) in [(HubTab::Chats,"chats","Chats"),(HubTab::Agents,"agents","Agents"),(HubTab::Files,"files","Files & apps")] {
             nav=nav.child(Button::new(SharedString::from(format!("ordinary.overview.tab.{key}")))
-                .ghost().label(label).selected(data.tab==tab)
+                .ghost().rounded_full().px_3()
+                .icon(match tab {HubTab::Chats=>ShellIcon::MessageSquare,HubTab::Agents=>ShellIcon::Layers,HubTab::Files=>ShellIcon::FolderOpen})
+                .label(label).selected(data.tab==tab)
                 .on_activate(self.project_apps_private(),cx.listener(move|v,_,_,cx|{
                     if v.current_hub(generation) && !v.project_apps_private() {
                         v.overview.tab=tab;
@@ -308,13 +310,14 @@ impl OrdinaryStartupView {
                         }))));
             if data.show_path {files=files.child(div().text_sm().text_color(muted).child(page.root.clone()));}
             if bound {
-                files=files.child(self.project_app_controls(busy,cx));
+                files=files.child(div().flex().items_center().child(self.project_app_controls(busy,cx)));
                 if self.selected.as_ref().is_some_and(|s|s.task_id.is_some()) && !self.project_apps_private() {
                     let mut actions=div().flex().flex_wrap().gap_2();
                     for (key,label) in [("files","Browse documents"),("git","Git & worktrees"),("actions","Project actions")] {
                         let owner=self.selected.clone();
                         actions=actions.child(Button::new(SharedString::from(format!("ordinary.overview.{key}")))
-                            .ghost().outline().label(label)
+                            .ghost().outline().rounded_full()
+                            .icon(match key {"files"=>ShellIcon::Search,"git"=>ShellIcon::FileDiff,_=>ShellIcon::Terminal}).label(label)
                             .on_activate(busy,cx.listener(move |v,_,w,cx|{
                                 if !v.current_hub(generation) || v.overview.tab!=HubTab::Files
                                     || v.selected!=owner || v.saved.sidebar.active!=owner
@@ -348,8 +351,8 @@ impl OrdinaryStartupView {
                     .on_activate(busy,cx.listener(move |v,_,_,cx|{
                         if v.current_hub(generation) && v.overview.tab==HubTab::Files {cx.open_url(&url);}
                     })));
-            } else {code=code.child(div().text_sm().text_color(muted).child("No saved GitHub or GitLab link."));}
-            panel=panel.child(code);
+            }
+            if page.branch.is_some() || page.repository.is_some() || remote.is_some(){panel=panel.child(code);}
             if !page.scripts.is_empty() {
                 let verb=if data.scripts {"Hide"}else{"Show"};
                 panel=panel.child(Button::new("ordinary.overview.scripts").ghost()

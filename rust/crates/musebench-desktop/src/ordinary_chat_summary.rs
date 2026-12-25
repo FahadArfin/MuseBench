@@ -7,13 +7,20 @@ use musebench_platform::ordinary_profile::{
 pub(super) struct Summary {
     owner: Selection,
     request: Arc<()>,
-    changes: Option<Result<Vec<SavedReportFile>, ()>>,
+    changes: Option<Result<SummaryFiles, ()>>,
+}
+
+#[derive(Default)]
+struct SummaryFiles {
+    run:String,
+    revision:String,
+    files:Vec<SavedReportFile>,
 }
 
 fn latest_files(
     profile: Arc<OrdinaryProfile>,
     owner: Selection,
-) -> Result<Vec<SavedReportFile>, ()> {
+) -> Result<SummaryFiles, ()> {
     let deadline = Instant::now() + Duration::from_secs(6);
     let project = &owner.project_id;
     let task = owner.task_id.as_deref().ok_or(())?;
@@ -29,10 +36,10 @@ fn latest_files(
         return Err(());
     };
     let Some(run) = items.first() else {
-        return Ok(Vec::new());
+        return Ok(SummaryFiles::default());
     };
     match OrdinarySavedReports::file_index(profile, project, task, &run.id, deadline) {
-        Ok(SavedReportPage::Files { items, .. }) => Ok(items),
+        Ok(SavedReportPage::Files { items, revision, .. }) => Ok(SummaryFiles {run:run.id.clone(),revision,files:items}),
         _ => Err(()),
     }
 }
@@ -44,7 +51,7 @@ impl OrdinaryStartupView {
         })
     }
 
-    fn toggle_summary(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn toggle_summary(&mut self, cx: &mut Context<Self>) {
         if self.summary_visible() {
             self.summary = None;
         } else if let Some(owner) = self.selected.clone().filter(|s| {
@@ -85,7 +92,7 @@ impl OrdinaryStartupView {
             .ghost()
             .icon(ShellIcon::ListChecks)
             .selected(self.summary_visible())
-            .tooltip("Summary")
+            .tooltip("Summary · Ctrl+Shift+S")
             .accessibility_label("Toggle chat summary")
             .on_activate(
                 self.navigation.switching_chat,
@@ -134,12 +141,14 @@ impl OrdinaryStartupView {
             body = body.child(entry(ShellIcon::FolderOpen, project.name.clone()));
         }
         body = match &summary.changes {
-            None => body.child(empty("Loading…")),
+            None => body.child(div().my_2().rounded_full().h(px(4.)).w(px(76.)).bg(cx.theme().border)),
             Some(Err(())) => body.child(empty("Changes unavailable")),
-            Some(Ok(files)) if files.is_empty() => body.child(empty("No saved changes")),
-            Some(Ok(files)) => {
-                body = body.child(empty("Last saved run"));
-                for file in files {
+            Some(Ok(files)) if files.files.is_empty() => body.child(empty("No saved changes")),
+            Some(Ok(capture)) => {
+                let n = capture.files.len();
+                body = body.child(div().text_xs().py_1().text_color(muted)
+                    .child(format!("Last saved run · {n} {}",if n==1{"file"}else{"files"})));
+                for (index,file) in capture.files.iter().enumerate() {
                     let mut row = entry(ShellIcon::FileDiff, file.path.clone());
                     if let Some((added, removed)) = file.counts {
                         let prefix = if file.approximate { "~" } else { "" };
@@ -151,7 +160,19 @@ impl OrdinaryStartupView {
                             )
                             .child(div().text_color(rgb(0xf57870)).child(format!("-{removed}")));
                     }
-                    body = body.child(row);
+                    let ticket=summary.request.clone();
+                    let path=file.path.clone();
+                    let run=capture.run.clone();
+                    let revision=capture.revision.clone();
+                    body=body.child(Button::new(("summary.change",index)).ghost().rounded_lg().w_full()
+                        .px_1().justify_start().tooltip(path.clone()).accessibility_label(format!("Review {path}"))
+                        .child(row.w_full()).on_activate(self.chat_selection_busy() || revision.is_empty(),
+                            cx.listener(move|v,_,w,cx|{
+                                if !v.summary_visible() || !v.summary.as_ref().is_some_and(|s|Arc::ptr_eq(&s.request,&ticket))
+                                    || v.chat_selection_busy() || v.closing {return;}
+                                v.summary=None;
+                                v.open_summary_file(&run,&revision,&path,w,cx);
+                            })));
                 }
                 body
             }
