@@ -618,8 +618,7 @@ impl OrdinaryStartupView {
             ));
         }
         navigation = navigation.child(div().id("ordinary.personal.destinations.heading").role(Role::Heading)
-            .flex_1().min_w_0().truncate().text_sm().text_color(cx.theme().muted_foreground)
-            .child(state.origin.clone()));
+            .flex_1().min_w_0().aria_label(state.origin.clone()));
         let provider = personal_external_destination(kind, pane.account_opener);
         if let Some(destination) = provider.filter(|_| download || permission) {
             let document = tab.state.clone();
