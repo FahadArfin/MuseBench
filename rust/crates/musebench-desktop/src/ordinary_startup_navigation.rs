@@ -595,7 +595,9 @@ impl OrdinaryStartupView {
                     }
                     Ok(sidebar)=>{
                         let mut sidebar = sidebar;
-                        if matches!(&action,Action::Project(_)|Action::Task(..)|Action::Listed(_)) {
+                        // Opening a verified search hit changes selection just like clicking
+                        // its sidebar row. Keep settled, visible groups and their pages.
+                        if matches!(&action,Action::Project(_)|Action::Task(..)|Action::Listed(_)|Action::SearchOpen(_)) {
                             let collection = &mut this.saved.sidebar.collections;
                             if collection.settled() && collection.pages().into_iter().all(|(section,_)| {
                                 match section {
@@ -629,7 +631,9 @@ impl OrdinaryStartupView {
                             Action::MainRequest(row,request)=>Some((row.project_id.clone(),row.id.clone(),request.clone())),
                             _=>None,
                         };
-                        if matches!(action,Action::ProjectDraft(..)|Action::CreateChat(..)|Action::CreateDemo) && this.saved.inputs.worker().is_none() {
+                        let reveal_search = matches!(action, Action::SearchOpen(_)) && !this.projects_collapsed;
+                        if (reveal_search || matches!(action,Action::ProjectDraft(..)|Action::CreateChat(..)|Action::CreateDemo))
+                            && this.saved.inputs.worker().is_none() {
                             this.reveal_selected_chat(window,cx);
                         }
                         if !matches!(action,Action::EditChat(..)){this.messages.clear();this.before=None;}

@@ -1028,10 +1028,12 @@ impl OrdinaryStartupView {
             let id = project.id.clone();
             let label = project.label();
             rows = rows.child(Button::new(("ordinary.saved.folders.open", index))
-                .ghost().w_full().justify_start()
-                .icon(Icon::new(ShellIcon::Folder).text_color(cx.theme().muted_foreground))
+                .ghost().w_full().h(px(40.)).rounded_lg().justify_start()
                 .accessibility_label(format!("Open project · {label}"))
-                .label(label).on_activate(busy, cx.listener(move |view, _, w, cx| {
+                .child(div().w_full().min_w_0().flex().items_center().gap_3()
+                    .child(Icon::new(ShellIcon::Folder).size(px(16.)).text_color(cx.theme().muted_foreground))
+                    .child(div().flex_1().min_w_0().truncate().child(label)))
+                .on_activate(busy, cx.listener(move |view, _, w, cx| {
                     if view.library_projects_current(generation, request, w, cx)
                         && view.open_project_overview(id.clone(), w, cx) {
                         view.chat_library.dismiss();

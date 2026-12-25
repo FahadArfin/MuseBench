@@ -1,6 +1,23 @@
 use super::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 
+fn summary_shortcut(key: &Keystroke) -> bool {
+    let m = &key.modifiers;
+    m.control && !m.alt && !m.platform &&
+        ((!m.shift && key.key == ".") || (m.shift && key.key.eq_ignore_ascii_case("s")))
+}
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn summary_shortcuts_leave_save_and_typing_alone() {
+    for key in ["ctrl-.", "ctrl-shift-s"] {
+        assert!(summary_shortcut(&Keystroke::parse(key).unwrap()));
+    }
+    for key in [".", "ctrl-s", "ctrl-alt-.", "ctrl-shift-.", "shift-s", "s"] {
+        assert!(!summary_shortcut(&Keystroke::parse(key).unwrap()));
+    }
+}
+
 fn chat_number(key: &Keystroke) -> Option<usize> {
     let m = &key.modifiers;
     if !m.control || m.shift || m.alt || m.platform { return None; }
@@ -137,7 +154,7 @@ impl WorkspaceKeyboard {
             let cycle_chat = (key.modifiers.control && key.key == "tab") || chat_number(key).is_some();
             let recent = recent_shortcut_key(key);
             let unread = key.modifiers.control && key.modifiers.shift && key.key == "u";
-            if (key.modifiers.control && key.modifiers.shift && key.key=="s") || normal || escape || travel || focus_mode || cycle_chat || recent || unread || key.key == "f6" {
+            if summary_shortcut(key) || normal || escape || travel || focus_mode || cycle_chat || recent || unread || key.key == "f6" {
                 let _ = target.update(cx, |view, cx| {
                     if view.workspace_shortcut(key, window, cx) {
                         window.prevent_default();
@@ -385,7 +402,7 @@ impl OrdinaryStartupView {
                 return self.show_prompt_recall(window, cx),
             "escape" if self.context_review_open() => {self.clear_context_review();cx.notify();},
             _ if self.context_review_open() => return true,
-            "s" if key.modifiers.control && key.modifiers.shift && !key.modifiers.alt && !key.modifiers.platform => {
+            _ if summary_shortcut(key) => {
                 if self.section!=Section::Code || self.chat_focus_active() || self.welcome_open
                     || self.private_workspace_visible(cx) || self.chat_find_open() || self.organizing()
                     || self.navigation.reviewing_navigation() || self.navigation.recent_open()
@@ -560,7 +577,7 @@ pub(super) fn shortcut_reference(enter: bool, keyboard: &WorkspaceKeyboard, cx: 
         ("New chat", "Ctrl+N"),
         ("Toggle recent chats", "Ctrl+Shift+J"),
         ("Close recent chats", "Escape"),
-        ("Toggle chat summary", "Ctrl+Shift+S"),
+        ("Toggle chat summary", "Ctrl+."),
         ("Jump to visible chat", "Ctrl+1 … Ctrl+9"),
         ("Next visible chat", "Ctrl+Tab"),
         ("Previous visible chat", "Ctrl+Shift+Tab"),

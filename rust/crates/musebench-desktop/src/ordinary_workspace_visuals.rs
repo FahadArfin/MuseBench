@@ -349,7 +349,7 @@ pub(crate) fn run() {
                             capture_when(&this,cx,"sample-activity.jpg",Stage::SeededChat).await;
                             if std::env::var_os("MUSEBENCH_VISUAL_VOICE").is_some(){
                                 this.update_in(cx,|v,w,cx|{
-                                    assert!(v.workspace_shortcut(&Keystroke::parse("ctrl-shift-s").unwrap(),w,cx));
+                                    assert!(v.workspace_shortcut(&Keystroke::parse("ctrl-.").unwrap(),w,cx));
                                     assert!(v.summary_visible());
                                 }).unwrap();
                                 capture_when(&this,cx,"summary.jpg",Stage::SeededChat).await;

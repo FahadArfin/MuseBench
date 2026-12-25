@@ -92,7 +92,7 @@ impl OrdinaryStartupView {
             .ghost()
             .icon(ShellIcon::ListChecks)
             .selected(self.summary_visible())
-            .tooltip("Summary · Ctrl+Shift+S")
+            .tooltip("Summary · Ctrl+.")
             .accessibility_label("Toggle chat summary")
             .on_activate(
                 self.navigation.switching_chat,
