@@ -1,16 +1,15 @@
-//! Local, silent storyboard preview and H.264 rendering from the bundled artwork.
-//! These are stills, not generated footage. Saving is handled by the caller.
+//! Silent previews from eight Muse Video clips. Decode once off the UI thread.
 use super::*;
 use std::time::{Duration, Instant};
 
-const WIDTH: u32 = 320;
+const WIDTH: u32 = 240;
 // Keep both dimensions macroblock-aligned for the Windows decoder.
-const HEIGHT: u32 = 432;
-const FPS: u32 = 25;
+const HEIGHT: u32 = 320;
+const FPS: u32 = 12;
 
 #[derive(Default)]
 pub(super) struct State {
-    second: u32,
+    selected: usize,
     pending: bool,
     note: String,
     /// A frozen render; the caller must use the native capability-scoped save flow.
@@ -23,15 +22,49 @@ fn duration(shots: &[(usize, u32)]) -> u32 {
     shots.iter().map(|(_, seconds)| *seconds).sum()
 }
 
-fn shot_at(shots: &[(usize, u32)], second: u32) -> Option<usize> {
-    let mut elapsed = 0u32;
-    for &(shot, seconds) in shots {
-        elapsed = elapsed.checked_add(seconds)?;
-        if second < elapsed {
-            return Some(shot);
+impl State {
+    pub(super) fn select(&mut self, i: usize) {
+        self.selected = i;
+        self.output = None;
+        self.note.clear();
+    }
+}
+const CLIPS: [&[u8];8] = [
+    include_bytes!("studio/film0.webp"),
+    include_bytes!("studio/film1.webp"),
+    include_bytes!("studio/film2.webp"),
+    include_bytes!("studio/film3.webp"),
+    include_bytes!("studio/film4.webp"),
+    include_bytes!("studio/film5.webp"),
+    include_bytes!("studio/film6.webp"),
+    include_bytes!("studio/film7.webp"),
+];
+fn frames(i: usize) -> Result<Vec<::image::Frame>, String> {
+    use ::image::{AnimationDecoder,codecs::webp::WebPDecoder};
+    let data = WebPDecoder::new(std::io::Cursor::new(CLIPS[i]))
+        .map_err(|_| "Could not read clip")?.into_frames().collect_frames()
+        .map_err(|_| "Could not decode clip")?;
+    if data.len() != 4 * FPS as usize { return Err("Incomplete video".into()); }
+    Ok(data)
+}
+struct Film;
+impl Asset for Film {
+    type Source = usize;
+    type Output = Option<Arc<RenderImage>>;
+    fn load(i:usize, _: &mut App) -> impl std::future::Future<Output=Self::Output> + Send + 'static {
+        async move {
+        let mut data = frames(i).ok()?;
+        for f in &mut data {
+            for pixel in f.buffer_mut().chunks_exact_mut(4) { pixel.swap(0,2); }
+        }
+        Some(Arc::new(RenderImage::new(data)))
         }
     }
-    None
+}
+pub(super) fn preview(i:usize,w:&mut Window,cx:&mut Context<OrdinaryStartupView>) -> Div {
+    let loaded = w.use_asset::<Film>(&i,cx).flatten();
+    div().size_full().children(loaded.map(|image|
+        img(image).id(("studio.film",i)).size_full().object_fit(ObjectFit::Cover)))
 }
 
 fn validate(shots: &[(usize, u32)]) -> Result<(), &'static str> {
@@ -39,7 +72,7 @@ fn validate(shots: &[(usize, u32)]) -> Result<(), &'static str> {
         || shots.len() > 12
         || shots
             .iter()
-            .any(|&(shot, seconds)| shot >= 5 || !matches!(seconds, 5 | 10 | 15))
+            .any(|&(shot, seconds)| shot >= CLIPS.len() || !matches!(seconds, 4 | 8 | 12))
     {
         return Err("Add at least one valid storyboard shot.");
     }
@@ -48,92 +81,58 @@ fn validate(shots: &[(usize, u32)]) -> Result<(), &'static str> {
 
 fn render_mp4(shots: &[(usize, u32)]) -> Result<Vec<u8>, String> {
     validate(shots).map_err(str::to_owned)?;
-    let atlas = ::image::load_from_memory(include_bytes!("studio-gallery.png"))
-        .map_err(|_| "Could not open the bundled storyboard artwork.")?;
-    let cell_w = atlas.width() / 5;
-    let cell_h = atlas.height() / 3;
-    if cell_w == 0 || cell_h == 0 {
-        return Err("Invalid storyboard artwork.".into());
-    }
     let deadline = Instant::now() + Duration::from_secs(180);
     let mut encoder = crate::work_document_export::h264::Encoder::new(WIDTH, HEIGHT, FPS)?;
     for &(shot, seconds) in shots {
-        let frame = atlas
-            .crop_imm(shot as u32 * cell_w, cell_h, cell_w, cell_h)
-            .resize_exact(WIDTH, HEIGHT, ::image::imageops::FilterType::Lanczos3)
-            .to_rgba8();
-        for _ in 0..seconds * FPS {
-            if Instant::now() >= deadline {
-                return Err("Storyboard rendering timed out.".into());
-            }
-            encoder.push(&frame)?;
+        let frames = frames(shot)?;
+        for frame in frames.iter().cycle().take((seconds * FPS) as usize) {
+            if Instant::now() >= deadline { return Err("Export timed out.".into()); }
+            encoder.push(frame.buffer())?;
         }
     }
     encoder.finish(deadline, &|| true)
 }
 
-/// Render a scrub preview and request a local render. The parent owns save UI.
-pub(super) fn render(
-    v: &OrdinaryStartupView,
-    atlas: &Arc<Image>,
-    cx: &mut Context<OrdinaryStartupView>,
-) -> Div {
+pub(super) fn render(v: &OrdinaryStartupView, cx: &mut Context<OrdinaryStartupView>) -> Div {
     let shots = &v.studio.shots;
-    let total = duration(shots);
-    let second = v.studio.video.second.min(total.saturating_sub(1));
-    let mut body = div().flex().flex_col().gap_2().mt_3();
-    if let Some(shot) = shot_at(shots, second) {
-        body = body.child(
-            div()
-                .relative()
-                .w(px(160.))
-                .h(px(HEIGHT as f32 / 2.))
-                .rounded_lg()
-                .overflow_hidden()
-                .child(
-                    img(atlas.clone())
-                        .object_fit(ObjectFit::Fill)
-                        .absolute()
-                        .w(relative(5.))
-                        .h(relative(3.))
-                        .left(relative(-(shot as f32)))
-                        .top(relative(-1.)),
-                ),
-        );
+    let i = v.studio.video.selected.min(shots.len()-1);
+    let (shot, secs) = shots[i];
+    let mut body = div().flex().flex_col().gap_1();
+    let mut controls = div().flex().flex_wrap().items_center().gap_1();
+    for (n, &(clip, _)) in shots.iter().enumerate() {
+        controls = controls.child(Button::new(("studio.clip",n)).compact().ghost()
+            .label((n+1).to_string()).selected(n==i).tooltip(CARDS[1][clip].0)
+            .on_activate(false,cx.listener(move |v,_,_,cx| {v.studio.video.selected=n;cx.notify();})));
     }
-    let mut controls = div().flex().flex_wrap().items_center().gap_2();
-    for (index, (delta, label)) in [(-1i32, "Previous second"), (1, "Next second")]
-        .into_iter()
-        .enumerate()
-    {
-        controls = controls.child(
-            Button::new(("studio.video.seek", index))
-                .label(label)
-                .on_activate(
-                    total == 0 || (delta < 0 && second == 0) || (delta > 0 && second + 1 >= total),
-                    cx.listener(move |v, _, _, cx| {
-                        let total = duration(&v.studio.shots);
-                        v.studio.video.second = if delta < 0 {
-                            second.saturating_sub(1)
-                        } else {
-                            second.saturating_add(1).min(total.saturating_sub(1))
-                        };
-                        cx.notify();
-                    }),
-                ),
-        );
+    controls = controls.child(div().text_sm().child(CARDS[1][shot].0));
+    for (k, (label, hint)) in [(format!("{secs}s"),"Loop duration"),("←".into(),"Earlier"),("→".into(),"Later"),("×".into(),"Remove")].into_iter().enumerate() {
+        controls = controls.child(Button::new(("studio.shot", k)).ghost().compact()
+            .label(label).tooltip(hint).accessibility_label(hint)
+            .on_activate(v.studio.video.pending || v.studio.video.saving || k==1 && i==0 || k==2 && i+1==shots.len(),
+              cx.listener(move |v,_,_,cx| {
+                let shots=&mut v.studio.shots;
+                if shots.get(i)!=Some(&(shot,secs)) {return;}
+                let mut next=i;
+                match k {
+                    0=>shots[i].1=if secs==12 {4}else{secs+4},
+                    1 if i>0=>{next=i-1;shots.swap(i,next);}
+                    2 if i+1<shots.len()=>{next=i+1;shots.swap(i,next);}
+                    3=>{shots.remove(i);next=i.min(shots.len().saturating_sub(1));}
+                    _=>return,
+                }
+                v.studio.video.select(next);
+                cx.notify();
+              })));
     }
-    controls = controls.child(format!(
-        "{} / {} seconds",
-        if total == 0 { 0 } else { second + 1 },
-        total
-    ));
+    controls=controls.child(div().flex_1()).child(div().text_xs().child(format!("{}s",duration(shots))));
+    let can_save = v.studio.video.output.is_some() && v.studio.video.rendered_shots == *shots;
+    if !can_save {
     controls = controls.child(
         Button::new("studio.video.render")
             .label(if v.studio.video.pending {
                 "Rendering…"
             } else {
-                "Render silent MP4"
+                "Export MP4"
             })
             .on_activate(
                 shots.is_empty() || v.studio.video.pending,
@@ -144,7 +143,7 @@ pub(super) fn render(
                     }
                     v.studio.video.pending = true;
                     v.studio.video.output = None;
-                    v.studio.video.note = "Rendering bundled stills locally…".into();
+                    v.studio.video.note.clear();
                     let source = shots.clone();
                     let job = cx
                         .background_executor()
@@ -161,8 +160,7 @@ pub(super) fn render(
                                     Ok(bytes) => {
                                         v.studio.video.output = Some(bytes);
                                         v.studio.video.rendered_shots = shots.clone();
-                                        v.studio.video.note =
-                                            "MP4 rendered. Choose a destination to save it.".into();
+                                        v.studio.video.note.clear();
                                     }
                                     Err(error) => v.studio.video.note = error,
                                 }
@@ -175,17 +173,13 @@ pub(super) fn render(
                 }),
             ),
     );
-    let can_save = v.studio.video.output.is_some()
-        && v.studio.video.rendered_shots == v.studio.shots
-        && !v.studio.video.saving
-        && !v.studio.video.pending;
-    controls = controls.child(
-        Button::new("studio.video.save")
-            .label("Save MP4…")
-            .on_activate(!can_save, cx.listener(|v, _, w, cx| save(v, w, cx))),
-    );
-    body.child(controls).child(div().text_color(cx.theme().muted_foreground).child("Preview and render use the bundled still images; there is no generated motion or audio."))
-        .child(v.studio.video.note.clone())
+    } else {
+        controls = controls.child(Button::new("studio.video.save").primary().label("Save MP4")
+            .on_activate(v.studio.video.saving, cx.listener(|v,_,w,cx| save(v,w,cx))));
+    }
+    body=body.child(controls);
+    if !v.studio.video.note.is_empty(){body=body.child(v.studio.video.note.clone());}
+    body
 }
 
 // WorkRecoveryExport already enforces a new destination and a scoped file grant.
@@ -318,27 +312,25 @@ fn save(v: &mut OrdinaryStartupView, w: &mut Window, cx: &mut Context<OrdinarySt
 mod tests {
     use super::*;
     #[::core::prelude::v1::test]
-    fn timeline_boundaries_follow_playback_order() {
-        let shots = [(3, 5), (1, 10), (4, 15)];
-        assert_eq!(duration(&shots), 30);
-        assert_eq!(shot_at(&shots, 0), Some(3));
-        assert_eq!(shot_at(&shots, 4), Some(3));
-        assert_eq!(shot_at(&shots, 5), Some(1));
-        assert_eq!(shot_at(&shots, 15), Some(4));
-        assert_eq!(shot_at(&shots, 30), None);
+    fn animated_examples_have_motion() {
+        for i in 0..CLIPS.len() {
+            let frames=frames(i).unwrap();
+            assert_ne!(frames[0].buffer(),frames[20].buffer());
+        }
+        assert_eq!(duration(&[(3,4),(7,12)]),16);
     }
     #[::core::prelude::v1::test]
     fn encodes_storyboard_with_windows_media_foundation() {
-        let output = render_mp4(&[(0, 5)]).expect("Render a short gallery still");
+        let output = render_mp4(&[(0, 4)]).expect("Render a moving clip");
         assert_eq!(output.get(4..8), Some(b"ftyp".as_slice()));
         assert!(output.windows(4).any(|tag| tag == b"mdat"));
     }
     #[::core::prelude::v1::test]
     fn invalid_boards_cannot_render() {
         assert!(validate(&[]).is_err());
-        assert!(validate(&[(5, 5)]).is_err());
+        assert!(validate(&[(8, 4)]).is_err());
         assert!(validate(&[(0, 0)]).is_err());
-        assert!(validate(&vec![(0, 5); 13]).is_err());
-        assert!(validate(&[(0, 5), (1, 10), (4, 15)]).is_ok());
+        assert!(validate(&vec![(0, 4); 13]).is_err());
+        assert!(validate(&[(0, 4), (1, 8), (4, 12)]).is_ok());
     }
 }

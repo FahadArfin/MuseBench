@@ -273,6 +273,59 @@ pub(super) struct MeshViewer {
     message: String,
 }
 
+pub(super) const EXAMPLES: [(&str, &str); 9] = [
+    ("Camera","Retro camera"), ("Knot","Twisted sculpture"), ("Mug","Ceramic mug"),
+    ("Console","Handheld console"), ("Helix","Helical stack"), ("Lamp","Mushroom lamp"),
+    ("Chair","Lounge chair"), ("Coil","Toroidal coil"), ("Vase","Ceramic vase"),
+];
+const MODELS: [&[u8]; 9] = [
+    include_bytes!("studio/model0.obj"),
+    include_bytes!("studio/model1.obj"),
+    include_bytes!("studio/model2.obj"),
+    include_bytes!("studio/model3.obj"),
+    include_bytes!("studio/model4.obj"),
+    include_bytes!("studio/model5.obj"),
+    include_bytes!("studio/model6.obj"),
+    include_bytes!("studio/model7.obj"),
+    include_bytes!("studio/model8.obj"),
+];
+pub(super) fn thumbnail(i: usize) -> impl super::IntoElement {
+    use super::*;
+    static IMAGES: std::sync::OnceLock<Vec<Arc<Image>>> = std::sync::OnceLock::new();
+    let images = IMAGES.get_or_init(|| {
+        let bytes: [&[u8];9] = [
+            include_bytes!("studio/model0.png"),
+            include_bytes!("studio/model1.png"),
+            include_bytes!("studio/model2.png"),
+            include_bytes!("studio/model3.png"),
+            include_bytes!("studio/model4.png"),
+            include_bytes!("studio/model5.png"),
+            include_bytes!("studio/model6.png"),
+            include_bytes!("studio/model7.png"),
+            include_bytes!("studio/model8.png"),
+        ];
+        bytes.iter().map(|data| Arc::new(Image::from_bytes(ImageFormat::Png,data.to_vec()))).collect()
+    });
+    img(images[i].clone()).size_full().object_fit(ObjectFit::Cover)
+}
+impl MeshViewer {
+    pub(super) fn open_example(&mut self,i:usize) {
+        match Mesh::import_obj(MODELS[i]) {
+            Ok(mesh) => { self.mesh=Some(mesh); self.orbit=Orbit::default(); self.message.clear(); }
+            Err(e) => self.message=e.into(),
+        }
+    }
+}
+#[cfg(test)]
+#[test]
+fn studio_models_are_valid() {
+    for bytes in MODELS {
+        let mesh = Mesh::import_obj(bytes).unwrap();
+        assert!(mesh.face_count()>0 && mesh.vertex_count()>0);
+        assert_eq!(mesh.export_obj(),bytes);
+    }
+}
+
 /// Render a keyboard-accessible, button-controlled orthographic orbit preview.
 pub(super) fn view(
     state: &MeshViewer,
@@ -282,10 +335,7 @@ pub(super) fn view(
     use gpui_kit::{canvas, point, PathBuilder};
 
     let mut panel = div().flex().flex_col().gap_2().w_full()
-        .child(div().font_weight(FontWeight::SEMIBOLD).child("3D mesh preview"))
-        .child("Import geometry-only OBJ text from the clipboard. Files with material libraries, textures or normal indices are not supported.")
-        .child(CodeEligibility::Unknown.label())
-        .child(Button::new("studio.mesh.import").label("Import OBJ from clipboard").on_activate(false, cx.listener(|v, _, _, cx| {
+        .child(Button::new("studio.mesh.import").ghost().label("Paste OBJ").on_activate(false, cx.listener(|v, _, _, cx| {
             let state = &mut v.studio.mesh;
             match cx.read_from_clipboard().and_then(|item| item.text()) {
                 Some(text) => match Mesh::import_obj(text.as_bytes()) {
@@ -359,7 +409,8 @@ pub(super) fn view(
         {
             controls = controls.child(
                 Button::new(("studio.mesh.orbit", i))
-                    .label(label)
+                    .ghost().compact().tooltip(label).accessibility_label(label)
+                    .label(["←","→","↑","↓","+","−"][i])
                     .on_activate(
                         false,
                         cx.listener(move |v, _, _, cx| {
@@ -374,7 +425,7 @@ pub(super) fn view(
             .child(controls)
             .child(
                 Button::new("studio.mesh.export")
-                    .label("Copy validated OBJ")
+                    .label("Copy OBJ")
                     .on_activate(
                         false,
                         cx.listener(|v, _, _, cx| {
