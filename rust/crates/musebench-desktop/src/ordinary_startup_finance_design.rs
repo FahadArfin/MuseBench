@@ -1,6 +1,45 @@
 //! Visual structure shared by the local Finance overview and first-run view.
 use super::*;
 
+// Fine engraved curves fade into the surface, leaving space for the actions.
+fn banknote_lines(dark: bool) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, win, _| {
+            let width = f32::from(bounds.size.width);
+            let height = f32::from(bounds.size.height);
+            let span = (width - 340.).clamp(0., width * 0.62);
+            if span < 64. { return; }
+            let right = bounds.origin.x + bounds.size.width;
+            for (layer, color) in [
+                if dark { 0x458dff } else { 0x2167ed },
+                if dark { 0x58e4de } else { 0x029ba9 },
+                if dark { 0xa58bff } else { 0x7959ec },
+            ].into_iter().enumerate() {
+                for line in 0..24 {
+                    let u = line as f32 / 23.;
+                    let mut path = PathBuilder::stroke(px(0.9));
+                    for step in 0..=112 {
+                        let t = step as f32 / 112.;
+                        let phase = t * 5.6 + layer as f32 * 0.76 + u * 1.15;
+                        let y = 1.12 - t * 0.72 + (0.16 + t * 0.20) * phase.sin()
+                            + 0.18 * (u - 0.5) + layer as f32 * 0.065;
+                        // Keep the engraving clear of the rounded right corners.
+                        let taper = ((t - 0.76) / 0.24).clamp(0., 1.);
+                        let y = 0.5 + (y - 0.5) * (1. - 0.4 * taper * taper);
+                        let pt = point(right - px(span * (1. - t)), bounds.origin.y + px(height * y));
+                        if step == 0 { path.move_to(pt); } else { path.line_to(pt); }
+                    }
+                    if let Ok(path) = path.build() {
+                        let strength = if dark { 0.86 } else { 0.60 };
+                        win.paint_path(path, Rgba { a: strength * (0.17 + 0.83 * u), ..rgb(color) });
+                    }
+                }
+            }
+        },
+    ).absolute().inset_0().size_full()
+}
+
 pub(super) fn blue(cx: &App) -> Rgba {
     rgb(if cx.theme().is_dark() {
         0x75b3ff
@@ -195,32 +234,34 @@ impl FinanceBrowse {
         compatibility: bool,
         cx: &mut Context<OrdinaryStartupView>,
     ) -> Div {
-        static ART: std::sync::OnceLock<std::sync::Arc<Image>> = std::sync::OnceLock::new();
-        let image = ART.get_or_init(|| std::sync::Arc::new(Image::from_bytes(
-            ImageFormat::Png, include_bytes!("finance-connect.png").to_vec())));
-        let connect = div().flex().items_center().gap_3().rounded(px(18.)).overflow_hidden()
-            .bg(rgb(0x071936)).pr_4().child(img(image.clone()).w(px(142.)).h(px(92.)).object_fit(ObjectFit::Cover))
-            .child(div().flex_1().min_w_0().flex().flex_col().gap_1()
-                .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(rgb(0xffffff)).child("Connect yours now"))
-                .child(div().text_sm().text_color(rgb(0xb0ccef)).child("Link accounts with Plaid")))
-            .child(Button::new("startup.finance.plaid.setup").primary().rounded(px(16.)).label("Connect")
-                .on_activate(!self.can_open_settings(),cx.listener(|v,_,w,cx|{
-                    if v.section == super::super::Section::Finance && v.finance.show_onboarding() {
-                        v.finance.open_settings(w,cx);
-                    }
-                })));
+        let import = Button::new("startup.finance.csv.open").ghost().h(px(36.)).px_3().rounded_full().label("Import CSV")
+            .on_activate(self.busy, cx.listener(|this,_,w,cx|{
+                if this.section == super::super::Section::Finance && !this.finance.read_only() {
+                    this.finance.start_import_form(w,cx);
+                }
+            }));
+        let dark = cx.theme().is_dark();
+        let setup = Button::new("startup.finance.plaid.setup")
+            .primary().h(px(36.)).px_4().rounded_full().label("Set up Plaid")
+            .on_activate(!self.can_open_settings(), cx.listener(|v, _, w, cx| {
+                if v.section == super::super::Section::Finance && v.finance.show_onboarding() {
+                    v.finance.open_settings(w, cx);
+                }
+            }));
+        let connect = div().relative().w_full().rounded(px(18.)).overflow_hidden()
+            .border_1().border_color(rgb(if dark { 0x28374b } else { 0xd6e4fb }))
+            .bg(rgb(if dark { 0x141f30 } else { 0xeff6ff }))
+            .child(banknote_lines(dark))
+            .child(div().relative().flex().flex_col().gap_4().p_6()
+                .child(div().text_size(px(22.)).line_height(px(28.))
+                    .font_weight(FontWeight::SEMIBOLD).child("See your money in one place"))
+                .child(div().flex().items_center().flex_wrap().gap_2().child(setup).child(import)));
         let motion = cx.theme().motion.duration_normal;
         let banner = if motion.is_zero() { connect.into_any_element() } else {
             connect.with_animation("finance.connect.enter", Animation::new(motion * 2)
                 .with_easing(|t| 1. - (1. - t).powi(3)),
                 |el,t| el.relative().top(px(12. * (1. - t))).opacity(t)).into_any_element()
         };
-        let import = Button::new("startup.finance.csv.open").ghost().label("Import CSV")
-            .on_activate(self.busy, cx.listener(|this,_,w,cx|{
-                if this.section == super::super::Section::Finance && !this.finance.read_only() {
-                    this.finance.start_import_form(w,cx);
-                }
-            }));
         let header = finance_text("startup.finance.heading", Role::Heading, "Finance")
             .text_size(px(29.)).font_weight(FontWeight::SEMIBOLD);
         let mut hero = card(cx).gap_3().p_5().child(
@@ -314,7 +355,6 @@ impl FinanceBrowse {
                         "Bank statements",
                         cx,
                     ))
-                    .child(import)
                     .child(
                         Button::new("startup.finance.guide.toggle")
                             .ghost()
