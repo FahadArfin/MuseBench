@@ -223,16 +223,12 @@ impl OrdinaryStartupView {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap_2()
-            .child(format!(
-                "{mode} · {} · {} reasoning",
-                input.workspace_root, input.reasoning
-            ))
-            .child(format!(
-                "Requested model · {}",
-                input.model.as_deref().unwrap_or("Muse default")
-            ))
-            .child(format!("Saved approval · {} · Budget · {}",input.approval,input.budget.as_deref().unwrap_or("Muse default")));
+            .gap_2().p_3().rounded_xl().border_1().border_color(cx.theme().border)
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{mode} · {}", input.approval)))
+            .child(div().text_sm().text_color(cx.theme().muted_foreground).child(input.workspace_root.clone()))
+            .child(div().text_sm().text_color(cx.theme().muted_foreground).child(format!(
+                "{} · {} reasoning · Budget {}", input.model.as_deref().unwrap_or("Muse default"),
+                input.reasoning, input.budget.as_deref().unwrap_or("Muse default"))));
         if let Some(position) = queued_chat {
             panel = panel.child(format!("Send only Chat {} with its saved settings and Ask approval. Muse can read, search and write within the restricted project scope, and use web search. Shell commands and direct web fetch are disabled. Other queued prompts stay paused in their current order. Your draft stays saved.", position + 1));
         } else if input.mode == RestrictedTurnMode::Plan {
@@ -242,9 +238,9 @@ impl OrdinaryStartupView {
             } else {
                 let token = pane.review_token.clone();
                 panel = panel
-                    .child("To change models, leave this review first. Your draft stays saved. Review it again before sending.")
-                    .child(Button::new("ordinary.saved.turn.review-models")
-                        .label("Leave review and check models…")
+                    .child(Button::new("ordinary.saved.turn.review-models").ghost().compact()
+                        .tooltip("Leave review and keep your draft")
+                        .label("Change model")
                         .on_activate(busy || self.background_writes_active(), cx.listener(move |this, _, w, cx| {
                             if this.busy() || !this.saved_turn_review_current(&token)
                                 || !this.allow_native_navigation(w, cx) {
@@ -265,11 +261,11 @@ impl OrdinaryStartupView {
         panel = panel.child(format!("{source} · {}", input.draft_text));
         for f in &input.files {panel=panel.child(format!("Selected file · {} · SHA-256 {}",f.path,f.hash));}
         panel = panel.child(
-            Button::new("ordinary.saved.turn.show-prompt")
+            Button::new("ordinary.saved.turn.show-prompt").ghost().compact()
                 .label(if pane.expanded {
                     "Hide prepared prompt"
                 } else {
-                    "Read prepared prompt and context"
+                    "View prompt and context"
                 })
                 .on_activate(
                     busy,
@@ -319,13 +315,13 @@ impl OrdinaryStartupView {
         }
         let send_token = pane.review_token.clone();
         let cancel_token = pane.review_token.clone();
-        panel = panel
+        let actions = div().flex().items_center().flex_wrap().gap_2()
             .child(
-                Button::new("ordinary.saved.turn.send")
+                Button::new("ordinary.saved.turn.send").primary()
                     .label(if let Some(position) = queued_chat {
                         format!("Choose Muse CLI and send only Chat {} · shell disabled", position + 1)
-                    } else if self.local_cli.access.is_some() { "Send with restricted Muse connection".into() }
-                    else { "Choose Muse CLI and send reviewed prompt".into() })
+                    } else if self.local_cli.access.is_some() { "Send with restricted access".into() }
+                    else { "Choose Muse CLI and send".into() })
                     .on_activate(
                         busy || self.background_writes_active() && (queued_chat.is_some() || self.local_cli.access.is_none()),
                         cx.listener(move |this, _, w, cx| {
@@ -343,7 +339,7 @@ impl OrdinaryStartupView {
                     ),
             )
             .child(
-                Button::new("ordinary.saved.turn.cancel-review")
+                Button::new("ordinary.saved.turn.cancel-review").ghost()
                     .label("Cancel")
                     .on_activate(
                         busy,
@@ -355,7 +351,7 @@ impl OrdinaryStartupView {
                         }),
                     ),
             );
-        div().child(panel)
+        div().child(panel.child(actions))
     }
 
     pub(super) fn execute_saved_turn(

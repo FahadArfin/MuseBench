@@ -513,6 +513,13 @@ impl OrdinaryStartupView {
                         cx.notify();
                     })));
             }
+            if !pane.unknown && pane.creating.is_some()
+                && matches!(pane.message.as_str(), "" | "Opening Personal browser…" | "Opening Muse settings…")
+            {
+                return panel.child(bar.child(destinations)).children(recovery)
+                    .child(div().id("ordinary.personal.status").role(Role::Status)
+                        .aria_label("Opening page").flex_1());
+            }
             let message = if pane.message.is_empty() {
                 "Your provider may ask you to sign in the first time you open it in this profile."
             } else {
@@ -537,7 +544,9 @@ impl OrdinaryStartupView {
         let message = if pane.unknown {
             pane.message.clone()
         } else if state.loading {
-            "Loading…".into()
+            // Never insert a transient status row above the WebView. It resizes
+            // the page twice on every navigation, including site redirects.
+            String::new()
         } else if tab.kind == Kind::Account && (state.expired || state.failed) {
             "The account page could not load. Close the account window and try again.".into()
         } else if state.expired {
@@ -619,7 +628,7 @@ impl OrdinaryStartupView {
             ));
         }
         navigation = navigation.child(div().id("ordinary.personal.destinations.heading").role(Role::Heading)
-            .flex_1().min_w_0().aria_label(state.origin.clone()));
+            .flex_1().min_w_0().aria_label(if state.loading { "Opening page".to_owned() } else { state.origin.clone() }));
         if kind == MUSE_SPACES {
             let document = tab.state.clone();
             navigation = navigation

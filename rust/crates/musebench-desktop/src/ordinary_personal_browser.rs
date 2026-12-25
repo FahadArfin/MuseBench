@@ -430,12 +430,14 @@ impl Pane {
             .transpose()?;
         let lease = WebViewInitializationLease::new(Rc::new((profile, storage)));
         let native = lease.clone();
+        let backdrop = if cx.theme().is_dark() { (25, 25, 25, 255) } else { (255, 255, 255, 255) };
         let task = InitializationTask::new(
             async move {
                 let mut context = wry::WebContext::new(Some(runtime));
                 let mut builder = wry::WebViewBuilder::new_with_web_context(&mut context)
                     .without_host_ipc()
                     .with_initialization_lease(native)
+                    .with_background_color(backdrop)
                     .with_visible(false)
                     .with_focused(false)
                     .with_devtools(false)

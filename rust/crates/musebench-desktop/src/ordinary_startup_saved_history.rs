@@ -5,11 +5,11 @@ use musebench_platform::ordinary_profile::SavedQueue;
 #[path = "ordinary_research_export.rs"]
 mod research_export;
 
-// Only fold the exact pair written at task creation. Never fold an approval,
+// Only hide the exact pair written at task creation. Never hide an approval,
 // search hit, truncated notice or an attachment based on its role alone.
 fn setup_pair(first:&Message,second:&Message)->bool {
     [first,second].iter().all(|m|m.role=="system" && m.offset==0 && !m.capture_truncated
-        && m.omitted_size.is_none() && m.matched.is_none() && m.attachments.is_empty()
+        && m.omitted_size.is_none() && m.matched.is_none() && m.screenshot.is_none() && m.source.is_none() && m.attachments.is_empty()
         && !m.unverified_attachments && m.preview_links.is_empty() && m.turn_id.is_none()
         && m.text_length==m.text.encode_utf16().count()
         && m.display_text.as_ref().is_none_or(|display|display==&m.text))
@@ -705,37 +705,22 @@ impl OrdinaryStartupView {
         .detach();
         cx.notify();
     }
+    pub(super) fn has_starter_pair(&self) -> bool {
+        if self.before.is_some() || self.at_search_hit || self.selected.is_none() {
+            return false;
+        }
+        let [first, second, ..] = self.messages.as_slice() else { return false };
+        setup_pair(first, second) && [first, second].iter().all(|m|
+            !self.active_message_reader(m) && self.loaded_match_banner(m).is_none())
+    }
+
     pub(super) fn transcript_row(&self,index:usize,cx:&mut Context<Self>)->AnyElement {
         let Some(message)=self.messages.get(index) else {return div().into_any_element();};
-        let normal=|| div().w_full().pb_2();
-        if index<2 && self.before.is_none() && !self.at_search_hit {
-            if let [first,second,..]=self.messages.as_slice() {
-                if setup_pair(first,second) && [first,second].iter().all(|m|
-                    !self.active_message_reader(m) && self.loaded_match_banner(m).is_none()) {
-                    if index==1 {return div().h(px(1.)).into_any_element();}
-                    if let Some(owner)=self.selected.clone() {
-                        let key=(owner,first.id.clone());
-                        let open=self.setup_open.as_ref()==Some(&key);
-                        let mut row=normal().flex().flex_col().items_start().gap_1()
-                            .child(Button::new("ordinary.chat.setup").ghost().compact()
-                                .icon(if open {ShellIcon::ChevronDown}else{ShellIcon::ChevronRight})
-                                .label("Chat setup")
-                                .accessibility_label(if open {"Hide chat setup"} else {"Show chat setup"})
-                                .on_activate(false,cx.listener(move|v,_,_,cx|{
-                                    if v.selected.as_ref()!=Some(&key.0) || v.messages.first().is_none_or(|m|m.id!=key.1) {return;}
-                                    v.setup_open=(!open).then(||key.clone());
-                                    v.history_viewport.state.remeasure_items(0..v.messages.len().min(2));
-                                    cx.notify();
-                                })));
-                        if open {
-                            row=row.child(self.render_saved_message(first,self.busy(),cx))
-                                .child(self.render_saved_message(second,self.busy(),cx));
-                        }
-                        return row.into_any_element();
-                    }
-                }
-            }
+        // Keep the virtual list aligned with saved indices and reading positions.
+        if index < 2 && self.has_starter_pair() {
+            return div().h(px(1.)).into_any_element();
         }
+        let normal=|| div().w_full().pb_2();
         let mut row=normal().flex().flex_col();
         if index+1==self.messages.len() && self.activity_in_history() {
             row=row.children(self.transcript_activity(cx));
@@ -1013,4 +998,27 @@ fn oversized_saved_history_placeholder_is_not_content() {
     })).unwrap();
     assert!(user.recall_text().is_none());
     assert!(user.recall_candidate_units().is_none());
+}
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn starter_pair_keeps_user_text_and_actionable_messages() {
+    let message = |text: &str| -> Message {
+        serde_json::from_value(serde_json::json!({
+            "id":"fixture", "role":"system", "text":text, "revision":"one",
+            "textLength":text.encode_utf16().count(), "offset":0
+        })).unwrap()
+    };
+    let first = message("Muse chat started. Send a request to connect with your selected approval access. Planning is optional; execution access is set in your connection settings.");
+    let mut plan = message("Review the request and local project. Describe the intended change, then approve this plan before accepting work.");
+    assert!(setup_pair(&first, &plan));
+    assert!(!setup_pair(&first, &message("Approval required")));
+    plan.matched = Some((0, "plan".into()));
+    assert!(!setup_pair(&first, &plan));
+    plan.matched = None;
+    plan.role = "user".into();
+    assert!(!setup_pair(&first, &plan));
+    plan.role = "system".into();
+    plan.unverified_attachments = true;
+    assert!(!setup_pair(&first, &plan));
 }

@@ -354,7 +354,7 @@ pub(crate) struct OrdinaryStartupView {
     tool_activity:tool_activity::Pane,
     run_report:saved_run_report::State,
     saved_commands:saved_commands::Pane,
-    setup_open: Option<(Selection,String)>,
+    focus_new_chat: Option<Selection>,
     history_viewport: history_viewport::HistoryViewport,
     prompt_rail:saved_history::prompt_timeline::Rail,
     before: Option<String>,
@@ -504,7 +504,7 @@ impl OrdinaryStartupView {
             profile_activity: Default::default(),
             messages: Vec::new(),
             saved_context:None,usage_details:None,tool_activity:Default::default(),run_report:Default::default(),saved_commands:Default::default(),
-            setup_open: None,
+            focus_new_chat: None,
             history_viewport: history_viewport::HistoryViewport::new(),
             before: None,
             after: None,
@@ -1319,8 +1319,8 @@ impl OrdinaryStartupView {
             .gap_2()
             .p_3()
             .children((!settings_page).then_some(tabs))
-            .children((!(switching_chat && self.status == "Updating the saved workspace…")
-                && !matches!(self.status.as_str(), "Saved workspace" | "Saved messages" | "No saved messages in this chat." | "Saved workspace updated.")).then(||
+            .children((!matches!(self.status.as_str(), "Loading saved chats…" | "Loading saved messages…"
+                | "Updating the saved workspace…" | "Saved workspace" | "Saved messages" | "No saved messages in this chat." | "Saved workspace updated.")).then(||
                 div()
                     .text_color(cx.theme().muted_foreground)
                     .id("ordinary.code.status")
@@ -1481,8 +1481,12 @@ impl OrdinaryStartupView {
                             .child(selected.title.clone()),
                     );
                 }
+                let starter_only = self.messages.len() == 2 && self.has_starter_pair();
+                let empty_chat = self.selected.is_some() && self.before.is_none()
+                    && self.after.is_none() && !self.at_search_hit
+                    && (starter_only || (self.messages.is_empty() && self.status == "No saved messages in this chat."));
                 let following=self.history_viewport.state.is_following_tail();
-                let show_follow=!self.messages.is_empty() && !self.at_search_hit && self.after.is_none()
+                let show_follow=!empty_chat && !self.messages.is_empty() && !self.at_search_hit && self.after.is_none()
                     && (!following || self.chat_tools_expanded);
                 let owner=self.selected.clone();
                 let follow=Button::new("ordinary.history.follow").ghost().compact()
@@ -1524,14 +1528,23 @@ impl OrdinaryStartupView {
                     );
                 }
                 let weak=cx.entity().downgrade();
-                let empty_chat = self.messages.is_empty() && self.selected.is_some() && !busy
-                    && self.before.is_none() && self.after.is_none() && !self.at_search_hit
-                    && self.status == "No saved messages in this chat.";
-                if empty_chat {
-                    history = history.child(div().flex_1().flex().items_center().justify_center()
-                        .child(div().text_size(px(26.)).font_weight(FontWeight::MEDIUM)
+                let ready = self.composer.preview_ready(&self.selected);
+                let start = empty_chat && ready && !self.chat_tools_expanded && !self.chat_find_open()
+                    && !self.local_cli.connected_muse() && !self.local_cli.preview_blocked()
+                    && !self.composer.speech_recording() && !self.composer.reviewing_close()
+                    && window.viewport_size().height >= px(520.);
+                if ready && !busy && self.focus_new_chat.take().is_some_and(|owner| self.selected.as_ref() == Some(&owner))
+                    && !self.chat_find_open() && !self.chat_tools_expanded && window.is_window_active()
+                    && (window.focused(cx).is_none() || self.keyboard.sidebar.contains_focused(window,cx)
+                        || self.keyboard.history.contains_focused(window,cx))
+                {
+                    if let Some(input) = self.composer.focus_input(cx) { input.focus(window, cx); }
+                }
+                if start {
+                    history = history.child(div().flex_1().flex().items_end().justify_center().pb_4()
+                        .child(div().text_size(px(26.)).text_center().font_weight(FontWeight::MEDIUM)
                             .child("What would you like to build?")));
-                } else {
+                } else if !empty_chat {
                 history=history.child(div().flex().flex_1().min_h(px(64.))
                     .child(div().min_w_0().flex_1().h_full().child(
                     list(self.history_viewport.state.clone(),move|index,_,cx|{
@@ -1546,7 +1559,8 @@ impl OrdinaryStartupView {
                 }
                 let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if self.appearance.wide(){1080.}else{800.}))
                     .flex().flex_col().child(history).children(self.chat_dispatch(window, cx)).children((!self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.restricted_response_preview(cx))
-                    .child(self.render_composer(busy,window,cx));
+                    .child(self.render_composer(busy,window,cx))
+                    .children(start.then(||div().flex_1().min_h_0()));
                 let docked_summary=compact && self.summary_visible() && workspace_width>=px(912.);
                 let room=workspace_width-if docked_summary{px(296.)}else{px(0.)};
                 let timeline=if focused || room<px(620.) {None} else {self.prompt_timeline(window,cx)};

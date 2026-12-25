@@ -183,8 +183,7 @@ impl OrdinaryStartupView {
                     div()
                         .id("personal.meta.history.loading")
                         .role(Role::Status)
-                        .aria_label(status)
-                        .child(status),
+                        .aria_label(status),
                 ),
             );
         }

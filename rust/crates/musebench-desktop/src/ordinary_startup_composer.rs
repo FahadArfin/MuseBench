@@ -102,7 +102,7 @@ impl Composer {
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(2, 6)
-                .placeholder("Write a message or type / for commands…")
+                .placeholder("Ask Muse or type / for commands…")
         });
         let change = cx.subscribe_in(&input, window, |this, input, event, w, cx| {
             if matches!(event, InputEvent::Change){this.prompt_changed(&input,w,cx);}else if matches!(event,InputEvent::Blur){this.dismiss_prompt_hint(&input);}

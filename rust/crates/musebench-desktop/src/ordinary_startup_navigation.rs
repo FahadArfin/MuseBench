@@ -383,7 +383,7 @@ impl OrdinaryStartupView {
         self.reports=Default::default();
         if self.selected!=sidebar.active {
             self.prompt_rail.reset();
-            self.setup_open=None;
+            self.focus_new_chat = None;
             self.collapse_inline_activity();
         }
         self.select_chat_cli(sidebar.active.as_ref());
@@ -681,6 +681,7 @@ impl OrdinaryStartupView {
                                 }
                             }
                             Action::CreateChat(_,text,_)=>{
+                                this.focus_new_chat = this.selected.clone();
                                 if !text.is_empty() && this.navigation.request.read(cx).value().trim()==text {
                                     this.navigation.request.update(cx,|v,cx|v.set_value("",window,cx));
                                 }
