@@ -58,6 +58,7 @@ pub(super) struct Composer {
     _change: Subscription,
     keys: InputKeys,
     interrupted: Option<SelectionSnapshot>,
+    effort_picker: Option<EffortPicker>,
     selection_scope: std::rc::Rc<()>,
     #[cfg(feature = "standalone")]
     retry_request: Option<std::rc::Rc<()>>,
@@ -135,6 +136,7 @@ impl Composer {
             _change: change,
             keys,
             interrupted: None,
+            effort_picker: None,
             selection_scope: std::rc::Rc::new(()),
             #[cfg(feature = "standalone")]
             retry_request: None,

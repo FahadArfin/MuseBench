@@ -107,7 +107,14 @@ impl OrdinaryStartupView {
         Some(
             Button::new("voice.conversation")
                 .ghost()
-                .label("Voice chat")
+                .w(px(32.)).h(px(32.)).px(px(0.)).rounded_full()
+                .bg(cx.theme().muted)
+                .accessibility_label("Start voice chat")
+                .child(div().flex().items_center().gap(px(2.)).children(
+                    [6., 13., 18., 10., 6.].into_iter().map(|height|
+                        div().w(px(2.)).h(px(height)).rounded_full().bg(cx.theme().foreground)
+                    )
+                ))
                 .tooltip("Start a separate Muse Voice call")
                 .on_activate(
                     locked,

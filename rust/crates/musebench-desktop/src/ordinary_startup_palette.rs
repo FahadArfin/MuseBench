@@ -146,7 +146,8 @@ fn matches_query(label: &str, query: &str) -> bool {
     let label = label.to_lowercase();
     query
         .split_whitespace()
-        .all(|word| label.contains(&word.to_lowercase()))
+        .all(|word| label.contains(&word.to_lowercase())
+            || (word.eq_ignore_ascii_case("find") && label.starts_with("search chats ")))
 }
 
 const PALETTE_PAGE: usize = 8;
