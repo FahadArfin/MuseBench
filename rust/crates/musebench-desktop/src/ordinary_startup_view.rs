@@ -1050,9 +1050,11 @@ impl OrdinaryStartupView {
         #[cfg(feature="standalone")]
         let show_sidebar = show_sidebar && !(self.section == Section::Personal && self.personal_browser.browser_focus);
         let rail = show_sidebar && !compatibility;
+        // Saving a chat selection locks navigation, but isn't a request to show workspace tools.
+        let switching_chat = !compatibility && self.section == Section::Code && self.navigation.switching_chat;
         let welcome = !compatibility && self.section == Section::Code
             && (self.selected.is_none() || self.welcome_open)
-            && !self.chat_focus_navigation_open() && !self.navigation.recent_open()
+            && (switching_chat || (!self.chat_focus_navigation_open() && !self.navigation.recent_open()))
             && !self.chat_focus_active() && !self.chat_find_open();
         let sidebar_width = if width < px(840.) { px(212.) } else { px(276.) };
         let workspace_width = if show_sidebar { width - sidebar_width } else { width };
@@ -1163,7 +1165,7 @@ impl OrdinaryStartupView {
         let focused = self.chat_focus_active();
         let compact = self.section == Section::Code && !welcome && !focused && !compatibility
             && self.selected.as_ref().is_some_and(|s| s.task_id.is_some())
-            && !self.chat_focus_navigation_open() && !self.navigation.recent_open();
+            && (switching_chat || (!self.chat_focus_navigation_open() && !self.navigation.recent_open()));
         let chat_header = compact && rail;
         let tools_button = |expanded: bool, cx: &mut Context<Self>| {
             let label = if expanded { "Hide options" } else { "Chat options" };
@@ -1317,7 +1319,8 @@ impl OrdinaryStartupView {
             .gap_2()
             .p_3()
             .children((!settings_page).then_some(tabs))
-            .children((!matches!(self.status.as_str(), "Saved workspace" | "Saved messages" | "No saved messages in this chat." | "Saved workspace updated.")).then(||
+            .children((!(switching_chat && self.status == "Updating the saved workspace…")
+                && !matches!(self.status.as_str(), "Saved workspace" | "Saved messages" | "No saved messages in this chat." | "Saved workspace updated.")).then(||
                 div()
                     .text_color(cx.theme().muted_foreground)
                     .id("ordinary.code.status")
@@ -1374,7 +1377,7 @@ impl OrdinaryStartupView {
             Section::Code if self.workspace_tools_open() => content=content.child(self.render_workspace_tools(cx)),
             Section::Code if self.context_review_open() => content=content.child(self.render_context_review(window,cx)),
             Section::Code if !compatibility && self.chat_library.is_open()
-                && !self.navigation.reviewing_navigation() && self.navigation_owners().is_empty() => {
+                && (switching_chat || !self.navigation.reviewing_navigation()) && self.navigation_owners().is_empty() => {
                 content = content.child(div().id("ordinary.chat-library.page")
                     .track_focus(&crate::accessibility::tab_target(&self.keyboard.tools, true)).flex_1().min_h_0().overflow_y_scroll()
                     .child(div().flex().justify_center().px_3().py_4()
@@ -1409,7 +1412,7 @@ impl OrdinaryStartupView {
                 let tools = if compact && !rail {
                     tools.child(tools_button(self.chat_tools_expanded, cx))
                 } else { tools };
-                let tools = if focused || (compact && !self.chat_tools_expanded) {
+                let tools = if focused || switching_chat || (compact && !self.chat_tools_expanded) {
                     // Keep turn status, stop actions, live approvals and background requests reachable.
                     #[cfg(feature="standalone")]
                     let tools = if self.session_browser_retained() {

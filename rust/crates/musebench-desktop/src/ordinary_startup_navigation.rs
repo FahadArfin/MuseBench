@@ -185,6 +185,7 @@ pub(super) struct Navigation {
     _watch: Vec<Subscription>,
     pub(super) linked: chat_relations::LinkedChat,
     pub writing: bool,
+    pub(super) switching_chat: bool,
     unknown: bool,
     failed_commits: Vec<FailedCommit>,
     worktrees:Vec<Arc<SavedWorktreeChoice>>,
@@ -309,6 +310,7 @@ impl Navigation {
             _watch: watch,
             linked: Default::default(),
             writing: false,
+            switching_chat: false,
             unknown: false,
             failed_commits: Vec::new(),
             worktrees:Vec::new(),checkout_notices:Vec::new(),worktree_picker:None,task_roots:TaskRoots::default(),git_open:false,git_branch,git_base,git_review:None,archive_review:None,restore_review:None,setup:SetupView::default(),
@@ -445,6 +447,10 @@ impl OrdinaryStartupView {
         let defaults = self.appearance.review.as_ref().map(|r| r.value.chat_defaults.clone()).unwrap_or_default();
         self.loading = true;
         self.navigation.writing = true;
+        self.navigation.switching_chat = switching || matches!(&action, Action::SearchOpen(_));
+        if self.navigation.switching_chat {
+            self.chat_tools_expanded = false;
+        }
         self.status = "Updating the saved workspace…".into();
         let read = cx.background_executor().spawn(async move {
             let p = previous.as_ref().map(|o| o.project_id.as_str());
@@ -562,6 +568,7 @@ impl OrdinaryStartupView {
                     cx.notify();return;
                 }
                 this.loading=false;this.navigation.writing=false;
+                this.navigation.switching_chat=false;
                 let result = match (&action, result) {
                     (Action::RetryBrowse(target), Ok(sidebar)) if !retry_browse_confirmed(target, sidebar.active.as_ref()) => Err(ColdComposerError::Unknown),
                     (Action::Organize(_), Ok(sidebar)) if reordering
