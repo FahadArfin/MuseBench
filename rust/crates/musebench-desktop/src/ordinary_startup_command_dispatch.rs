@@ -256,7 +256,7 @@ impl OrdinaryStartupView {
             "mention" => self.composer.files.show_search(&args, w, cx),
             "sketch" => self.composer.media.show_attachments(),
             "voice" => self.show_draft_voice(w, cx),
-            "project" => { self.navigate_local_section(Section::Projects, w, cx); }
+            "project" => { self.show_sidebar_projects(w, cx); }
             "tasks" => {self.open_project_overview(owner.project_id,w,cx);}
             "imports" => {self.navigate_local_section(Section::Imports,w,cx);}
             "home" => {self.navigate_local_section(Section::Home,w,cx);}

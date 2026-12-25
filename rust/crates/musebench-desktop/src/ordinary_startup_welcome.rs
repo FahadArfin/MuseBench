@@ -227,7 +227,7 @@ impl OrdinaryStartupView {
                     busy,
                     cx.listener(|view, _, w, cx| {
                         if view.welcome_action_ready(w, cx)
-                            && view.navigate_local_section(Section::Projects, w, cx)
+                            && view.show_sidebar_projects(w, cx)
                         {
                             view.destinations.welcome.open = false;
                             view.welcome_open = true;

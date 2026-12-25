@@ -104,7 +104,7 @@ impl OrdinaryStartupView {
             || self.selected.is_none() || self.selected!=self.saved.sidebar.active || self.navigation.copy_review.is_some()){return;}
         let section=self.section;
         if self.busy() || self.closing || self.navigation.unknown || self.navigation.writing
-            || !matches!(section,Section::Code|Section::Home|Section::Projects)
+            || !matches!(section,Section::Code|Section::Home)
             || context && (section!=Section::Code || self.navigation.form!=Form::Project)
             || shortcuts::native_composition() {return;}
         if !context && (!self.navigation_owners().is_empty() || self.temporary_chat.busy()

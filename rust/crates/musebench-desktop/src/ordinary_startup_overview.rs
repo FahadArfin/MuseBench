@@ -256,7 +256,7 @@ impl OrdinaryStartupView {
         let mut panel=div().w_full().max_w(px(830.)).min_w_0().flex().flex_col().gap_4()
             .child(div().flex().items_center().justify_between()
                 .child(Button::new("ordinary.overview.projects").ghost().icon(ShellIcon::ChevronLeft).label("All projects")
-                    .on_activate(self.busy(),cx.listener(|v,_,w,cx|{v.navigate_local_section(Section::Projects,w,cx);})))
+                    .on_activate(self.busy(),cx.listener(|v,_,w,cx|{v.show_sidebar_projects(w,cx);})))
                 .child(Button::new("ordinary.overview.refresh").ghost().icon(ShellIcon::RefreshCw)
                     .tooltip("Refresh project").accessibility_label("Refresh overview")
                     .on_activate(busy,cx.listener(move |v,_,_,cx|{

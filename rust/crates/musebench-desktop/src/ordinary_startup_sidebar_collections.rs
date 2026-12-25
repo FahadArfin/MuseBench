@@ -247,7 +247,7 @@ impl OrdinaryStartupView {
                 Button::new(SharedString::from(format!("ordinary.project.expand.{id}")))
                     .ghost().w(px(24.)).h(px(28.)).px(px(0.))
                     .accessibility_label(format!("{} chats in {}", if open { "Collapse" } else { "Expand" }, project.name))
-                    .child(Icon::new(if open { ShellIcon::ChevronDown } else { ShellIcon::ChevronRight })
+                    .child(Icon::new(if open { ShellIcon::FolderOpen } else { ShellIcon::Folder })
                         .size(px(14.)).text_color(cx.theme().muted_foreground))
                     .on_activate(
                         false,
@@ -276,10 +276,7 @@ impl OrdinaryStartupView {
         ] {
             let active = self.saved.sidebar.collections.shows(&section);
             let destination = section.clone();
-            let content = div().w_full().min_w_0().flex().items_center().gap_2()
-                .child(Icon::new(if active { ShellIcon::ChevronDown } else { ShellIcon::ChevronRight })
-                    .size(px(14.)).flex_none().text_color(cx.theme().muted_foreground))
-                .child(div().text_size(px(13.)).text_color(cx.theme().muted_foreground).child(name));
+            let content = workspace_rail::section_label(name, active, cx);
             let toggle = Button::new(id).ghost().w_full().h(px(30.)).px_2()
                     .accessibility_label(format!("{} {name}", if active { "Collapse" } else { "Expand" }))
                     .child(content)

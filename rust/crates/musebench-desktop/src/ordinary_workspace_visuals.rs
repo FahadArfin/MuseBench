@@ -33,7 +33,6 @@ enum Stage {
     NarrowHome,
     Account,
     Search,
-    Projects,
     Work,
     Spaces,
     Sites,
@@ -93,7 +92,6 @@ fn ready(v: &OrdinaryStartupView, w: &Window, cx: &App, stage: Stage) -> bool {
             && !v.navigation.reviewing_navigation() && draft.is_empty(),
         Stage::Search => v.section == Section::Code && v.chat_library.is_open(),
         Stage::Account => v.section == Section::Code && v.account_open,
-        Stage::Projects => v.section == Section::Projects && w.viewport_size().width >= px(1000.),
         Stage::NarrowHome => v.section == Section::Code && v.welcome_open
             && !v.navigation.reviewing_navigation() && draft.is_empty()
             && w.viewport_size().width <= px(820.),
@@ -585,7 +583,6 @@ pub(crate) fn run() {
                             // cloud actions, provider calls or sharing controls are activated.
                             for (section, name, stage) in [
                                 (Section::Home, "code-home.jpg", Stage::CodeDirectory),
-                                (Section::Projects, "projects.jpg", Stage::Projects),
                                 (Section::Imports, "imports.jpg", Stage::Imports),
                                 (Section::Work, "work.jpg", Stage::Work),
                                 (Section::Spaces, "spaces.jpg", Stage::Spaces),

@@ -210,7 +210,7 @@ pub(super) fn foreground_workspace_focus(window: &Window) -> bool {
 impl OrdinaryStartupView {
     pub(super) fn native_section_focus_label(&self) -> Option<&'static str> {
         match self.section {
-            Section::Home | Section::Projects => Some("Code directory"),
+            Section::Home => Some("Code directory"),
             Section::Overview => Some("Project overview"),
             Section::RunOptions => Some("Run options"),
             Section::Work => Some("Work library and editor"),
@@ -443,9 +443,9 @@ impl OrdinaryStartupView {
             }
             "n" if self.section == Section::Code && self.selected.is_none()
                 && self.saved.inputs.worker().is_none() => {
-                if self.navigation.reviewing_navigation() || self.chat_library.is_open()
-                    || self.navigation.recent_open() || self.chat_find_open()
+                if self.navigation.reviewing_navigation() || self.navigation.recent_open() || self.chat_find_open()
                     || !self.allow_native_navigation(window,cx) { return true; }
+                self.chat_library.dismiss();
                 self.chat_focus = false;
                 self.welcome_open = true;
                 self.navigation.request.read(cx).focus_handle(cx).focus(window,cx);
@@ -454,6 +454,7 @@ impl OrdinaryStartupView {
                 if !self.allow_native_navigation(window, cx) {
                     return true;
                 }
+                self.chat_library.dismiss();
                 self.chat_focus = false;
                 self.navigation.show_new_chat(window, cx);
             }

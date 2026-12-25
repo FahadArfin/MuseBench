@@ -255,7 +255,6 @@ impl WorkspaceStart {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Section {
     Home,
-    Projects,
     Overview,
     Imports,
     RunOptions,
@@ -486,7 +485,7 @@ impl OrdinaryStartupView {
             palette_usage: Default::default(),
             keyboard: shortcuts::WorkspaceKeyboard::new(window,cx),
             visits: visits::History::default(),
-            destinations: destinations::Directory::new(window, cx),
+            destinations: destinations::Directory::new(),
             overview: Default::default(),
             gallery: Default::default(),
             prompt_rail:saved_history::prompt_timeline::Rail::new(cx),
@@ -703,7 +702,7 @@ impl OrdinaryStartupView {
             Section::Sites => Some(ToolGroup::Sites),
             Section::Spaces => Some(ToolGroup::Spaces),
             Section::Workflows=>Some(ToolGroup::Workflows),
-            Section::Code | Section::Home | Section::Projects | Section::Overview | Section::Imports | Section::RunOptions | Section::PromptShelf | Section::Goal | Section::Guidance | Section::Personal | Section::Profile => None,
+            Section::Code | Section::Home | Section::Overview | Section::Imports | Section::RunOptions | Section::PromptShelf | Section::Goal | Section::Guidance | Section::Personal | Section::Profile => None,
         };
         self.open_group(group, window, cx);
     }
@@ -1041,7 +1040,7 @@ impl OrdinaryStartupView {
         let compatibility = self.saved.inputs.worker().is_some();
         if !compatibility {
             match self.section {
-                Section::Code | Section::Projects | Section::Home | Section::Overview => self.personal_product=false,
+                Section::Code | Section::Home | Section::Overview => self.personal_product=false,
                 Section::Personal | Section::Work | Section::Finance => self.personal_product=true,
                 _ => {}
             }
@@ -1094,16 +1093,18 @@ impl OrdinaryStartupView {
         let collapsed = self.projects_collapsed;
         let projects = Button::new("ordinary.native.projects.heading").ghost().w_full().h(px(30.)).px_2()
             .accessibility_label(if collapsed { "Expand Projects" } else { "Collapse Projects" })
-            .child(div().w_full().flex().items_center().gap_2().text_color(cx.theme().muted_foreground)
-                .child(gpui_kit::component::Icon::new(if collapsed {ShellIcon::ChevronRight} else {ShellIcon::ChevronDown}).size(px(14.)))
-                .child(div().text_size(px(13.)).child("Projects")))
+            .child(workspace_rail::section_label("Projects", !collapsed, cx))
             .on_activate(false,cx.listener(|v,_,_,cx|{v.projects_collapsed = !v.projects_collapsed;cx.notify();}));
-        let all = Button::new("ordinary.sidebar.projects").ghost().icon(ShellIcon::FolderOpen)
-            .w(px(28.)).h(px(28.)).accessibility_label("Open projects").tooltip("Open projects")
-            .on_activate(busy,cx.listener(|v,_,w,cx|{v.navigate_local_section(Section::Projects,w,cx);}));
+        let create = Button::new("ordinary.sidebar.create-project").ghost().icon(ShellIcon::Plus)
+            .w(px(28.)).h(px(28.)).accessibility_label("Create project").tooltip("Create project")
+            .on_activate(busy || self.navigation.reviewing_navigation(), cx.listener(|v,_,w,cx|{
+                if v.show_sidebar_projects(w,cx) {
+                    v.navigation.show_new_project(w,cx);
+                }
+            }));
         sidebar=sidebar.child(div().flex().items_center().gap_1()
             .child(div().flex_1().min_w_0().child(projects))
-            .child(frame.button(all,"ordinary.sidebar.projects","Show Projects".into(),busy,self.section==Section::Projects)));
+            .child(create));
         if !collapsed {
         sidebar=self.project_page_controls(sidebar,self.chat_selection_busy(),cx);
         for project in &self.saved.sidebar.projects {
@@ -1122,7 +1123,7 @@ impl OrdinaryStartupView {
                     .ghost().w_full().px_1().h(px(32.))
                     .selected(if self.section == Section::Overview { self.overview.project == id }
                         else { !welcome && self.selected.as_ref().is_some_and(|s| s.project_id == id) })
-                    .accessibility_label(label).child(workspace_rail::row(ShellIcon::Folder, project.name.clone()))
+                    .accessibility_label(label).justify_start().child(div().min_w_0().truncate().child(project.name.clone()))
                     .on_activate(
                         selection_busy,
                         cx.listener(move |this, _, window, cx| {
@@ -1336,7 +1337,7 @@ impl OrdinaryStartupView {
         };
         match self.section {
             Section::Home if !compatibility => content=content.child(self.render_welcome(window,cx).into_any_element()),
-            Section::Home | Section::Projects => content = content.child(wrap_native_section(self.render_code_directory(cx).into_any_element())),
+            Section::Home => content = content.child(wrap_native_section(self.render_code_directory(cx).into_any_element())),
             Section::Overview => content = content.child(wrap_native_section(self.render_project_overview(cx).into_any_element())),
             Section::Imports if self.import_review.open() => content = content.child(self.render_import_review(cx)),
             Section::Imports => content = content.child(self.render_imports(window, cx)),

@@ -51,7 +51,7 @@ impl Action {
             Self::PreviewCsv | Self::Go(Section::Finance) => ShellIcon::ChartNoAxesCombined,
             Self::ReviewChatZip | Self::ReviewChatShare | Self::ReviewChatDataset
                 | Self::ReviewQueue | Self::ReviewCheckpoints | Self::Shortcut(_) => ShellIcon::MessageSquare,
-            Self::InspectWorktrees | Self::ProjectOverview | Self::Go(Section::Projects) => ShellIcon::Folder,
+            Self::InspectWorktrees | Self::ProjectOverview => ShellIcon::Folder,
             Self::ReviewProjectChecks | Self::ReviewCheckOutputs => ShellIcon::Terminal,
             Self::RunOptions | Self::Go(Section::Appearance) => ShellIcon::SlidersHorizontal,
             Self::EditGoal | Self::ReviewProjectLessons | Self::ImportWorkProject => ShellIcon::PencilLine,
@@ -131,7 +131,6 @@ impl Usage {
                 Action::Shortcut("ctrl-k")=>1,
                 Action::Shortcut("ctrl-f")=>2,
                 Action::ProjectOverview=>3,
-                Action::Go(Section::Projects)=>4,
                 Action::Go(Section::Appearance)=>5,
                 Action::Go(Section::Work | Section::Code | Section::Personal)=>6,
                 Action::RunOptions | Action::Shortcut(_)=>7,
@@ -245,7 +244,6 @@ impl OrdinaryStartupView {
         for (section, label) in [
             (Section::Code, "Code workspace"),
             (Section::Home, "Code home   Alt+Home"),
-            (Section::Projects, "Browse projects"),
             (Section::Imports, "Import chat history · Imported chats"),
             (Section::Appearance, "Settings   Ctrl+,"),
             (Section::Work, "Work library"),

@@ -1,6 +1,13 @@
 use super::*;
 use gpui_kit::component::Icon;
 
+pub(super) fn section_label(name: &'static str, expanded: bool, cx: &App) -> Div {
+    div().w_full().text_size(px(13.))
+        .font_weight(if expanded { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
+        .text_color(if expanded { cx.theme().foreground } else { cx.theme().muted_foreground })
+        .child(name)
+}
+
 pub(super) fn row(icon: ShellIcon, name: impl Into<SharedString>) -> Div {
     div()
         .w_full()
@@ -79,7 +86,7 @@ impl OrdinaryStartupView {
         if !self.navigate_local_section(target,w,cx) {return;}
         if !same {
             match previous {
-                Section::Code | Section::Home | Section::Projects => self.code_return=previous,
+                Section::Code | Section::Home => self.code_return=previous,
                 Section::Personal => self.muse_return=previous,
                 Section::Finance | Section::Sites | Section::Spaces | Section::Work => {
                     if self.personal_product { self.muse_return=previous; }
@@ -139,7 +146,7 @@ impl OrdinaryStartupView {
                     if ai {
                         let previous = v.section;
                         if v.personal_switch_blocked() || shortcuts::native_composition() || v.navigation.outcome_unknown() || v.saved.inputs.worker().is_some() || !v.navigate_local_section(Section::Personal,w,cx) {return;}
-                        if !v.personal_product && matches!(previous, Section::Code | Section::Home | Section::Projects | Section::Sites | Section::Spaces) { v.code_return = previous; }
+                        if !v.personal_product && matches!(previous, Section::Code | Section::Home | Section::Sites | Section::Spaces) { v.code_return = previous; }
                         v.personal_product = true;
                         v.account_open = false;
                         v.chat_focus = false;
@@ -263,6 +270,9 @@ impl OrdinaryStartupView {
                 cx.listener(|v, _, w, cx| {
                     if v.navigation.reviewing_navigation() && !v.navigation.creation_open() { return; }
                     if v.navigate_local_section(Section::Code, w, cx) && v.navigation.leave_creation(w,cx) {
+                        v.chat_library.dismiss();
+                        if v.chat_library.is_open() { return; }
+                        v.chat_focus = false;
                         v.welcome_open = true;
                         v.navigation.request.read(cx).focus_handle(cx).focus(w,cx);
                         v.account_open = false;
@@ -293,7 +303,8 @@ impl OrdinaryStartupView {
         );
         let expanded = self.code_workspace_expanded;
         let mut nav = div().w_full().flex().flex_col().gap(px(1.)).child(actions)
-            .child(item("ordinary.code.workspace", if expanded { ShellIcon::ChevronDown } else { ShellIcon::ChevronRight }, "Workspace")
+            .child(Button::new("ordinary.code.workspace").ghost().w_full().h(px(30.)).px_2()
+                .child(section_label("Workspace", expanded, cx))
                 .toggled(expanded).accessibility_label(if expanded { "Collapse workspace" } else { "Expand workspace" })
                 .on_activate(false,cx.listener(|v,_,_,cx| {
                     v.code_workspace_expanded = !v.code_workspace_expanded;
