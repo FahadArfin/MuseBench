@@ -333,7 +333,7 @@ fn handshake(secret: &VoiceSecret) -> String {
 }
 
 impl OrdinaryProfile {
-    pub fn stream_voice(&self, hwnd: isize, control: &LiveVoice) -> Result<String> {
+    pub fn stream_voice(self:&std::sync::Arc<Self>, hwnd: isize, control: &LiveVoice) -> Result<String> {
         let active = || voice_foreground(hwnd, &control.cancel);
         if !active() {
             return Err(CANCEL);
@@ -348,8 +348,9 @@ impl OrdinaryProfile {
             .map_err(|_| NETWORK)?;
         let reservation = super::voice_budget::Reservation::new(self, super::voice_budget::Kind::Dictation, 601)?;
         let mut submitted_bytes = 0u64;
+        let mut clip = Zeroizing::new(Vec::new());
         let result = rt.block_on(async {
-            let mut work = std::pin::pin!(self.voice_socket(&secret, control, &active, &mut submitted_bytes));
+            let mut work = std::pin::pin!(self.voice_socket(&secret, control, &active, &mut submitted_bytes,&mut clip));
             let start = Instant::now();
             while active() && start.elapsed() < Duration::from_secs(630) {
                 if let Ok(result) =
@@ -364,6 +365,23 @@ impl OrdinaryProfile {
         // as a dropped connection can leave delivery uncertain.
         let seconds = submitted_bytes.div_ceil(48_000);
         reservation.settle(seconds)?;
+        drop(rt);
+        // One contiguous clip avoids split words at chunk boundaries. Replace
+        // the preview, never append a second copy of the same utterance.
+        if !active() {return Err(CANCEL);}
+        if clip.is_empty() || !control.finish.load(Ordering::Acquire) || self.voice_secret()?.key!=secret.key {return result;}
+        let roots=super::OrdinarySourceRoots::prepare(self.clone()).map_err(|_| STORE)?;
+        let Ok(batch)=super::voice_budget::Reservation::new(self,super::voice_budget::Kind::Dictation,seconds) else {return result};
+        let mut nonce=[0u8;16];
+        getrandom::fill(&mut nonce).map_err(|_| STORE)?;
+        let wav=super::muse_dictation::pcm_wav(&clip,24_000);
+        let response=super::work_transcription_http::submit_voice(&roots,self,&secret,&format!("voice-{:032x}",u128::from_be_bytes(nonce)),&wav,active);
+        batch.settle(seconds)?;
+        if !active(){return Err(CANCEL);}
+        if let Ok((_,turns))=response {
+            let words=turns.iter().filter_map(|t|t["text"].as_str()).map(str::trim).filter(|t|!t.is_empty()).collect::<Vec<_>>().join(" ");
+            if !words.is_empty(){return Ok(words);}
+        }
         result
     }
     async fn voice_socket(
@@ -372,6 +390,7 @@ impl OrdinaryProfile {
         control: &LiveVoice,
         active: &dyn Fn() -> bool,
         submitted_bytes: &mut u64,
+        clip:&mut Vec<u8>,
     ) -> Result<String> {
         use tokio::time::timeout;
         let mut socket = timeout(Duration::from_secs(12), async {
@@ -429,6 +448,7 @@ impl OrdinaryProfile {
                         }
                         finish =
                             speech.meter(&pcm, &mut *control.frame.lock().map_err(|_| NETWORK)?);
+                        clip.extend_from_slice(&pcm);
                         *submitted_bytes += pcm.len() as u64;
                         timeout(Duration::from_secs(2), socket.send(Message::binary(pcm)))
                             .await
@@ -443,7 +463,8 @@ impl OrdinaryProfile {
                             return Err(CANCEL);
                         }
                         if !tail.is_empty() && !control.paused.load(Ordering::Acquire) {
-                            *submitted_bytes += tail.len() as u64;
+                            clip.extend_from_slice(&tail);
+                        *submitted_bytes += tail.len() as u64;
                         timeout(Duration::from_secs(2), socket.send(Message::binary(tail)))
                                 .await
                                 .map_err(|_| NETWORK)?

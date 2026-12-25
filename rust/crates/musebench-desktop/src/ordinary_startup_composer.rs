@@ -104,7 +104,8 @@ impl Composer {
                 .auto_grow(2, 6)
                 .placeholder("Write a message or type / for commands…")
         });
-        let change = cx.subscribe_in(&input, window, |this, input, event, _, cx| {
+        let change = cx.subscribe_in(&input, window, |this, input, event, w, cx| {
+            if matches!(event, InputEvent::Change){this.prompt_changed(&input,w,cx);}else if matches!(event,InputEvent::Blur){this.dismiss_prompt_hint(&input);}
             if matches!(event, InputEvent::Change) {
                 let value = input.read(cx).value();
                 this.composer.commands.edited(&value);
@@ -1325,7 +1326,7 @@ impl OrdinaryStartupView {
         // snapshot for display decisions; callbacks still read the live field.
         let value = self.composer.input.read(cx).value();
         let dirty = self.composer.changed_mode() || value.as_ref() != self.composer.baseline.as_str();
-        let edge = if focused { cx.theme().muted_foreground.opacity(0.42) } else { cx.theme().border };
+        let edge = if focused { cx.theme().primary.opacity(0.64) } else { cx.theme().border };
         panel = panel.rounded(px(20.)).border_1().border_color(edge)
             .bg(cx.theme().muted).px_3().pt_3().pb_2().gap_1();
         let locked = busy || self.composer.busy() || composing || !editable || self.composer.close_review;
@@ -1406,7 +1407,7 @@ impl OrdinaryStartupView {
             .readonly(!editable || editing_busy)
             .disabled((editing_busy && !retaining) || self.composer.close_review);
         let show_commands = editable && !self.composer.close_review && !editing_busy && !composing;
-        let mut editor = self.composer.keys.container().relative().child(field);
+        let mut editor = self.composer.keys.container().relative().child(field).children(self.prompt_hint(&self.composer.input,cx));
         #[cfg(feature = "standalone")]
         {
             // GPUI's native context menu dispatches the input Paste action.

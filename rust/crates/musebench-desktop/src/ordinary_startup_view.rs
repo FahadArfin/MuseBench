@@ -1052,7 +1052,9 @@ impl OrdinaryStartupView {
             && (self.selected.is_none() || self.welcome_open)
             && (switching_chat || (!self.chat_focus_navigation_open() && !self.navigation.recent_open()))
             && !self.chat_focus_active() && !self.chat_find_open();
-        let sidebar_width = if width < px(840.) { px(212.) } else { px(276.) };
+        // Keep the conversation stable through intermediate window widths.
+        let sidebar_width = if compatibility {if width < px(840.) {px(212.)} else {px(276.)}}
+            else { (width * 0.225).clamp(px(212.),px(276.)) };
         let workspace_width = if show_sidebar { width - sidebar_width } else { width };
         let brand = if rail {
             let compact = sidebar_width < px(240.);
@@ -1545,13 +1547,21 @@ impl OrdinaryStartupView {
                 let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if self.appearance.wide(){1080.}else{800.}))
                     .flex().flex_col().child(history).children(self.chat_dispatch(window, cx)).children((!self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.restricted_response_preview(cx))
                     .child(self.render_composer(busy,window,cx));
-                let timeline=if focused {None} else {self.prompt_timeline(window,cx)};
-                let inset=if timeline.is_some(){px(34.)}else{px(0.)};
+                let docked_summary=compact && self.summary_visible() && workspace_width>=px(912.);
+                let room=workspace_width-if docked_summary{px(296.)}else{px(0.)};
+                let timeline=if focused || room<px(620.) {None} else {self.prompt_timeline(window,cx)};
+                let inset=if timeline.is_some(){px(36.)}else if room>=px(640.){px(16.)}else{px(4.)};
                 let chat=div().min_h_0().min_w_0().flex_1().flex().relative().px(inset).justify_center()
                     .child(conversation)
                     .children(timeline.map(|rail|div().absolute().left_0().top_0().bottom_0().flex().flex_col().justify_center().child(rail)));
                 let mut row = div().flex().relative().min_h_0().flex_1().child(chat);
                 if compact && self.summary_visible() {
+                    if !docked_summary {
+                        row=row.child(div().id("summary.backdrop").absolute().inset_0().occlude()
+                            .bg(rgba(0x0000003d)).on_click(cx.listener(|v,_,_,cx|{
+                                v.summary=None;cx.notify();
+                            })));
+                    }
                     row = row.child(self.summary_panel(workspace_width, cx));
                 }
                 content = content.child(row);

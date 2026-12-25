@@ -11,9 +11,13 @@ mod private_check {
 pub(in super::super) use private_check::SpeechCheck;
 
 include!("ordinary_live_voice.rs");
+include!("ordinary_prompt_completion.rs");
 include!("ordinary_conversation.rs");
 pub(super) struct VoicePane {
     live: Option<VoiceDraft>,
+    suggestion: Option<PromptSuggestion>,
+    autocomplete: bool,
+    agent_calls:bool,
     call:Option<CallPane>,
     setup: Option<VoiceSetup>,
     setup_notice: String,
@@ -45,7 +49,7 @@ impl VoicePane {
             }
         });
         Self {
-            live: None,call:None,
+            live: None,call:None,suggestion:None,autocomplete:false,agent_calls:false,
             setup: None,
             setup_notice: String::new(),
             review: None,
@@ -100,7 +104,7 @@ impl VoicePane {
         self.notice = "Unsaved words from an earlier recording are available for review.".into();
     }
     pub(super) fn reset(&mut self) {
-        self.live=None;self.call=None;
+        self.live=None;self.call=None;self.suggestion=None;
         self.generation = std::rc::Rc::new(());
         self.capture.take();
         self.review = None;
@@ -335,7 +339,7 @@ impl OrdinaryStartupView {
                 panel = panel.child(div().flex().flex_col().gap_2().py_3().border_t_1().border_color(cx.theme().border)
                     .child("Voice spending cap · per profile")
                     .child(format!("${:.4} estimated or reserved of ${}{}", status.committed_dollars, status.cap_dollars, warning))
-                    .child(div().text_sm().text_color(muted).child("Lifetime local estimate, including active and interrupted reservations. Rates: calls $0.02/minute; dictation $0.18/hour (rate version 2026-12). Separate from subscription usage and provider charges."))
+                    .child(div().text_sm().text_color(muted).child("Voice estimates include active reservations. Calls 2¢/min · ASR 0.3¢/min per pass. Suggestions use separate API credits."))
                     .child(div().flex().flex_wrap().gap_2().children([0u32, 5, 10, 25, 100].into_iter().map(|amount| {
                         Button::new(SharedString::from(format!("voice.budget.{amount}")))
                             .label(if amount == 0 { "Pause paid voice".to_string() } else { format!("${amount} cap") })

@@ -293,3 +293,5 @@ mod images {
     include!("work_image_http.rs");
 }
 pub(super) use images::submit_image;
+
+include!("muse_completion.rs");

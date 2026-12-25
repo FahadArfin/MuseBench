@@ -188,10 +188,9 @@ impl OrdinaryStartupView {
             .bg(cx.theme().background)
             .border_l_1()
             .border_color(cx.theme().border)
-            .pl_4()
-            .pr_1()
+            .px_4().pt_2().pb_3()
             .ml_2()
-            .w(px(264.).min(width - px(32.)))
+            .w(px(288.).min((width - px(32.)).max(px(0.))))
             .child(
                 div()
                     .flex()
@@ -214,8 +213,8 @@ impl OrdinaryStartupView {
                     ),
             )
             .child(body);
-        if width < px(890.) {
-            panel = panel.absolute().right_0().top_0().bottom_0().occlude();
+        if width < px(912.) {
+            panel = panel.absolute().right_0().top_0().bottom_0().shadow_lg().occlude();
         }
         panel
     }

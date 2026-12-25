@@ -2,6 +2,10 @@ use musebench_platform::ordinary_profile::{
     CallSettings, RealtimeCall, VoiceCallPreferences, headset_outputs, headset_test,
 };
 struct CallPane {
+    agent_attempt:Option<u64>,
+    next_request: Option<String>,
+    awaiting:bool,
+    command: Option<String>,
     owner: Option<Selection>,
     input: Entity<TextareaState>,
     revision: u64,
@@ -32,6 +36,7 @@ impl OrdinaryStartupView {
             return;
         }
         call.running = true;
+        call.control.agent.store(call.agent_attempt.is_some(),Order::Release);
         call.notice.clear();
         call.control.retain.store(call.retain, Order::Release);
         let cfg = call.config;
@@ -48,12 +53,14 @@ impl OrdinaryStartupView {
                     .timer(Duration::from_millis(200))
                     .await;
                 if !this
-                    .update_in(cx, |s, _, cx| {
+                    .update_in(cx, |s, w, cx| {
                         let current =
                             s.composer.voice.call.as_ref().is_some_and(|p| {
                                 p.running && VoiceArc::ptr_eq(&ticker, &p.control)
                             });
                         if current {
+                            #[cfg(feature="standalone")]
+                            s.poll_spoken_turn(&ticker,w,cx);
                             cx.notify();
                         }
                         current
@@ -101,10 +108,11 @@ impl OrdinaryStartupView {
             return None;
         }
         let target = input.clone();
+        let linked=self.agent_call_target().is_some();
         Some(
             Button::new("voice.conversation")
                 .ghost()
-                .w(px(32.)).h(px(32.)).px(px(0.)).rounded_full()
+                .w(px(36.)).h(px(36.)).p_0().rounded_full()
                 .bg(cx.theme().muted)
                 .accessibility_label("Start voice chat")
                 .child(div().flex().items_center().gap(px(2.)).children(
@@ -112,7 +120,7 @@ impl OrdinaryStartupView {
                         div().w(px(2.)).h(px(height)).rounded_full().bg(cx.theme().foreground)
                     )
                 ))
-                .tooltip("Start Muse Voice · Voice API, 2¢/min")
+                .tooltip(if linked {"Talk to this agent · Sends spoken turns and reads replies"} else {"Start Muse Voice · Voice API, 2¢/min"})
                 .on_activate(
                     locked,
                     cx.listener(move |s, _, w, cx| {
@@ -135,7 +143,7 @@ impl OrdinaryStartupView {
                         } else {
                             match s.saved.profile.voice_budget_status() {
                                 Err(e) => Some(e),
-                                Ok(b) => call_setup_issue(&prefs, config.as_ref(), b.committed_dollars, b.cap_dollars),
+                                Ok(b) => call_setup_issue(&prefs, config.as_ref(), b.committed_dollars + if linked { config.as_ref().map_or(0., |v|v.minutes as f64 * 0.003) }else{0.}, b.cap_dollars),
                             }
                         };
                         if let Some(message) = issue {
@@ -146,7 +154,16 @@ impl OrdinaryStartupView {
                             return;
                         }
                         let Some(config) = config else { return };
+                        let agent_attempt=s.agent_call_target();
+                        if linked!=agent_attempt.is_some(){return;}
+                        #[cfg(feature="standalone")]
+                        if linked && !s.agent_editor_empty(w,cx){
+                            s.spoken_draft_notice();
+                            cx.notify();return;
+                        }
+                        s.composer.voice.suggestion=None;
                         s.composer.voice.call = Some(CallPane {
+                            agent_attempt,next_request:None,awaiting:false,command:None,
                             input,
                             revision,
                             owner: s.selected.clone(),
@@ -196,7 +213,7 @@ impl OrdinaryStartupView {
             );
         }
         if p.ended && p.retain && !words.is_empty() {
-            if let Some(request) = p.control.last_request() {
+            if let Some(request) = p.control.last_request().filter(|_|p.agent_attempt.is_none()) {
                 let token = p.control.clone();
                 buttons = buttons.child(Button::new("voice.review.request")
                     .label("Review last request in draft")
@@ -253,7 +270,9 @@ impl OrdinaryStartupView {
                     }),
                 ),
         );
+        let partial=p.control.partial();
         body.child(buttons)
+            .when(p.running&&!partial.is_empty(),|row|row.child(div().text_sm().text_color(cx.theme().muted_foreground).child(partial)))
             .when(!p.notice.is_empty() && p.notice != "Call ended", |row| row.child(div().text_sm().child(p.notice.clone())))
             .into_any_element()
     }
@@ -295,11 +314,21 @@ impl OrdinaryStartupView {
         let mut group = div().flex().flex_col().gap_2().py_3().border_t_1().border_color(cx.theme().border)
             .child(div().font_weight(FontWeight::SEMIBOLD).child("Voice calls"))
             .child(div().text_sm().text_color(muted).child("The waveform starts a paid call. Use headphones to prevent echo. Switching apps ends the call."));
+        #[cfg(feature="standalone")]
+        {
+            let linked=self.composer.voice.agent_calls;
+            group=group.child(div().flex().items_center().gap_2()
+                .child(div().flex_1().child("Talk to the connected agent").child(div().text_sm().text_color(muted)
+                .child("Send finished speech to this Code chat and read replies via Meta. Current permissions apply.")))
+                .child(voice_switch("voice.link.agent","Talk to the connected agent",linked,cx).on_activate(locked,cx.listener(move|v,_,_,cx|{
+                    v.composer.voice.agent_calls=!linked;cx.notify();
+                }))));
+        }
         let minutes = DURATIONS.get(p.duration).copied().unwrap_or(5);
         for (i, (name, value)) in [
             ("Voice", if p.rain { "Rain" } else { "Jade" }.to_owned()),
             ("Language", LANGUAGES.get(p.language).unwrap_or(&"English").to_string()),
-            ("Call limit", format!("{minutes} min · {}¢ max", minutes * 2)),
+            ("Call limit", format!("{minutes} min · ≈ {:.1}¢", minutes as f64 * if self.composer.voice.agent_calls {2.3} else {2.})),
             ("End after silence", format!("{}s", IDLE.get(p.idle).unwrap_or(&60))),
             ("Output", if p.output.is_empty() { "Windows default".to_owned() } else { p.output.clone() }),
             ("Use headphones", if p.headphones { "Confirmed" } else { "Confirm" }.to_owned()),
@@ -307,7 +336,7 @@ impl OrdinaryStartupView {
         ].into_iter().enumerate() {
             let review = review.clone();
             let devices = devices.clone();
-            let mut row = div().flex().items_center().gap_2().child(div().flex_1().child(name));
+            let mut row = div().flex().items_center().min_h(px(36.)).gap_2().flex_wrap().child(div().min_w(px(132.)).flex_1().child(name));
             if i == 4 {
                 let output = cfg.as_ref().map(|c| c.output);
                 row = row.child(Button::new("voice.headset").ghost().compact().label("Test")
@@ -366,4 +395,72 @@ fn voice_call_readiness_respects_budget_and_output() {
     p.output = "Headset".into();
     assert_eq!(call_config(&p, &devices).unwrap().output, 3);
     assert!(call_config(&p, &devices[..1]).is_none());
+}
+
+impl OrdinaryStartupView {
+    fn agent_call_target(&self)->Option<u64>{
+        #[cfg(feature="standalone")]
+        if self.composer.voice.agent_calls && self.connected_voice_target().is_some(){return self.spoken_connection();}
+        None
+    }
+    fn call_target_valid(&self,p:&CallPane)->bool{
+        #[cfg(feature="standalone")]
+        if let Some(attempt)=p.agent_attempt{
+            return !self.opening && !self.closing && self.section==Section::Code && self.spoken_connection()==Some(attempt)
+                && self.local_cli.connected_muse() && !self.has_full_view() && self.document_viewer.is_none();
+        }
+        self.voice_target()==Some((p.input.clone(),p.revision))
+    }
+    #[cfg(feature="standalone")]
+    pub(in crate::ordinary_startup_view) fn agent_panel(&self,cx:&mut Context<Self>)->Option<AnyElement>{
+        let call=self.composer.voice.call.as_ref().filter(|p|p.agent_attempt.is_some())?;
+        Some(self.call_panel(call,cx))
+    }
+    #[cfg(feature="standalone")]
+    fn poll_spoken_turn(&mut self,c:&VoiceArc<RealtimeCall>,w:&mut Window,cx:&mut Context<Self>){
+        if !c.agent.load(Order::Acquire)||c.cancel.load(Order::Acquire){return;}
+        self.reconcile_live_voice();
+        let Some(p)=self.composer.voice.call.as_ref() else{return};
+        if !w.is_window_active()||self.spoken_connection().is_none(){
+            c.cancel.store(true,Order::Release);return;
+        }
+        let (busy,pending,editor)=self.spoken_editor_state();
+        if busy || !p.running || p.ended{return;}
+        if let Some(words)=p.next_request.as_ref(){
+            if !self.spoken_review_matches(words,w,cx){c.cancel.store(true,Order::Release);return;}
+            let p=self.composer.voice.call.as_mut().unwrap();
+            p.next_request=None;p.awaiting=true;
+            self.send_spoken_review(w,cx);
+            return;
+        }
+        if p.awaiting{
+            if !pending{c.cancel.store(true,Order::Release);}
+            return;
+        }
+        if !editor{
+            if !pending{self.reopen_spoken_editor(w,cx);}
+            return;
+        }
+        if let Some(words)=c.take_agent_turn(){
+            if !self.agent_editor_empty(w,cx)||words.starts_with('/')||c.muted.load(Order::Acquire){
+                c.cancel.store(true,Order::Release);return;
+            }
+            self.composer.voice.call.as_mut().unwrap().next_request=Some(words.clone());
+            self.prepare_spoken_request(words,w,cx);
+        }
+    }
+    #[cfg(feature="standalone")]
+    pub(in crate::ordinary_startup_view) fn bind_spoken_command(&mut self,attempt:u64,id:&str){
+        if let Some(p)=self.composer.voice.call.as_mut().filter(|p|p.agent_attempt==Some(attempt)&&p.awaiting&&p.command.is_none()){
+            p.command=Some(id.to_owned());
+        }
+    }
+    #[cfg(feature="standalone")]
+    pub(in crate::ordinary_startup_view) fn finish_spoken_command(&mut self,attempt:u64,id:&str,text:&str){
+        if let Some(p)=self.composer.voice.call.as_mut().filter(|p|p.agent_attempt==Some(attempt)&&p.command.as_deref()==Some(id)&&p.owner==self.selected){
+            p.command=None;
+            p.awaiting=false;
+            p.control.agent_answer(text);
+        }
+    }
 }

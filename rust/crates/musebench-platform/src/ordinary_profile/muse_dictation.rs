@@ -16,14 +16,15 @@ const DISCARD: &str = "Recording discarded. No audio was sent.";
 const KEY: &str = "Check your separate API key in Settings › Voice.";
 const RATE: u32 = 16_000;
 
-fn wav(pcm: &[u8]) -> Zeroizing<Vec<u8>> {
+fn wav(pcm: &[u8]) -> Zeroizing<Vec<u8>> { pcm_wav(pcm,RATE) }
+pub(super) fn pcm_wav(pcm:&[u8],rate:u32) -> Zeroizing<Vec<u8>> {
     let len = pcm.len() as u32;
     let mut out = Zeroizing::new(Vec::with_capacity(44 + pcm.len()));
     out.extend_from_slice(b"RIFF");
     out.extend_from_slice(&(36 + len).to_le_bytes());
     out.extend_from_slice(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
-    out.extend_from_slice(&RATE.to_le_bytes());
-    out.extend_from_slice(&(RATE * 2).to_le_bytes());
+    out.extend_from_slice(&rate.to_le_bytes());
+    out.extend_from_slice(&(rate * 2).to_le_bytes());
     out.extend_from_slice(b"\x02\0\x10\0data");
     out.extend_from_slice(&len.to_le_bytes());
     out.extend_from_slice(pcm);

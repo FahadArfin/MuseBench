@@ -3,12 +3,51 @@ use gpui_kit::component::input::{Input, InputState};
 use musebench_platform::ordinary_profile::LiveVoice;
 use std::sync::{Arc as VoiceArc, atomic::Ordering as Order};
 
+fn voice_switch(id:&'static str,label:&'static str,on:bool,cx:&App)->Button{
+    let rail=div().w(px(36.)).h(px(20.)).rounded_full().p(px(2.)).flex().items_center()
+        .bg(if on {cx.theme().primary} else {cx.theme().border});
+    let rail=if on { rail.justify_end() }else{rail.justify_start()};
+    Button::new(id).ghost().compact().role(Role::Switch).toggled(on).accessibility_label(label)
+        .child(rail.child(div().size(px(16.)).rounded_full().bg(if on{cx.theme().primary_foreground}else{cx.theme().foreground})))
+}
 struct VoiceSetup {
     key: Entity<InputState>,
     terms: Entity<InputState>,
     stored: bool,
 }
+// Rebase every cumulative ASR hypothesis on the same selection. A user
+// edit, selection move or IME composition relinquishes ownership immediately.
+struct DictatedRange {
+    original:String,
+    range:std::ops::Range<usize>,
+    expected:String,
+    caret:std::ops::Range<usize>,
+}
+impl DictatedRange {
+    fn compose(&self, words:&str)->Option<(String,usize)> {
+        let left=self.original.get(..self.range.start)?;
+        let right=self.original.get(self.range.end..)?;
+        let space=if !left.is_empty() && !left.ends_with(char::is_whitespace) && !words.is_empty() {" "} else {""};
+        let text=format!("{left}{space}{words}{right}");
+        (text.encode_utf16().count()<=16000).then_some((text,left.len()+space.len()+words.len()))
+    }
+    fn apply(&mut self,input:&Entity<TextareaState>,words:Option<&str>,w:&mut Window,cx:&mut App)->bool {
+        if input.read(cx).value().as_ref()!=self.expected || input.read(cx).selected_range()!=self.caret ||
+           input.read(cx).has_multiple_selections() || input.update(cx,|i,cx|i.marked_text_range(w,cx).is_some()) {return false;}
+        let (text,caret)=if let Some(words)=words {
+            let Some((text,end))=self.compose(words) else{return false};
+            (text,end..end)
+        } else {(self.original.clone(),self.range.clone())};
+        if text!=self.expected {
+            input.update(cx,|i,cx|{i.set_value(text.clone(),w,cx);i.set_selected_range(caret.clone(),cx);});
+            self.expected=text;
+            self.caret=caret;
+        }
+        true
+    }
+}
 struct VoiceDraft {
+    patch:Option<DictatedRange>,
     input: Entity<TextareaState>,
     owner: Option<Selection>,
     revision: u64,
@@ -22,10 +61,51 @@ impl Drop for VoiceDraft {
     }
 }
 impl OrdinaryStartupView {
+    fn choose_voice_key(&self, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(form) = &self.composer.voice.setup else { return };
+        let field = form.key.clone();
+        let picker = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Choose a Meta API key (.txt)".into()),
+        });
+        cx.spawn_in(w, async move |this, cx| {
+            let file = match picker.await {
+                Ok(Ok(Some(mut paths))) if paths.len() == 1 => paths.remove(0),
+                _ => return,
+            };
+            let contents = cx.background_executor().spawn(async move {
+                use std::io::Read;
+                use std::path::{Component, Prefix};
+                let Component::Prefix(prefix) = file.components().next()? else { return None };
+                if !matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+                    || !file.extension()?.eq_ignore_ascii_case("txt")
+                    || !file.symlink_metadata().ok()?.is_file() {
+                    return None;
+                }
+                let mut key = zeroize::Zeroizing::new(String::with_capacity(2060));
+                std::fs::File::open(file).ok()?.take(2060).read_to_string(&mut key).ok()?;
+                (key.len() < 2060).then_some(key)
+            }).await;
+            let _ = this.update_in(cx, |s,w,cx| {
+                if s.busy() || !s.composer.voice.setup.as_ref().is_some_and(|f|f.key==field)
+                    || !field.read(cx).value().is_empty() { return; }
+                let key = contents.as_ref().map(|v|v.trim_start_matches('\u{feff}').trim()).unwrap_or("");
+                if (10..=2048).contains(&key.len()) && key.bytes().all(|b|b.is_ascii_graphic()) {
+                    field.update(cx, |i,cx| i.set_value(key.to_owned(),w,cx));
+                    s.composer.voice.setup_notice.clear();
+                } else {
+                    s.composer.voice.setup_notice = "Choose a text file with only your Meta key.".into();
+                }
+                cx.notify();
+            });
+        }).detach();
+    }
     fn voice_key_controls(&self, busy: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let voice = &self.composer.voice;
         let muted = cx.theme().muted_foreground;
-        let description = "Voice streams audio to Meta using a separate API key. Muse Code billing stays unchanged.";
+        let description = "Separate Meta API credits · Dictation bills preview and recording.";
         let mut group = div()
             .flex()
             .flex_col()
@@ -43,6 +123,7 @@ impl OrdinaryStartupView {
                         let Some(form) = &s.composer.voice.setup else {
                             return;
                         };
+                        let replacing=!form.key.read(cx).value().trim().is_empty();
                         let result = s.saved.profile.save_voice_key(
                             &form.key.read(cx).value(),
                             &form.terms.read(cx).value(),
@@ -50,6 +131,7 @@ impl OrdinaryStartupView {
                         match result {
                             Ok(()) => {
                                 s.composer.voice.setup = None;
+                                if replacing{s.composer.voice.autocomplete=false;s.composer.voice.suggestion=None;s.composer.voice.agent_calls=false;}
                                 s.composer.voice.setup_notice = "Voice settings saved".into();
                             }
                             Err(e) => s.composer.voice.setup_notice = e.into(),
@@ -77,6 +159,7 @@ impl OrdinaryStartupView {
                         match s.saved.profile.remove_voice_key() {
                             Ok(()) => {
                                 s.composer.voice.setup = None;
+                                s.composer.voice.agent_calls=false;s.composer.voice.autocomplete=false;s.composer.voice.suggestion=None;
                                 s.composer.voice.setup_notice = "Voice key removed".into();
                             }
                             Err(e) => s.composer.voice.setup_notice = e.into(),
@@ -100,7 +183,10 @@ impl OrdinaryStartupView {
             let privacy =
                 "Saved in Windows Credential Manager. Vocabulary is sent with each live session.";
             group = group
-                .child(key_label)
+                .child(div().flex().items_center().justify_between().child(key_label)
+                    .when(form.key.read(cx).value().is_empty(), |r|r.child(
+                        Button::new("voice.key.file").ghost().compact().label("Import .txt")
+                            .on_activate(busy,cx.listener(|s,_,w,cx|s.choose_voice_key(w,cx))))))
                 .child(Input::new(&form.key).aria_label("Voice API key"))
                 .child("Names and technical terms · Up to 30, separated by commas")
                 .child(Input::new(&form.terms).aria_label("Voice vocabulary"))
@@ -144,6 +230,23 @@ impl OrdinaryStartupView {
                 ),
             );
         }
+        if voice.setup.is_none() {
+            if let Some(name)=["MODEL_API_KEY","META_API_KEY"].into_iter().find(|name|std::env::var_os(name).is_some()){
+                group=group.child(Button::new("voice.import").label(format!("Save {name} on this PC")).on_activate(busy,cx.listener(move|s,_,_,cx|{
+                    s.composer.voice.setup_notice=s.saved.profile.import_meta_key(name).err().unwrap_or("Key saved in Windows Credential Manager.").into();
+                    cx.notify();
+                })));
+            }
+            let on=voice.autocomplete;
+            group=group.child(div().flex().items_center().gap_2()
+                .child(div().flex_1().child("Prompt autocomplete").child(div().text_sm().text_color(muted)
+                    .child("Send up to 240 draft characters to Meta this session. Tab accepts.")))
+                .child(voice_switch("voice.autocomplete","Prompt autocomplete",on,cx).on_activate(busy,cx.listener(move|s,_,_,cx|{
+                    if !on && s.saved.profile.voice_keywords().is_err(){s.composer.voice.setup_notice="Add a Meta API key first.".into();}
+                    else{s.composer.voice.autocomplete=!on;s.composer.voice.suggestion=None;s.composer.voice.setup_notice.clear();}
+                    cx.notify();
+                }))));
+        }
         group.when(!voice.setup_notice.is_empty(), |g| {
             g.child(div().text_sm().child(voice.setup_notice.clone()))
         })
@@ -184,7 +287,7 @@ impl OrdinaryStartupView {
             self.composer.voice.setup = None;
             self.composer.voice.setup_notice.clear();
         }
-        if self.composer.voice.call.as_ref().is_some_and(|v|v.owner!=self.selected || self.voice_target()!=Some((v.input.clone(),v.revision)) || self.room_visible()){
+        if self.composer.voice.call.as_ref().is_some_and(|v|v.owner!=self.selected || self.room_visible() || !self.call_target_valid(v)){
             self.composer.voice.call=None;
         }
         if self.composer.voice.live.as_ref().is_some_and(|v| {
@@ -209,6 +312,17 @@ impl OrdinaryStartupView {
             cx.notify();
             return true;
         }
+        if self.saved.profile.voice_keywords().is_err() {
+            self.select_settings_category("voice",w,cx);
+            self.composer.voice.setup_notice="Add a Meta API key to dictate.".into();
+            cx.notify();
+            return true;
+        }
+        if input.read(cx).has_multiple_selections() || input.update(cx,|i,cx|i.marked_text_range(w,cx).is_some()){return false;}
+        let original=input.read(cx).value().to_string();
+        let range=input.read(cx).selected_range();
+        let patch=(!self.session_browser_open()).then(|| DictatedRange{expected:original.clone(),original,caret:range.clone(),range});
+        self.composer.voice.suggestion=None;
         let Ok(handle) = w.window_handle() else {
             return false;
         };
@@ -218,7 +332,7 @@ impl OrdinaryStartupView {
         let hwnd = native.hwnd.get();
         let token = VoiceArc::<LiveVoice>::default();
         self.composer.voice.live = Some(VoiceDraft {
-            input,
+            patch,input,
             revision,
             owner: self.selected.clone(),
             control: token.clone(),
@@ -237,10 +351,17 @@ impl OrdinaryStartupView {
                     .timer(std::time::Duration::from_millis(80))
                     .await;
                 if !this
-                    .update_in(cx, |s, _, cx| {
-                        if s.composer.voice.live.as_ref().is_some_and(|v| {
-                            VoiceArc::ptr_eq(&v.control, &ticker) && v.result.is_none()
-                        }) {
+                    .update_in(cx, |s, w, cx| {
+                        s.reconcile_live_voice();
+                        if let Some(v)=s.composer.voice.live.as_mut().filter(|v|VoiceArc::ptr_eq(&v.control,&ticker)&&v.result.is_none()) {
+                            if let Some(patch)=v.patch.as_mut() {
+                                let words=ticker.snapshot().words;
+                                if !words.is_empty() && !patch.apply(&v.input,Some(&words),w,cx) {
+                                    s.composer.voice.live=None;
+                                    cx.notify();
+                                    return false;
+                                }
+                            }
                             cx.notify();
                             true
                         } else {
@@ -256,7 +377,8 @@ impl OrdinaryStartupView {
         .detach();
         cx.spawn_in(w, async move |this, cx| {
             let result = work.await;
-            let _ = this.update_in(cx, |s, _, cx| {
+            let _ = this.update_in(cx, |s, w, cx| {
+                s.reconcile_live_voice();
                 if let Some(v) = s
                     .composer
                     .voice
@@ -264,6 +386,15 @@ impl OrdinaryStartupView {
                     .as_mut()
                     .filter(|v| VoiceArc::ptr_eq(&v.control, &token))
                 {
+                    if let Some(patch)=v.patch.as_mut() {
+                        if let Ok(words)=&result {
+                            if patch.apply(&v.input,Some(words),w,cx) {v.input.read(cx).focus_handle(cx).focus(w,cx);}
+                            s.composer.voice.live=None;
+                            cx.notify();
+                            return;
+                        }
+                        patch.apply(&v.input,None,w,cx);
+                    }
                     v.result = Some(result);
                     cx.notify();
                 }
@@ -287,10 +418,10 @@ impl OrdinaryStartupView {
         let target = input.clone();
         Some(
             Button::new("voice.live.start")
-                .ghost()
+                .ghost().rounded_full().w(px(36.)).h(px(36.)).p_0()
                 .icon(ShellIcon::Mic)
                 .accessibility_label("Dictate with Muse Voice")
-                .tooltip("Dictate · Alt+V · Uses voice API credits")
+                .tooltip("Dictate · Alt+V · Live preview + recording use API credits")
                 .on_activate(
                     locked,
                     cx.listener(move |s, _, w, cx| {
@@ -445,14 +576,16 @@ impl OrdinaryStartupView {
                 })
                 .on_activate(
                     false,
-                    cx.listener(move |s, _, _, cx| {
+                    cx.listener(move |s, _, w, cx| {
                         if s.composer
                             .voice
                             .live
                             .as_ref()
                             .is_some_and(|v| VoiceArc::ptr_eq(&v.control, &discard))
                         {
-                            s.composer.voice.live = None;
+                            if let Some(v)=s.composer.voice.live.take().as_mut(){
+                                if let Some(patch)=v.patch.as_mut(){patch.apply(&v.input,None,w,cx);}
+                            }
                             cx.notify();
                         }
                     }),
@@ -461,6 +594,7 @@ impl OrdinaryStartupView {
         let words = match &v.result {
             Some(Ok(text)) => text.clone(),
             Some(Err(e)) => e.to_string(),
+            None if v.patch.is_some() => String::new(),
             None if frame.words.is_empty() => "Audio streams to Meta · Voice API credits".into(),
             None => match frame.words.char_indices().rev().nth(179) {
                 Some((start, _)) if start > 0 => format!("…{}", &frame.words[start..]),
@@ -472,22 +606,18 @@ impl OrdinaryStartupView {
                 .w_full()
                 .flex()
                 .flex_col()
-                .rounded_lg()
-                .border_1()
-                .border_color(cx.theme().border)
-                .p_3()
-                .gap_2()
+                .py_1().px_1().gap_1()
                 .child(row)
                 .when(frame.frames>0,|g|g.child(div().text_sm().text_color(cx.theme().muted_foreground)
-                    .child(format!("Voice API · ≈ ${:.4} · $0.18 per audio hour",frame.frames as f64*0.08*0.18/3600.))))
-                .child(
+                    .child(format!("Preview + recording · ≈ ${:.4}",frame.frames as f64*0.08*0.36/3600.))))
+                .when(!words.is_empty(),|g|g.child(
                     div()
                         .id("voice.transcript")
                         .max_h(px(132.))
                         .overflow_y_scroll()
                         .text_sm()
                         .child(words),
-                )
+                ))
                 .when(!v.warning.is_empty(), |g| g.child(v.warning))
                 .into_any_element(),
         )

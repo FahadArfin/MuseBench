@@ -127,6 +127,9 @@ pub fn headset_test(id: u32) -> Result<()> {
 }
 #[derive(Default)]
 pub struct RealtimeCall {
+    pub agent:AtomicBool,
+    exchange: Mutex<AgentExchange>,
+    partial:Mutex<String>,
     pub cancel: AtomicBool,
     pub retain: AtomicBool,
     pub muted: AtomicBool,
@@ -134,6 +137,7 @@ pub struct RealtimeCall {
     last_request: Mutex<Option<String>>,
     state: Mutex<(&'static str, String)>,
 }
+include!("muse_agent_voice.rs");
 impl RealtimeCall {
     pub fn snapshot(&self) -> (&'static str, String) {
         self.state.lock().map(|v| v.clone()).unwrap_or_default()
@@ -203,6 +207,9 @@ impl OrdinaryProfile {
             .map_err(|_| "Finish your other call first.")?;
         let secret = self.voice_secret()?;
         let mut output = Speaker::open(cfg.output)?;
+        if c.agent.load(Ordering::Acquire){
+            return self.agent_voice(hwnd,cfg,c,&secret,&mut output);
+        }
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -325,3 +332,6 @@ fn only_opted_in_speech_is_eligible_for_a_draft() {
     call.caption("You · ", &"x".repeat(16_001));
     assert!(call.last_request().is_none());
 }
+
+#[cfg(test)]
+include!("muse_provider_live_test.rs");
