@@ -85,14 +85,20 @@ impl OrdinaryStartupView {
             footer = footer.child(menu);
         }
 
-        let avatar = self.local_avatar(30.);
+        let mut avatar = self.local_avatar(30.).into_any_element();
+        let mut title=self.profile_title();
+        #[cfg(feature="standalone")]
+        if let Some((name,photo))=self.meta_identity(){
+            title=name;
+            if let Some(photo)=photo{avatar=img(photo).size(px(30.)).rounded_full().into_any_element();}
+        }
         let trigger = Button::new("ordinary.sidebar.account.toggle")
             .ghost().w_full().h(px(42.)).rounded_lg().toggled(self.account_open)
             .accessibility_label(if self.account_open { "Close account menu" } else { "Open account menu" })
             .child(div().flex().items_center().gap_2().w_full()
                 .child(avatar)
                 .child(div().flex_1().min_w_0().text_ellipsis().whitespace_nowrap()
-                    .font_weight(FontWeight::MEDIUM).child(self.profile_title()))
+                    .font_weight(FontWeight::MEDIUM).child(title))
                 .child(Icon::new(if self.account_open { ShellIcon::ChevronUp } else { ShellIcon::ChevronDown })
                     .size(px(16.)).text_color(theme.muted_foreground)))
             .on_activate(false, cx.listener(|view, _, _, cx| {

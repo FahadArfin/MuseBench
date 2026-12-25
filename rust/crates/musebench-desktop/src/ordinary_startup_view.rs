@@ -1086,6 +1086,8 @@ impl OrdinaryStartupView {
             .overflow_y_scroll();
         let header = div().flex_shrink_0().px_2().pt_2().child(brand)
             .children(rail.then(|| self.workspace_rail(&frame, busy, welcome, cx)));
+        #[cfg(feature="standalone")]
+        if rail && self.personal_product { sidebar=sidebar.children(self.meta_chats(busy,cx)); }
         if !rail || !self.personal_product {
         sidebar=self.sidebar_drag_scroll(sidebar,cx);
         sidebar=self.render_collections(sidebar,selection_busy,cx);

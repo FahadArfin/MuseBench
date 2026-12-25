@@ -176,13 +176,19 @@ impl OrdinaryStartupView {
         let current = self.personal_destination();
         let blocked = busy || self.personal_switch_blocked();
         let mut nav = div().flex().flex_col().w_full().gap(px(2.));
+        let controls = self.meta_controls(blocked,cx);
+        let integrated = self.meta_identity().is_some();
+        nav=nav.children(controls);
+        let expanded = self.workspace_expanded;
+        let mut extra=div().flex().flex_col().gap(px(2.));
         for (id,label,icon,dest) in [
             ("ordinary.muse.chat","Meta AI Chat",ShellIcon::MessagesSquare,Destination::Chat),
             ("ordinary.muse.bot","Muse AI",ShellIcon::Sparkles,Destination::Bot),
             ("ordinary.muse.ideas","Ideas",ShellIcon::Lightbulb,Destination::Ideas),
             ("ordinary.muse.goals","Goals",ShellIcon::Target,Destination::Goals),
         ] {
-            nav=nav.child(item(id,icon,label).selected(self.section==Section::Personal && current==Some(dest))
+            if integrated && dest==Destination::Chat {continue;}
+            extra=extra.child(item(id,icon,label).selected(self.section==Section::Personal && current==Some(dest))
                 .on_activate(blocked,cx.listener(move|v,_,w,cx|{
                     if !v.personal_switch_blocked() && v.navigate_local_section(Section::Personal,w,cx) {
                         v.account_open=false;
@@ -190,7 +196,8 @@ impl OrdinaryStartupView {
                     }
                 })));
         }
-        let expanded = self.workspace_expanded;
+        let mut extra=Some(extra);
+        if !integrated {nav=nav.children(extra.take());}
         nav = nav.child(div().mt_3().child(
             item("ordinary.workspace.disclosure", if expanded {ShellIcon::ChevronDown} else {ShellIcon::ChevronRight}, "Workspace")
                 .toggled(expanded)
@@ -201,6 +208,7 @@ impl OrdinaryStartupView {
                 }))
         ));
         if !expanded { return nav; }
+        nav=nav.children(extra);
         nav=nav.child(item("ordinary.studio",ShellIcon::ImagePlus,"Creative Studio").selected(self.section==Section::Work && self.studio.open)
             .on_activate(blocked,cx.listener(|v,_,w,cx|{if v.navigate_local_section(Section::Work,w,cx){v.studio.open=true;v.account_open=false;cx.notify();}})));
         for (section,id,icon,label) in [

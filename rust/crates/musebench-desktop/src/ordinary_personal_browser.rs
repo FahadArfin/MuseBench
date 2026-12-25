@@ -25,6 +25,7 @@ mod collection_document;
 #[path="ordinary_personal_collections.rs"]
 mod collections;
 #[path="ordinary_personal_meta_document.rs"] mod meta_document;
+#[path="ordinary_meta_rail.rs"] mod meta_rail;
 #[path="ordinary_personal_meta.rs"] mod meta;
 #[path="ordinary_personal_apps_document.rs"] mod apps_document;
 #[path="ordinary_personal_muse_settings.rs"] mod muse_settings;
@@ -215,6 +216,7 @@ pub(in crate::ordinary_startup_view) struct Pane {
     drain: BrowserDrain,
     collections: collections::Collections,
     meta: meta::Meta,
+    rail: meta_rail::Rail,
     next_meta_chat: u64,
     local_profile: Option<local_profile::Editor>,
     home_draft: Option<home::Draft>,

@@ -269,6 +269,7 @@ impl OrdinaryStartupView {
                             this.sync_browser_handoff(window, cx);
                             this.dispatch_personal_accelerator(window, cx);
                             this.watch_timeline(window, cx);
+                            this.watch_meta_rail(cx);
                         }
                     }
                     let pane = &mut this.personal_browser;
@@ -707,7 +708,7 @@ impl OrdinaryStartupView {
                 }
             })));
         panel
-            .child(bar.child(navigation.children(recovery).children(close_chat)).children(extras))
+            .children((pane.snapshot().is_none() || expanded || download || permission || pane.recovery.is_some() || pane.close_chat.is_some()).then(||bar.child(navigation.children(recovery).children(close_chat)).children(extras)))
             .children(download.then(|| div().id("ordinary.personal.download.blocked")
                 .role(Role::Status)
                 .child("Downloads are blocked in Personal. Choose “Open provider in default browser”, sign in there if needed, and start the download again. The browser opens a fixed provider page; your current address and download are not passed to it.")))

@@ -28,7 +28,7 @@ pub(super) struct Chat {
     label_units: Vec<u16>,
 }
 impl Chat {
-    fn new(
+    pub(super) fn new(
         owner: &str,
         title: String,
         label: String,
