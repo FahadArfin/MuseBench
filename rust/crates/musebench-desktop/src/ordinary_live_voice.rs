@@ -76,17 +76,7 @@ impl OrdinaryStartupView {
                 _ => return,
             };
             let contents = cx.background_executor().spawn(async move {
-                use std::io::Read;
-                use std::path::{Component, Prefix};
-                let Component::Prefix(prefix) = file.components().next()? else { return None };
-                if !matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
-                    || !file.extension()?.eq_ignore_ascii_case("txt")
-                    || !file.symlink_metadata().ok()?.is_file() {
-                    return None;
-                }
-                let mut key = zeroize::Zeroizing::new(String::with_capacity(2060));
-                std::fs::File::open(file).ok()?.take(2060).read_to_string(&mut key).ok()?;
-                (key.len() < 2060).then_some(key)
+                read_voice_key_file(&file)
             }).await;
             let _ = this.update_in(cx, |s,w,cx| {
                 if s.busy() || !s.composer.voice.setup.as_ref().is_some_and(|f|f.key==field)
@@ -287,6 +277,9 @@ impl OrdinaryStartupView {
             self.composer.voice.setup = None;
             self.composer.voice.setup_notice.clear();
         }
+        if self.composer.voice.quick.as_ref().is_some_and(|q| q.owner!=self.selected || (!self.appearance.writing && !self.voice_start_current(q))) {
+            self.composer.voice.quick=None;
+        }
         if self.composer.voice.call.as_ref().is_some_and(|v|v.owner!=self.selected || self.room_visible() || !self.call_target_valid(v)){
             self.composer.voice.call=None;
         }
@@ -312,12 +305,8 @@ impl OrdinaryStartupView {
             cx.notify();
             return true;
         }
-        if self.saved.profile.voice_keywords().is_err() {
-            self.select_settings_category("voice",w,cx);
-            self.composer.voice.setup_notice="Add a Meta API key to dictate.".into();
-            cx.notify();
-            return true;
-        }
+        if !w.is_window_active() {return false;}
+        if self.voice_setup_needed(&input,revision,None,cx){return true;}
         if input.read(cx).has_multiple_selections() || input.update(cx,|i,cx|i.marked_text_range(w,cx).is_some()){return false;}
         let original=input.read(cx).value().to_string();
         let range=input.read(cx).selected_range();
@@ -438,6 +427,9 @@ impl OrdinaryStartupView {
         input: &Entity<TextareaState>,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        if let Some(q)=self.composer.voice.quick.as_ref().filter(|q|q.input==*input){
+            return Some(self.voice_start_panel(q,cx));
+        }
         if let Some(p)=self.composer.voice.call.as_ref().filter(|p|p.input==*input){return Some(self.call_panel(p,cx));}
         let v = self
             .composer

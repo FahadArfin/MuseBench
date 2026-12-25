@@ -113,71 +113,71 @@ impl OrdinaryStartupView {
             Button::new("voice.conversation")
                 .ghost()
                 .w(px(36.)).h(px(36.)).p_0().rounded_full()
-                .bg(cx.theme().muted)
+                .bg(cx.theme().foreground)
                 .accessibility_label("Start voice chat")
                 .child(div().flex().items_center().gap(px(2.)).children(
                     [6., 13., 18., 10., 6.].into_iter().map(|height|
-                        div().w(px(2.)).h(px(height)).rounded_full().bg(cx.theme().foreground)
+                        div().w(px(2.)).h(px(height)).rounded_full().bg(cx.theme().background)
                     )
                 ))
                 .tooltip(if linked {"Talk to this agent · Sends spoken turns and reads replies"} else {"Start Muse Voice · Voice API, 2¢/min"})
                 .on_activate(
                     locked,
                     cx.listener(move |s, _, w, cx| {
-                        let Some((input, revision)) = s.voice_target() else {
-                            return;
-                        };
-                        if input != target
-                            || s.composer.voice.live.is_some()
-                            || s.composer.voice.call.is_some()
-                        {
-                            return;
-                        }
-                        if !w.is_window_active() || s.room_visible() { return; }
-                        let prefs = s.appearance.review.as_ref()
-                            .map(|r| r.value.voice_call.clone()).unwrap_or_default();
-                        let outputs = headset_outputs();
-                        let config = call_config(&prefs, &outputs);
-                        let issue = if s.saved.profile.voice_keywords().is_err() {
-                            Some("Add your Voice API key to start calls.")
-                        } else {
-                            match s.saved.profile.voice_budget_status() {
-                                Err(e) => Some(e),
-                                Ok(b) => call_setup_issue(&prefs, config.as_ref(), b.committed_dollars + if linked { config.as_ref().map_or(0., |v|v.minutes as f64 * 0.003) }else{0.}, b.cap_dollars),
-                            }
-                        };
-                        if let Some(message) = issue {
-                            if s.select_settings_category("voice", w, cx) {
-                                s.composer.voice.setup_notice = message.into();
-                            }
-                            cx.notify();
-                            return;
-                        }
-                        let Some(config) = config else { return };
-                        let agent_attempt=s.agent_call_target();
-                        if linked!=agent_attempt.is_some(){return;}
-                        #[cfg(feature="standalone")]
-                        if linked && !s.agent_editor_empty(w,cx){
-                            s.spoken_draft_notice();
-                            cx.notify();return;
-                        }
-                        s.composer.voice.suggestion=None;
-                        s.composer.voice.call = Some(CallPane {
-                            agent_attempt,next_request:None,awaiting:false,command:None,
-                            input,
-                            revision,
-                            owner: s.selected.clone(),
-                            config,
-                            control: Default::default(),
-                            running: false,
-                            ended: false,
-                            retain: prefs.retain,
-                            notice: String::new(),
-                        });
-                        s.start_conversation(w, cx);
+                        s.begin_voice_call(&target, linked, w,cx);
                     }),
                 ),
         )
+    }
+    fn begin_voice_call(&mut self,target:&Entity<TextareaState>,linked:bool,w:&mut Window,cx:&mut Context<Self>){
+        let s=self;
+        let Some((input, revision)) = s.voice_target() else {
+            return;
+        };
+        if input != *target
+            || s.composer.voice.live.is_some()
+            || s.composer.voice.call.is_some()
+        {
+            return;
+        }
+        if !w.is_window_active() || s.room_visible() { return; }
+        if s.voice_setup_needed(&input,revision,Some(linked),cx){return;}
+        let mut prefs = s.appearance.review.as_ref()
+            .map(|r| r.value.voice_call.clone()).unwrap_or_default();
+        prefs.headphones |= s.composer.voice.headset_ok;
+        let outputs = headset_outputs();
+        let config = call_config(&prefs, &outputs);
+        let issue = match s.saved.profile.voice_budget_status() {
+                Err(e) => Some(e),
+                Ok(b) => call_setup_issue(&prefs, config.as_ref(), b.committed_dollars + if linked { config.as_ref().map_or(0., |v|v.minutes as f64 * 0.003) }else{0.}, b.cap_dollars),
+            };
+        if let Some(message) = issue {
+            s.voice_inline_error(&input,revision,Some(linked),message);
+            cx.notify();
+            return;
+        }
+        let Some(config) = config else { return };
+        let agent_attempt=s.agent_call_target();
+        if linked!=agent_attempt.is_some(){return;}
+        #[cfg(feature="standalone")]
+        if linked && !s.agent_editor_empty(w,cx){
+            s.spoken_draft_notice();
+            cx.notify();return;
+        }
+        s.composer.voice.suggestion=None;
+        s.composer.voice.call = Some(CallPane {
+            agent_attempt,next_request:None,awaiting:false,command:None,
+            input,
+            revision,
+            owner: s.selected.clone(),
+            config,
+            control: Default::default(),
+            running: false,
+            ended: false,
+            retain: prefs.retain,
+            notice: String::new(),
+        });
+        s.start_conversation(w, cx);
     }
     fn call_panel(&self, p: &CallPane, cx: &mut Context<Self>) -> AnyElement {
         let cfg = p.config;
@@ -360,6 +360,7 @@ impl OrdinaryStartupView {
                     if v.selected_settings_category() != Some("voice") { return; }
                     let mut next = review.value.clone();
                     let p = &mut next.voice_call;
+                    if matches!(i,4|5){v.composer.voice.headset_ok=false;}
                     match i {
                         0 => p.rain = !p.rain,
                         1 => p.language = p.language.wrapping_add(1) % LANGUAGES.len(),

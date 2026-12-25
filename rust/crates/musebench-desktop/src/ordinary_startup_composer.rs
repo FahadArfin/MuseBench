@@ -59,6 +59,7 @@ pub(super) struct Composer {
     keys: InputKeys,
     interrupted: Option<SelectionSnapshot>,
     effort_picker: Option<EffortPicker>,
+    access_picker: Option<std::rc::Rc<()>>,
     selection_scope: std::rc::Rc<()>,
     #[cfg(feature = "standalone")]
     retry_request: Option<std::rc::Rc<()>>,
@@ -138,6 +139,7 @@ impl Composer {
             keys,
             interrupted: None,
             effort_picker: None,
+            access_picker: None,
             selection_scope: std::rc::Rc::new(()),
             #[cfg(feature = "standalone")]
             retry_request: None,
@@ -1559,6 +1561,14 @@ impl OrdinaryStartupView {
             }));
         let mut toolbar = div().flex().flex_wrap().items_center().gap_1().child(toggle);
         if tools_open {
+            actions=actions.child(Button::new("composer.more-tools").ghost().compact()
+                .icon(ShellIcon::SlidersHorizontal).tooltip("Chat tools").accessibility_label("Chat tools")
+                .on_activate(locked||editing_busy,cx.listener(|v,_,_,cx|{
+                    v.composer.tools_open=false;
+                    v.chat_tools_expanded=true;
+                    v.keyboard.tools_scroll.set_offset(point(px(0.),px(0.)));
+                    cx.notify();
+                })));
             let duration = cx.theme().motion.duration_normal;
             let revealed = if duration.is_zero() {
                 actions.into_any_element()
@@ -1577,7 +1587,12 @@ impl OrdinaryStartupView {
         {
             self.chat_control_row(toolbar, locked || editing_busy, cx)
         } else { toolbar.child(div().flex_1()) };
-        actions=actions.children(self.live_mic(&self.composer.input,locked||editing_busy,cx)).children(self.conversation_button(&self.composer.input,locked||editing_busy,cx));
+        actions=actions.children(self.live_mic(&self.composer.input,locked||editing_busy,cx));
+        let blank=musebench_core::composer_prediction::blank(&value);
+        if blank && !has_command {
+            actions=actions.children(self.conversation_button(&self.composer.input,locked||editing_busy,cx)
+                .map(|b|Self::composer_transition(b,false,cx)));
+        }
         panel=panel.children(self.live_voice_panel(&self.composer.input,cx));
         if self.composer.files.reviewing_paste() && editable {
             return panel.child(actions).child(scroll_details(details));
@@ -1590,32 +1605,32 @@ impl OrdinaryStartupView {
                         v.primary_composer_action(w, cx);
                     })));
             }
-        } else {
+        } else if !blank && !self.voice_in_progress() {
             let journal = owner.as_ref().is_some_and(|v| v.journal_supported) && self.composer.mode == "chat";
             if !journal && self.cli_target().is_some() && owner.as_ref().is_some_and(|draft| draft.supports_file_turn) {
                 let empty = value.trim().is_empty();
-                actions = actions.child(
+                actions = actions.child(Self::composer_transition(
                     Button::new("ordinary.saved.composer.review-muse").primary().icon(ShellIcon::ArrowUp)
-                        .rounded(px(18.)).w(px(34.)).h(px(34.))
+                        .rounded(px(18.)).w(px(36.)).h(px(36.))
                         .tooltip(if dirty { "Save draft and review for Muse" } else { "Review saved draft for Muse" })
                         .accessibility_label(if dirty { "Save draft and review for Muse" } else { "Review saved draft for Muse" })
                         .on_activate(
                             locked || editing_busy || empty || self.muse_requires_recovery(),
                             cx.listener(|this, _, window, cx| { this.primary_composer_action(window, cx); }),
                         ),
-                );
+                true,cx));
             }
             if journal {
-                actions = actions.child(
+                actions = actions.child(Self::composer_transition(
                     Button::new("ordinary.journal.send").primary().icon(ShellIcon::ArrowUp)
-                        .rounded(px(18.)).w(px(34.)).h(px(34.))
+                        .rounded(px(18.)).w(px(36.)).h(px(36.))
                         .tooltip("Add to journal")
                         .accessibility_label(if dirty { "Add message to journal" } else { "Add saved draft to journal" })
                         .on_activate(
                             locked || musebench_core::composer_prediction::blank(&value),
                             cx.listener(|this, _, window, cx| { this.primary_composer_action(window, cx); }),
                         ),
-                );
+                true,cx));
             }
         }
         panel.child(actions).child(scroll_details(details))

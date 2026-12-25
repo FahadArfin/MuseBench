@@ -51,8 +51,11 @@ impl OrdinaryStartupView {
             .and_then(|list| list.page.as_ref()).map_or(&[], |p| p.rows.as_slice())
     }
     fn visible_chat_rows(&self) -> Vec<(SidebarSection, &musebench_platform::ordinary_profile::SidebarChat)> {
-        [SidebarSection::Pinned, SidebarSection::Recents].into_iter()
-            .chain(self.saved.sidebar.projects.iter().map(|p| SidebarSection::Chats(p.id.clone())))
+        self.group_order().into_iter().flat_map(|g| match g {
+            0 => vec![SidebarSection::Pinned],
+            1 => vec![SidebarSection::Recents],
+            _ => self.saved.sidebar.projects.iter().map(|p| SidebarSection::Chats(p.id.clone())).collect(),
+        })
             .flat_map(|section| self.section_rows(&section).iter().map(move |r| (section.clone(),r))).collect()
     }
 
@@ -259,21 +262,22 @@ impl OrdinaryStartupView {
                     ),
             )
     }
-    pub(super) fn render_collections<T: gpui::ParentElement>(
-        &self,
+    pub(super) fn render_collection<T: gpui::ParentElement>(
+        &self, group: u8,
         sidebar: T,
         busy: bool,
         cx: &mut Context<Self>,
     ) -> T {
         let mut side = sidebar;
-        for (id, name, section) in [
+        let (id, name, section) = [
             ("ordinary.sidebar.pinned", "Pinned", SidebarSection::Pinned),
             (
                 "ordinary.sidebar.recent",
                 "Recents",
                 SidebarSection::Recents,
             ),
-        ] {
+        ][group as usize].clone();
+        {
             let active = self.saved.sidebar.collections.shows(&section);
             let destination = section.clone();
             let content = workspace_rail::section_label(name, active, cx);
@@ -286,7 +290,8 @@ impl OrdinaryStartupView {
                             this.toggle_collection(section.clone(), w, cx)
                         }),
                     );
-            side = side.child(self.sidebar_collection_drop_target(toggle, destination.clone(), cx));
+            let heading = self.sidebar_collection_drop_target(toggle, destination.clone(), cx);
+            side = side.child(self.group_heading(group, heading, cx));
             if active {
                 side = side.child(self.collection_rows(&destination, busy, cx));
             }
@@ -320,8 +325,7 @@ impl OrdinaryStartupView {
         };
         let token = data.token.clone();
         if data.pending {
-            return output.child(div().px_2().py_1().text_xs()
-                .text_color(cx.theme().muted_foreground).child("Loading chats…"));
+            return output;
         }
         let Some(page) = &data.page else {
             return output.child(div().px_2().text_xs().text_color(cx.theme().muted_foreground)
@@ -435,4 +439,53 @@ fn sidebar_sections_keep_independent_requests_and_reject_late_results() {
     lists.close(&pins);
     assert!(lists.current(&two) && lists.current(&recent));
     assert!(!lists.current(&Arc::new(SidebarSection::Recents)));
+}
+
+#[derive(Clone)]
+struct GroupDrag { id: u8, order: [u8;3] }
+
+impl gpui_kit::Render for GroupDrag {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().bg(cx.theme().popover).text_color(cx.theme().foreground).rounded_full()
+            .shadow_md().px_3().py_1().child(["Pinned","Recents","Projects"][self.id as usize])
+    }
+}
+
+fn move_group(mut order: [u8;3], from: u8, to: u8) -> Option<[u8;3]> {
+    let i = order.iter().position(|&g|g == from)?;
+    let j = order.iter().position(|&g|g == to)?;
+    if i < j { order[i..=j].rotate_left(1); }
+    else if i > j { order[j..=i].rotate_right(1); }
+    else { return None; }
+    Some(order)
+}
+impl OrdinaryStartupView {
+    pub(super) fn group_order(&self) -> [u8;3] {
+        self.appearance.review.as_ref().map_or([0,1,2], |r|r.value.sidebar_groups)
+    }
+    pub(super) fn group_heading(&self, id: u8, heading: Div, cx: &mut Context<Self>) -> impl IntoElement {
+        let order = self.group_order();
+        div().id(("sidebar.group", id as usize)).w_full().rounded_lg().child(heading)
+            .on_drag(GroupDrag{id,order}, |item,_,_,cx|cx.new(|_|item.clone()))
+            .drag_over::<GroupDrag>(move |style,source,_,cx|{
+                if source.id==id {style} else {style.bg(cx.theme().primary.opacity(0.18))}
+            })
+            .on_drop(cx.listener(move |v, source: &GroupDrag, w, cx| {
+                if v.group_order()!=source.order || !w.is_window_active() || v.appearance.writing {return;}
+                let Some(review)=v.appearance.review.clone() else{return};
+                let Some(updated)=move_group(source.order,source.id,id) else{return};
+                let mut next=review.value.clone();
+                next.sidebar_groups=updated;
+                v.commit_appearance(review,next,"sidebarGroupOrder",w,cx);
+            }))
+    }
+}
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn sidebar_group_moves_both_ways_without_changing_neighbors() {
+    assert_eq!(move_group([0,1,2],2,0),Some([2,0,1]));
+    assert_eq!(move_group([2,0,1],2,1),Some([0,1,2]));
+    assert_eq!(move_group([1,2,0],2,2),None);
+    assert_eq!(move_group([1,2,0],9,2),None);
 }

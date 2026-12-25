@@ -1,0 +1,450 @@
+fn read_voice_key_file(file: &std::path::Path) -> Option<zeroize::Zeroizing<String>> {
+    use std::io::Read;
+    use std::path::{Component, Prefix};
+    let Component::Prefix(prefix) = file.components().next()? else {
+        return None;
+    };
+    if !matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+        || !file.extension()?.eq_ignore_ascii_case("txt")
+        || !file.symlink_metadata().ok()?.is_file()
+    {
+        return None;
+    }
+    let mut key = zeroize::Zeroizing::new(String::with_capacity(2060));
+    std::fs::File::open(file)
+        .ok()?
+        .take(2060)
+        .read_to_string(&mut key)
+        .ok()?;
+    (key.len() < 2060).then_some(key)
+}
+
+struct VoiceStart {
+    input: Entity<TextareaState>,
+    revision: u64,
+    owner: Option<Selection>,
+    call: Option<bool>,
+    key: bool,
+    cap: bool,
+    headset: bool,
+    suggested: Option<std::path::PathBuf>,
+}
+
+fn suggested_key_path() -> Option<std::path::PathBuf> {
+    let file = std::path::PathBuf::from(std::env::var_os("USERPROFILE")?)
+        .join("Downloads")
+        .join("meta api key.txt");
+    file.symlink_metadata().ok()?.is_file().then_some(file)
+}
+
+impl OrdinaryStartupView {
+    fn voice_start_current(&self, q: &VoiceStart) -> bool {
+        self.selected == q.owner
+            && self.voice_target() == Some((q.input.clone(), q.revision))
+            && self.composer.voice.live.is_none()
+            && self.composer.voice.call.is_none()
+            && q.call.is_none_or(|linked| {
+                !self.room_visible() && self.agent_call_target().is_some() == linked
+            })
+    }
+    fn voice_inline_error(
+        &mut self,
+        input: &Entity<TextareaState>,
+        revision: u64,
+        call: Option<bool>,
+        msg: &'static str,
+    ) {
+        self.composer.voice.quick = Some(std::rc::Rc::new(VoiceStart {
+            owner: self.selected.clone(),
+            input: input.clone(),
+            revision,
+            call,
+            key: false,
+            cap: false,
+            headset: false,
+            suggested: None,
+        }));
+        self.composer.voice.quick_error = Some(msg);
+    }
+    fn voice_setup_needed(
+        &mut self,
+        input: &Entity<TextareaState>,
+        revision: u64,
+        call: Option<bool>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.composer.voice.quick = None;
+        self.composer.voice.quick_error = None;
+        let key = self.saved.profile.voice_keywords().is_err();
+        let cap = match self.saved.profile.voice_budget_status() {
+            Ok(b) => b.cap_dollars == 0,
+            Err(msg) => {
+                self.voice_inline_error(input, revision, call, msg);
+                cx.notify();
+                return true;
+            }
+        };
+        let headset = call.is_some()
+            && !self.composer.voice.headset_ok
+            && !self
+                .appearance
+                .review
+                .as_ref()
+                .is_some_and(|r| r.value.voice_call.headphones);
+        if !key && !cap && !headset {
+            return false;
+        }
+        self.composer.voice.quick = Some(std::rc::Rc::new(VoiceStart {
+            owner: self.selected.clone(),
+            input: input.clone(),
+            revision,
+            call,
+            key,
+            cap,
+            headset,
+            suggested: if key { suggested_key_path() } else { None },
+        }));
+        cx.notify();
+        true
+    }
+    fn complete_voice_start(
+        &mut self,
+        q: &std::rc::Rc<VoiceStart>,
+        key: Option<&str>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self
+            .composer
+            .voice
+            .quick
+            .as_ref()
+            .is_some_and(|p| std::rc::Rc::ptr_eq(p, q))
+            || !self.voice_start_current(q)
+            || self.busy()
+        {
+            return;
+        }
+        cx.notify();
+        let ready = (|| -> Result<(), &'static str> {
+            if q.key && self.saved.profile.voice_keywords().is_err() {
+                let key = key.unwrap_or("").trim_start_matches('\u{feff}').trim();
+                if !key.starts_with("LLM_") {
+                    return Err("Choose a .txt file containing only your Meta API key.");
+                }
+                self.saved.profile.save_voice_key(key, "")?;
+                self.composer.voice.autocomplete = false;
+                self.composer.voice.suggestion = None;
+            }
+            if q.cap && self.saved.profile.voice_budget_status()?.cap_dollars == 0 {
+                self.saved.profile.set_voice_budget_cap(5)?;
+            }
+            Ok(())
+        })();
+        if let Err(message) = ready {
+            self.composer.voice.quick_error = Some(message);
+            return;
+        }
+        if q.headset {
+            self.composer.voice.headset_ok = true;
+            // An appearance write makes the composer temporarily unavailable.
+            // Resume only the original request, after the write has settled.
+            if let Some(review) = self.appearance.review.clone() {
+                let mut next = review.value.clone();
+                next.voice_call.headphones = true;
+                self.commit_appearance(review, next, "voiceCall", w, cx);
+                if self.appearance.writing {
+                    self.composer.voice.awaiting_headset = Some(std::rc::Rc::downgrade(q));
+                    return;
+                }
+            }
+        }
+        self.resume_voice_start(q, w, cx);
+    }
+    pub(in crate::ordinary_startup_view) fn voice_preferences_finished(
+        &mut self,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(q) = self
+            .composer
+            .voice
+            .awaiting_headset
+            .take()
+            .and_then(|weak| weak.upgrade())
+        else {
+            return;
+        };
+        if self
+            .composer
+            .voice
+            .quick
+            .as_ref()
+            .is_some_and(|p| std::rc::Rc::ptr_eq(p, &q))
+        {
+            self.resume_voice_start(&q, w, cx);
+        }
+    }
+    fn resume_voice_start(&mut self, q: &VoiceStart, w: &mut Window, cx: &mut Context<Self>) {
+        if !self.voice_start_current(q) {
+            return;
+        }
+        cx.notify();
+        self.composer.voice.quick = None;
+        if !w.is_window_active() {
+            return;
+        }
+        if let Some(linked) = q.call {
+            self.begin_voice_call(&q.input, linked, w, cx);
+        } else {
+            self.live_voice_shortcut(w, cx);
+        }
+    }
+    fn voice_start_panel(&self, q: &std::rc::Rc<VoiceStart>, cx: &mut Context<Self>) -> AnyElement {
+        let mut panel = div()
+            .rounded(px(16.))
+            .bg(cx.theme().muted)
+            .p_3()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .text_sm();
+        let mut actions = div().flex().items_center().flex_wrap().gap_2();
+        let mut info = vec![];
+        if q.key {
+            info.push("Save Meta key in Windows Credential Manager");
+        }
+        if q.cap {
+            info.push("$5 voice cap");
+        }
+        if q.headset {
+            info.push("Headphones on");
+        }
+        if !info.is_empty() {
+            info.push("Uses Meta API credits");
+            panel = panel.child(info.join(" · "));
+        }
+        if let Some(msg) = self.composer.voice.quick_error {
+            panel = panel.child(msg);
+        }
+        if q.key {
+            let pending = q.clone();
+            if let Some(name) = ["MODEL_API_KEY", "META_API_KEY"]
+                .into_iter()
+                .find(|n| std::env::var_os(n).is_some())
+            {
+                let q = q.clone();
+                actions = actions.child(
+                    Button::new("voice.quick.env")
+                        .rounded_full()
+                        .label(format!("Use {name} & start"))
+                        .on_activate(
+                            false,
+                            cx.listener(move |s, _, w, cx| {
+                                let key = std::env::var(name).ok().map(zeroize::Zeroizing::new);
+                                s.complete_voice_start(&q, key.as_ref().map(|k| k.as_str()), w, cx);
+                            }),
+                        ),
+                );
+            }
+            if let Some(path) = q.suggested.clone() {
+                let q = q.clone();
+                actions = actions.child(
+                    Button::new("voice.quick.downloads")
+                        .primary()
+                        .rounded_full()
+                        .label("Use Downloads key & start")
+                        .tooltip("Downloads / meta api key.txt")
+                        .on_activate(
+                            false,
+                            cx.listener(move |_, _, w, cx| {
+                                let q = q.clone();
+                                let path = path.clone();
+                                let job = cx
+                                    .background_executor()
+                                    .spawn(async move { read_voice_key_file(&path) });
+                                cx.spawn_in(w, async move |this, cx| {
+                                    let key = job.await;
+                                    let _ = this.update_in(cx, |s, w, cx| {
+                                        s.complete_voice_start(
+                                            &q,
+                                            key.as_ref().map(|k| k.as_str()),
+                                            w,
+                                            cx,
+                                        )
+                                    });
+                                })
+                                .detach();
+                            }),
+                        ),
+                );
+            }
+            actions = actions.child(
+                Button::new("voice.quick.file")
+                    .rounded_full()
+                    .label("Choose key file & start")
+                    .on_activate(
+                        false,
+                        cx.listener(move |_, _, w, cx| {
+                            let q = pending.clone();
+                            let pick = cx.prompt_for_paths(PathPromptOptions {
+                                files: true,
+                                directories: false,
+                                multiple: false,
+                                prompt: Some("Select Meta key (.txt)".into()),
+                            });
+                            cx.spawn_in(w, async move |this, cx| {
+                                let Ok(Ok(Some(mut files))) = pick.await else {
+                                    return;
+                                };
+                                let Some(path) = files.pop() else {
+                                    return;
+                                };
+                                let key = cx
+                                    .background_executor()
+                                    .spawn(async move { read_voice_key_file(&path) })
+                                    .await;
+                                let _ = this.update_in(cx, |s, w, cx| {
+                                    s.complete_voice_start(
+                                        &q,
+                                        key.as_ref().map(|k| k.as_str()),
+                                        w,
+                                        cx,
+                                    )
+                                });
+                            })
+                            .detach();
+                        }),
+                    ),
+            );
+            actions = actions.child(
+                Button::new("voice.quick.guide")
+                    .ghost()
+                    .rounded_full()
+                    .label("Get a key")
+                    .tooltip("Open Meta’s API key guide")
+                    .on_activate(
+                        false,
+                        cx.listener(|_, _, _, cx| {
+                            cx.open_url("https://dev.meta.ai/docs/authentication")
+                        }),
+                    ),
+            );
+        } else if q.cap || q.headset {
+            let q = q.clone();
+            actions = actions.child(
+                Button::new("voice.quick.enable")
+                    .primary()
+                    .rounded_full()
+                    .label(if q.cap {
+                        "Enable & start"
+                    } else {
+                        "Confirm & start"
+                    })
+                    .on_activate(
+                        false,
+                        cx.listener(move |s, _, w, cx| s.complete_voice_start(&q, None, w, cx)),
+                    ),
+            );
+        }
+        panel
+            .child(
+                actions.child(div().flex_1()).child(
+                    Button::new("voice.quick.dismiss")
+                        .ghost()
+                        .rounded_full()
+                        .icon(ShellIcon::X)
+                        .accessibility_label("Dismiss voice setup")
+                        .on_activate(
+                            false,
+                            cx.listener(|s, _, _, cx| {
+                                s.composer.voice.quick = None;
+                                cx.notify();
+                            }),
+                        ),
+                ),
+            )
+            .into_any_element()
+    }
+}
+
+impl OrdinaryStartupView {
+    pub(in crate::ordinary_startup_view) fn voice_in_progress(&self) -> bool {
+        self.composer.voice.live.is_some() || self.composer.voice.call.is_some()
+    }
+    pub(in crate::ordinary_startup_view) fn composer_transition(
+        button: Button,
+        send: bool,
+        cx: &App,
+    ) -> AnyElement {
+        let duration = cx.theme().motion.duration_normal;
+        let wrap = div().size(px(36.)).flex_shrink_0().child(button);
+        if duration.is_zero() {
+            return wrap.into_any_element();
+        }
+        wrap.with_animation(
+            if send {
+                "composer.send.enter"
+            } else {
+                "composer.wave.enter"
+            },
+            Animation::new(duration).with_easing(|t| 1. - (1. - t).powi(3)),
+            move |el, t| {
+                el.relative()
+                    .top(px((if send { 5. } else { -5. }) * (1. - t)))
+                    .opacity(0.35 + t * 0.65)
+            },
+        )
+        .into_any_element()
+    }
+}
+
+#[cfg(all(test, feature = "standalone"))]
+impl OrdinaryStartupView {
+    pub(in crate::ordinary_startup_view) fn fixture_voice_setup(
+        &mut self,
+        stage: usize,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (input, revision) = self.voice_target().expect("seeded composer");
+        match stage {
+            0 => input.update(cx, |i, cx| i.set_value("", w, cx)),
+            1 | 2 => {
+                let call = (stage == 2).then_some(false);
+                assert!(self.voice_setup_needed(&input, revision, call, cx));
+                let q = self.composer.voice.quick.as_ref().unwrap();
+                assert!(q.cap && q.key && self.voice_start_current(q));
+                assert_eq!(q.headset, stage == 2);
+                assert!(self.section == Section::Code && !self.voice_in_progress());
+            }
+            3 => {
+                self.composer.voice.quick = None;
+                self.composer.access_picker = Some(self.composer.selection_scope.clone());
+            }
+            4 => {
+                self.composer.access_picker = None;
+                let slider = cx.new(|_| {
+                    SliderState::new()
+                        .min(0.)
+                        .max(5.)
+                        .step(1.)
+                        .default_value(3.)
+                });
+                let events = cx.subscribe(&slider, |_, _, _: &SliderEvent, _| {});
+                self.composer.effort_picker = Some(EffortPicker {
+                    slider,
+                    _events: events,
+                    scope: self.composer.selection_scope.clone(),
+                });
+            }
+            _ => {
+                self.composer.effort_picker = None;
+                input.update(cx, |i, cx| {
+                    i.set_value("Outline the release notes for our next update.", w, cx)
+                });
+            }
+        }
+        cx.notify();
+    }
+}

@@ -168,7 +168,22 @@ impl OrdinaryStartupView {
                     .readonly(disabled).disabled(self.closing)).children(self.prompt_hint(&e.input,cx)),
             )
             .children(self.live_voice_panel(&e.input,cx))
-            .children(self.live_mic(&e.input,locked,cx)).children(self.conversation_button(&e.input,locked,cx))
+            .child({
+                let mut controls=div().flex().justify_end().items_center().gap_1()
+                    .children(self.live_mic(&e.input,locked,cx));
+                if value.trim().is_empty(){
+                    controls=controls.children(self.conversation_button(&e.input,locked,cx)
+                        .map(|b|Self::composer_transition(b,false,cx)));
+                } else if !self.voice_in_progress() && ui.review.as_ref().is_none_or(|r|r.draft_text()!=value){
+                    let review=Button::new("ordinary.primary.review").primary()
+                        .icon(crate::ordinary_startup_view::ShellIcon::ArrowUp).rounded_full().w(px(36.)).h(px(36.))
+                        .tooltip("Review follow-up").accessibility_label("Review follow-up")
+                        .on_activate(locked || e.saved.submission_text_for(&value).is_none(),
+                            cx.listener(|v,_,w,cx|v.prepare_primary_draft(true,w,cx)));
+                    controls=controls.child(Self::composer_transition(review,true,cx));
+                }
+                controls
+            })
             .child(self.discard_primary_editor(locked, cx))
             .child(
                 Button::new("ordinary.primary.save")
@@ -178,14 +193,7 @@ impl OrdinaryStartupView {
                         cx.listener(|v, _, w, cx| v.prepare_primary_draft(false, w, cx)),
                     ),
             )
-            .child(
-                Button::new("ordinary.primary.review")
-                    .label("Review follow-up")
-                    .on_activate(
-                        locked || e.saved.submission_text_for(&value).is_none(),
-                        cx.listener(|v, _, w, cx| v.prepare_primary_draft(true, w, cx)),
-                    ),
-            ).child(Button::new("ordinary.primary.queue.last")
+            .child(Button::new("ordinary.primary.queue.last")
                 .label("Edit last paused prompt \u{b7} Alt+Up")
                 .on_activate(locked, cx.listener(move |v, _, w, cx| {
                     v.edit_last_connected_prompt(&input, w, cx);

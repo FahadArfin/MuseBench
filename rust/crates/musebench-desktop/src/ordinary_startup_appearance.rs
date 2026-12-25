@@ -185,6 +185,7 @@ impl OrdinaryStartupView {
                         _=>"The change could not be confirmed. Reload saved preferences before making another change.",
                     }.into();}
                 }
+                if key == "voiceCall" {this.voice_preferences_finished(window,cx);}
                 cx.notify();
             });
         }).detach();

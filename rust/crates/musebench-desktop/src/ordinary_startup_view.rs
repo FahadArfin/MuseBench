@@ -1092,7 +1092,11 @@ impl OrdinaryStartupView {
         if rail && self.personal_product { sidebar=sidebar.children(self.meta_chats(busy,cx)); }
         if !rail || !self.personal_product {
         sidebar=self.sidebar_drag_scroll(sidebar,cx);
-        sidebar=self.render_collections(sidebar,selection_busy,cx);
+        for group in self.group_order() {
+        if group != 2 {
+            sidebar = self.render_collection(group,sidebar,selection_busy,cx);
+            continue;
+        }
         let collapsed = self.projects_collapsed;
         let projects = Button::new("ordinary.native.projects.heading").ghost().w_full().h(px(30.)).px_2()
             .accessibility_label(if collapsed { "Expand Projects" } else { "Collapse Projects" })
@@ -1106,7 +1110,7 @@ impl OrdinaryStartupView {
                 }
             }));
         sidebar=sidebar.child(div().flex().items_center().gap_1()
-            .child(div().flex_1().min_w_0().child(projects))
+            .child(div().flex_1().min_w_0().child(self.group_heading(group, div().child(projects), cx)))
             .child(create));
         if !collapsed {
         sidebar=self.project_page_controls(sidebar,self.chat_selection_busy(),cx);
@@ -1148,6 +1152,7 @@ impl OrdinaryStartupView {
             sidebar=self.render_expanded_project(sidebar,project,selection_busy,cx);
         }
         }
+        }
         sidebar=sidebar.child(self.background_chat_controls(cx));
         } else if !self.navigation_owners().is_empty() {
             sidebar=sidebar.child(self.background_chat_controls(cx));
@@ -1170,7 +1175,7 @@ impl OrdinaryStartupView {
         let tools_button = |expanded: bool, cx: &mut Context<Self>| {
             let label = if expanded { "Hide options" } else { "Chat options" };
             let button = Button::new("ordinary.chat.tools.toggle").ghost()
-                        .icon(if expanded { ShellIcon::ChevronUp } else { ShellIcon::ChevronDown })
+                        .icon(if expanded { ShellIcon::X } else { ShellIcon::Ellipsis })
                         .accessibility_label(label).tooltip("Files, plans, approvals and queued prompts")
                         .selected(expanded)
                         .on_activate(false, cx.listener(|view, _, _, cx| {
@@ -1270,12 +1275,8 @@ impl OrdinaryStartupView {
                     .flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()
                     .font_weight(FontWeight::SEMIBOLD).text_size(px(17.))
                     .aria_label(format!("Selected chat: {title}")).child(title));
-                #[cfg(feature="standalone")]
-                if !self.chat_tools_expanded && !self.session_browser_open() && !self.session_browser_retained() {
-                    tabs = tabs.children(self.session_browser_entry(None, cx));
-                }
                 if self.room_available() && !self.room_visible() && !self.chat_tools_expanded {tabs=tabs.child(self.room_button(cx));}
-                tabs = tabs.child(tools_button(self.chat_tools_expanded, cx));
+                if self.chat_tools_expanded { tabs = tabs.child(tools_button(true, cx)); }
             }
             tabs = tabs.children(self.mobile_sharing_control(cx));
             if compact && !self.room_visible() {

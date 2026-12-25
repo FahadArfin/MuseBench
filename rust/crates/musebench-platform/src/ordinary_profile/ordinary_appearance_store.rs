@@ -61,6 +61,7 @@ pub struct OrdinaryAppearance {
     pub font: String,
     pub reduced_motion: bool,
     pub sidebar_collapsed: bool,
+    pub sidebar_groups: [u8; 3],
     pub wide_transcript: bool,
 }
 impl Default for OrdinaryAppearance {
@@ -85,6 +86,7 @@ impl Default for OrdinaryAppearance {
             font: "system".into(),
             reduced_motion: false,
             sidebar_collapsed: false,
+            sidebar_groups: [0,1,2],
             wide_transcript: false,
         }
     }
@@ -112,6 +114,7 @@ impl OrdinaryAppearance {
             ("font".into(), Value::String(self.font.clone())),
             ("reducedMotion".into(), Value::Bool(self.reduced_motion)),
             ("sidebarCollapsed".into(), Value::Bool(self.sidebar_collapsed)),
+            ("sidebarGroupOrder".into(), serde_json::json!(self.sidebar_groups)),
             ("transcriptWidth".into(), Value::String(if self.wide_transcript { "wide" } else { "narrow" }.into())),
         ])
     }
@@ -245,6 +248,12 @@ fn parse_envelope(
     }
     if let Some(v) = prefs.get("reducedMotion") {
         value.reduced_motion = v.as_bool().ok_or(AppearanceError::Invalid)?;
+    }
+    if let Some(order) = prefs.get("sidebarGroupOrder")
+        .and_then(|v| serde_json::from_value::<[u8; 3]>(v.clone()).ok())
+        .filter(|a| a.contains(&0) && a.contains(&1) && a.contains(&2))
+    {
+        value.sidebar_groups = order;
     }
     if let Some(v) = prefs.get("sidebarCollapsed") {
         value.sidebar_collapsed = v.as_bool().ok_or(AppearanceError::Invalid)?;
@@ -764,6 +773,12 @@ mod tests {
     #[test]
     fn ordinary_sidebar_preference_uses_original_key_and_default() {
         let (_, _, empty) = parse_envelope(None).unwrap();
+        assert_eq!(empty.sidebar_groups,[0,1,2]);
+        let (_,_,sorted)=parse_envelope(Some(br#"{"musebench.preferences.v1":"{\"sidebarGroupOrder\":[2,0,1]}"}"#)).unwrap();
+        assert_eq!(sorted.sidebar_groups,[2,0,1]);
+        assert_eq!(sorted.as_preferences()["sidebarGroupOrder"],serde_json::json!([2,0,1]));
+        let (_,_,invalid)=parse_envelope(Some(br#"{"musebench.preferences.v1":"{\"sidebarGroupOrder\":[2,2,1]}"}"#)).unwrap();
+        assert_eq!(invalid.sidebar_groups,[0,1,2]);
         assert!(!empty.sidebar_collapsed);
         assert!(!empty.wide_transcript);
         let (_, prefs, stored) = parse_envelope(Some(br#"{"musebench.preferences.v1":"{\"sidebarCollapsed\":true,\"transcriptWidth\":\"wide\",\"future\":42}"}"#)).unwrap();

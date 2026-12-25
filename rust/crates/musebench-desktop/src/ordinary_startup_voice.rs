@@ -11,9 +11,14 @@ mod private_check {
 pub(in super::super) use private_check::SpeechCheck;
 
 include!("ordinary_live_voice.rs");
+include!("ordinary_voice_quick.rs");
 include!("ordinary_prompt_completion.rs");
 include!("ordinary_conversation.rs");
 pub(super) struct VoicePane {
+    quick: Option<std::rc::Rc<VoiceStart>>,
+    quick_error:Option<&'static str>,
+    headset_ok: bool,
+    awaiting_headset: Option<std::rc::Weak<VoiceStart>>,
     live: Option<VoiceDraft>,
     suggestion: Option<PromptSuggestion>,
     autocomplete: bool,
@@ -49,7 +54,7 @@ impl VoicePane {
             }
         });
         Self {
-            live: None,call:None,suggestion:None,autocomplete:false,agent_calls:false,
+            quick:None,quick_error:None,headset_ok:false,awaiting_headset:None,live: None,call:None,suggestion:None,autocomplete:false,agent_calls:false,
             setup: None,
             setup_notice: String::new(),
             review: None,
@@ -104,7 +109,7 @@ impl VoicePane {
         self.notice = "Unsaved words from an earlier recording are available for review.".into();
     }
     pub(super) fn reset(&mut self) {
-        self.live=None;self.call=None;self.suggestion=None;
+        self.quick=None;self.live=None;self.call=None;self.suggestion=None;
         self.generation = std::rc::Rc::new(());
         self.capture.take();
         self.review = None;
@@ -147,7 +152,7 @@ impl VoicePane {
         self.capture.is_some()
     }
     pub(super) fn stop(&mut self) -> bool {
-        self.live=None;self.call=None;
+        self.quick=None;self.live=None;self.call=None;
         if let Some(active) = &self.capture {
             active
                 .cancel

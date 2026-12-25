@@ -312,6 +312,13 @@ pub(crate) fn run() {
                     cx.spawn_in(w, async move |this, cx| {
                         if seeded {
                             capture_when(&this, cx, "chat.jpg", Stage::SeededChat).await;
+                            if std::env::var_os("MUSEBENCH_VISUAL_VOICE").is_some(){
+                                for (stage,name) in ["composer-empty.jpg","dictate-setup.jpg","call-setup.jpg","access.jpg","reasoning.jpg"].into_iter().enumerate(){
+                                    this.update_in(cx,|v,w,cx|v.fixture_voice_setup(stage,w,cx)).unwrap();
+                                    capture_when(&this,cx,name,Stage::SeededChat).await;
+                                }
+                                this.update_in(cx,|v,w,cx|v.fixture_voice_setup(5,w,cx)).unwrap();
+                            }
                             // In-memory design samples only. Never persist example tool results.
                             this.update_in(cx,|v,_,cx|{
                                 assert_eq!(v.messages.len(),2);
