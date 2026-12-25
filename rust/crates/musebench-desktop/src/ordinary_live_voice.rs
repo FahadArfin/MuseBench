@@ -25,7 +25,7 @@ impl OrdinaryStartupView {
     fn voice_key_controls(&self, busy: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let voice = &self.composer.voice;
         let muted = cx.theme().muted_foreground;
-        let description = "Mic or Alt+V streams audio to Meta. Live and recorded dictation use this API key only. Muse Code keeps its current billing.";
+        let description = "Voice streams audio to Meta using a separate API key. Muse Code billing stays unchanged.";
         let mut group = div()
             .flex()
             .flex_col()

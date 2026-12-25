@@ -323,7 +323,7 @@ pub use native::{SavedTraySnapshot, SavedUsageAnalytics};
 #[cfg(windows)]
 pub use native::{SavedImports, SavedImportedChat, ImportCard, ImportMessage, ImportedChatImageArchive};
 #[cfg(windows)]
-pub use native::ordinary_appearance_store::{SavedDesktopAssist,DesktopAssistApp,SavedReplyFeedback,SavedBackgroundPreference,SavedMuseCard,SavedSiteSetup,SiteLaunchPreferences,OrdinaryAppearance,AppearanceRead,AppearanceError,SavedAppearance,NewChatDefaults};
+pub use native::ordinary_appearance_store::{SavedDesktopAssist,DesktopAssistApp,SavedReplyFeedback,SavedBackgroundPreference,SavedMuseCard,SavedSiteSetup,SiteLaunchPreferences,VoiceCallPreferences,OrdinaryAppearance,AppearanceRead,AppearanceError,SavedAppearance,NewChatDefaults};
 #[cfg(windows)]
 pub(crate) use native::ordinary_appearance_store::OrdinaryAppearanceStore;
 

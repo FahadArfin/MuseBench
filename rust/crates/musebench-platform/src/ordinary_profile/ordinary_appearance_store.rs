@@ -28,8 +28,21 @@ pub enum AppearanceError {
     Conflict,
     Unknown,
 }
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct VoiceCallPreferences {
+    pub rain: bool,
+    pub language: usize,
+    pub duration: usize,
+    pub idle: usize,
+    pub output: String,
+    pub headphones: bool,
+    pub retain: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrdinaryAppearance {
+    pub voice_call: VoiceCallPreferences,
     pub chat_defaults: NewChatDefaults,
     pub enter_to_send: bool,
     pub show_predictions: bool,
@@ -66,6 +79,7 @@ impl Default for OrdinaryAppearance {
             notification_volume: None,
             notification_pcm: Arc::default(),
             windows_dictation: false,
+            voice_call: Default::default(),
             theme: "dark".into(),
             text_size: "medium".into(),
             font: "system".into(),
@@ -217,6 +231,7 @@ fn parse_envelope(
     if let Some(level @ ("soft" | "medium" | "strong")) = prefs.get("notificationIntensity").and_then(Value::as_str) {
         value.notification_intensity = level.into();
     }
+    value.voice_call = prefs.get("voiceCall").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
     value.windows_dictation = prefs.get("windowsDictation").and_then(Value::as_bool).unwrap_or(false);
     value.notification_sound = prefs.get("notificationSound").and_then(Value::as_bool).unwrap_or(false);
     if let Some(v) = prefs.get("theme") {
@@ -567,6 +582,9 @@ impl OrdinaryAppearanceStore {
             ("notificationIntensity", &current.notification_intensity, &next.notification_intensity),
         ] {
             if before != after { prefs.insert(key.into(), Value::String(after.clone())); }
+        }
+        if current.voice_call != next.voice_call {
+            prefs.insert("voiceCall".into(), serde_json::json!(next.voice_call));
         }
         if current.notification_pcm != next.notification_pcm {
             use base64::Engine as _;

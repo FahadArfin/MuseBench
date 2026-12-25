@@ -152,7 +152,7 @@ impl OrdinaryStartupView {
         };
         self.commit_appearance(review, next, key, window, cx);
     }
-    fn commit_appearance(&mut self, review: Arc<SavedAppearance>,
+    pub(super) fn commit_appearance(&mut self, review: Arc<SavedAppearance>,
         next: musebench_platform::ordinary_profile::OrdinaryAppearance, key: &'static str,
         window: &mut Window, cx: &mut Context<Self>) {
         if self.appearance.writing || self.busy() || self.closing || self.has_full_view()
@@ -163,7 +163,7 @@ impl OrdinaryStartupView {
         self.appearance.writing = true;
         let (saving, saved_label) = match key {
             "defaultReasoning" | "defaultApproval" => ("Saving new chat defaults…", "New chat defaults saved."),
-            "windowsDictation" => ("Saving voice settings…", "Voice settings saved."),
+            "windowsDictation" | "voiceCall" => ("Saving voice settings…", "Voice settings saved."),
             "notifyCompletion" | "notifyAttention" | "notificationSound" | "notificationTone" | "notificationIntensity" =>
                 ("Saving notification preferences…", "Notification preferences saved."),
             "enterToSend" | "showPredictions" | "musePredictions" | "autoPreviewFiles"

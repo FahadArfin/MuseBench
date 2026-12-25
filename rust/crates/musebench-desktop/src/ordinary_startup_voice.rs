@@ -351,6 +351,7 @@ impl OrdinaryStartupView {
             Err(error) => panel = panel.child(div().id("voice.budget.error").role(Role::Status).child(error)),
         }
         if let Some(review)=self.appearance.review.clone() {
+            panel = panel.child(self.call_preferences(busy, cx));
             let enabled=review.value.windows_dictation;
             panel=panel.child(div().flex().flex_wrap().items_center().justify_between().gap_3().py_3()
                 .border_t_1().border_color(cx.theme().border)
