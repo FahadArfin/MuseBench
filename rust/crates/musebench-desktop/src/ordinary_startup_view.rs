@@ -1590,6 +1590,7 @@ impl OrdinaryStartupView {
                 }
                 let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if reviewing || self.appearance.wide(){1080.}else{800.}))
                     .flex().flex_col().child(if reviewing { self.quick_review_panel(cx).into_any_element() } else { history.into_any_element() }).children(self.chat_dispatch(window, cx)).children((!live_rows && !self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.inline_send_feedback(cx))
+                    .children(self.composer_access_card(window,cx))
                     .child(self.render_composer(busy,window,cx))
                     .children(start.then(||div().flex_1().min_h_0()
                         .children(self.chat_starters(busy,workspace_width,window,cx))));

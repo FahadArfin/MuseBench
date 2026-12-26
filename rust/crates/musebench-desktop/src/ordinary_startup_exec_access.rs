@@ -92,11 +92,23 @@ impl OrdinaryStartupView {
         disabled: bool,
         cx: &mut Context<Self>,
     ) -> Div {
-        row.child("Use the selected Muse CLI for reviewed Chat and Plan requests in this chat. Muse will check the workspace, Windows sandbox and execution format. A saved interactive session must be detached before switching.")
-            .child(Button::new("ordinary.saved.cli.access.confirm").label("Choose CLI for restricted access")
-                .on_activate(disabled,cx.listener(|this,_,w,cx|this.select_local_cli(Check::RestrictedAccess,w,cx))))
-            .child(Button::new("ordinary.saved.cli.access.cancel").label("Cancel")
-                .on_activate(disabled,cx.listener(|this,_,_,cx|{this.local_cli.review=None;cx.notify();})))
+        let target = self.cli_target();
+        let cancel = target.clone();
+        row.child(div().w_full().text_color(cx.theme().muted_foreground)
+                .child("Chat runs without a shell. Plans are read-only. Muse checks the Windows sandbox first."))
+            .child(Self::access_actions()
+                .child(Button::new("ordinary.saved.cli.access.cancel").ghost().rounded_full().label("Cancel")
+                    .on_activate(disabled,cx.listener(move |this,_,_,cx|{
+                        if this.cli_target() == cancel {
+                            this.local_cli.review=None;
+                            this.local_cli.composer_access=None;
+                            cx.notify();
+                        }
+                    })))
+                .child(Button::new("ordinary.saved.cli.access.confirm").primary().rounded_full().label("Choose Muse CLI")
+                    .on_activate(disabled,cx.listener(move |this,_,w,cx|{
+                        if this.cli_target() == target { this.select_local_cli(Check::RestrictedAccess,w,cx); }
+                    }))))
     }
 
     pub(super) fn connect_restricted_access(
@@ -170,6 +182,7 @@ impl OrdinaryStartupView {
                     Ok(connection) => {
                         this.local_cli.prediction_image = Some(retained_image);
                         this.local_cli.last_completed = None;
+                        this.local_cli.composer_access = None;
                         this.local_cli.access = Some(RestrictedAccess { connection: Arc::new(connection), _picker: picker });
                         this.local_cli.notice = format!("Restricted Muse CLI {cli_version} access is ready for this chat.");
                     }

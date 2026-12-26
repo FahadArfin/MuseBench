@@ -47,6 +47,7 @@ impl Capture {
 
 type Target = Option<gpui::Point<gpui::Pixels>>;
 thread_local! {
+    static CANCEL: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
     static STOP: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
     static RESET: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
     static FAIL_NEXT_READ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -54,6 +55,14 @@ thread_local! {
 
 pub(in crate::ordinary_startup_view) fn fail_history_read() -> bool {
     FAIL_NEXT_READ.replace(false)
+}
+
+pub(in crate::ordinary_startup_view) fn remember_cancel(
+    boxes: Vec<gpui::Bounds<gpui::Pixels>>,
+    _: &mut Window,
+    _: &mut App,
+) {
+    CANCEL.set(boxes.first().map(|b| b.center()));
 }
 
 pub(in crate::ordinary_startup_view) fn remember_stop(
@@ -137,6 +146,7 @@ impl Mode {
 enum Step {
     Ready,
     Draft,
+    Access(bool),
     Enter,
     Delta(usize),
     FixModel,
@@ -217,9 +227,29 @@ impl Journey {
                         cx,
                     );
                 }
-                self.step = Step::Draft;
+                self.step = if self.mode == Mode::Disconnected {
+                    Step::Access(false)
+                } else { Step::Draft };
+            }
+            Step::Access(full) if !view.busy() => {
+                if cli.review.is_none() {
+                    view.review_composer_access(full, w, cx);
+                    return Ok(false);
+                }
+                let check = if full { Check::Connect } else { Check::RestrictedAccess };
+                if cli.expanded || !view.composer_access_current()
+                    || cli.review.as_ref().map(|(_, c)| *c) != Some(check) || marker.exists() {
+                    return Err("Unexpected access review".into());
+                }
+                let image = if full { "chat-full.jpg" } else { "chat-restricted.jpg" };
+                if !self.shot.take(w, image)? { return Ok(false); }
+                click(CANCEL.take(), w, cx)?;
+                self.step = if full { Step::Draft } else { Step::Access(true) };
             }
             Step::Draft if !view.busy() => {
+                if self.mode == Mode::Disconnected && (cli.review.is_some() || cli.composer_access.is_some()) {
+                    return Err("Cancel left access review open".into());
+                }
                 if self.mode.hub() || self.mode.welcome() {
                     let input = if self.mode.welcome() {
                         view.navigation.request.clone()

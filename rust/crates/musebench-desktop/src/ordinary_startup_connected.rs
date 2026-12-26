@@ -392,6 +392,19 @@ impl OrdinaryStartupView {
             && self.local_cli.live.review.is_some()
             && self.cli_target().is_some_and(|owner| self.local_cli.review.as_ref() == Some(&(owner, Check::Connect)))
     }
+    pub(super) fn access_options_button(&self, disabled: bool, cx: &mut Context<Self>) -> Option<Button> {
+        let token = self.local_cli.live.review_token.clone();
+        if !self.connection_review_current(&token) { return None; }
+        Some(Button::new("access.options").ghost().compact().rounded_full()
+            .label(if self.local_cli.access_options { "Hide options" } else { "More options" })
+            .on_activate(disabled, cx.listener(move |s,_,_,cx| {
+                if s.connection_review_current(&token) {
+                    s.local_cli.access_options = !s.local_cli.access_options;
+                    cx.notify();
+                }
+            })))
+    }
+
     pub(super) fn confirm_connection_controls(
         &self,
         row: Div,
@@ -406,6 +419,7 @@ impl OrdinaryStartupView {
         if self.local_cli.live.extensions_blocked {
             row = row.child("Couldn’t verify this project’s instructions, plugins, hooks or MCP servers. Review saved permissions in Customize before connecting.");
         } else if cfg!(feature = "standalone") && review.can_review_extensions() {
+            if !self.composer_access_current() || self.local_cli.access_options {
             let enabled = self.local_cli.live.images.opt_in;
             let target = self.cli_target();
             row = row.child(Button::new("ordinary.saved.cli.images.enable")
@@ -453,6 +467,7 @@ impl OrdinaryStartupView {
                 }
                 row = self.discovery_connection_choice(row, disabled, cx);
             }
+            }
         }
         let token = self.local_cli.live.review_token.clone();
         if let Some(id) = review.saved_session_id() {
@@ -479,11 +494,25 @@ impl OrdinaryStartupView {
             "Workspace trust is on for this connection."
         } else { "Workspace trust is off." };
         let cancel = token.clone();
-        row.child(div().child(format!("{action} in {} with Full access. Muse will keep this connection open for this chat. {trust}",review.workspace_root())))
-            .child(Button::new("ordinary.saved.cli.confirm-connect").label("Choose Muse CLI and connect").on_activate(blocked,
-                cx.listener(move |this,_,w,cx| {if this.connection_review_current(&token) {this.select_local_cli(Check::Connect,w,cx);}})))
-            .child(Button::new("ordinary.saved.cli.cancel-connect").label("Cancel").on_activate(disabled,
-                cx.listener(move |this,_,_,cx|{if this.connection_review_current(&cancel) {this.local_cli.review=None;this.local_cli.live.clear_review();cx.notify();}})))
+        let path = review.workspace_root().to_string().replace('\\', "\\\u{200b}").replace('/', "/\u{200b}");
+        let details = if self.composer_access_current() && !self.local_cli.access_options {
+            if review.saved_session_id().is_some() {
+                format!("Resume saved session · {trust}")
+            } else { trust.to_owned() }
+        } else { format!("{action} in {path} · {trust}") };
+        row.child(div().w_full().child("Muse can run commands and edit files outside this project without a sandbox."))
+            .child(div().w_full().text_size(px(12.)).text_color(cx.theme().muted_foreground)
+                .child(details))
+            .child(Self::access_actions()
+                .child(Button::new("ordinary.saved.cli.cancel-connect").ghost().rounded_full().label("Cancel").on_activate(disabled,
+                    cx.listener(move |this,_,_,cx|{if this.connection_review_current(&cancel) {
+                        this.local_cli.review=None;
+                        this.local_cli.composer_access=None;
+                        this.local_cli.live.clear_review();
+                        cx.notify();
+                    }})))
+                .child(Button::new("ordinary.saved.cli.confirm-connect").rounded_full().label("Choose CLI for full access").on_activate(blocked,
+                    cx.listener(move |this,_,w,cx| {if this.connection_review_current(&token) {this.select_local_cli(Check::Connect,w,cx);}}))))
     }
 
     fn detach_saved_muse(&mut self, cx: &mut Context<Self>) {
@@ -615,6 +644,7 @@ impl OrdinaryStartupView {
                         let needs_recovery = owners.needs_recovery;
                         this.local_cli.navigation=owners.navigation.clone();
                         let id = owners.peer.opened().session_id.clone();
+                        this.local_cli.composer_access = None;
                         this.local_cli.live = Live {
                             images: image_tools::ImageTools::connected(enable_images),
                             desktop: assist::DesktopTools::connected(enable_desktop),

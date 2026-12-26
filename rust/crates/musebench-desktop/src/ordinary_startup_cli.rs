@@ -110,6 +110,8 @@ pub(super) struct LocalCli {
     navigation: Option<musebench_platform::ordinary_profile::SavedChatNavigation>,
     review: Option<(Selection, Check)>,
     expanded: bool,
+    composer_access: Option<(Selection, Check)>,
+    access_options: bool,
     inventory: Option<musebench_core::msp_inventory::Inventory>,
     catalog: Option<OfflineCatalog>,
     catalog_browse: catalog_ui::Browse,
@@ -208,6 +210,8 @@ impl LocalCli {
         self.history = Default::default();
         self.access = None;
         self.expanded = false;
+        self.composer_access = None;
+        self.access_options = false;
         self.inventory = None;
         self.catalog = None;
         self.catalog_browse=Default::default();
@@ -329,7 +333,13 @@ impl OrdinaryStartupView {
     pub(super) fn review_composer_access(&mut self, full: bool, w: &mut Window, cx: &mut Context<Self>) {
         if self.local_cli.live.connected() || self.selected_chat_busy() || self.closing
             || self.local_cli.uncertain || self.cli_target().is_none() { return; }
-        self.local_cli.expanded = true;
+        let Some(owner) = self.cli_target() else { return };
+        if self.local_cli.review.is_some() && self.local_cli.review != self.local_cli.composer_access { return; }
+        self.local_cli.composer_access = None;
+        self.local_cli.access_options = false;
+        self.local_cli.live.clear_review();
+        self.local_cli.review = None;
+        self.local_cli.notice.clear();
         if full {
             if self.local_cli.access.is_some() {
                 if !self.allow_native_navigation(w, cx) { return; }
@@ -339,6 +349,11 @@ impl OrdinaryStartupView {
             self.review_muse_connection(w, cx);
         } else if self.local_cli.access.is_none() {
             self.review_local_cli(Check::RestrictedAccess, cx);
+        }
+        let check = if full { Check::Connect } else { Check::RestrictedAccess };
+        if self.local_cli.running || self.local_cli.review.as_ref() == Some(&(owner.clone(), check)) {
+            self.local_cli.composer_access = Some((owner, check));
+            self.local_cli.expanded = false;
         }
         cx.notify();
     }
@@ -417,6 +432,9 @@ impl OrdinaryStartupView {
         let busy=if matches!(check,Check::Connect|Check::RestrictedAccess){self.selected_chat_busy()}else{self.busy()};
         if busy || self.closing || self.local_cli.uncertain {
             return;
+        }
+        if !matches!(check, Check::Connect | Check::RestrictedAccess) {
+            self.local_cli.composer_access = None;
         }
         if self.background_chats.version_cleanup_unknown {
             self.local_cli.notice = "CLI shutdown could not be confirmed. Further checks are blocked.".into();
@@ -522,6 +540,7 @@ impl OrdinaryStartupView {
             FilePoll::Ready(image) if current => image,
             FilePoll::Cancelled => {
                 if self.local_cli.check == Check::Connect { self.local_cli.live.clear_review(); }
+                self.local_cli.composer_access = None;
                 self.local_cli.notice = "Selection cancelled.".into();
                 self.inline_picker_failure(self.local_cli.check, true);
                 cx.notify();
@@ -696,6 +715,57 @@ impl OrdinaryStartupView {
         false
     }
 
+    fn access_actions() -> Div {
+        let row = div().flex().flex_wrap().justify_end().gap_2();
+        #[cfg(all(test,feature="standalone",debug_assertions))]
+        let row = row.on_children_prepainted(private_window::chat_enter::remember_cancel);
+        row
+    }
+
+    fn composer_access_current(&self) -> bool {
+        let cli = &self.local_cli;
+        cli.composer_access.as_ref().is_some_and(|(owner, check)| {
+            !cli.expanded && !cli.live.connected() && self.cli_target().as_ref() == Some(owner)
+                && !cli.turn.active() && (cli.review.as_ref() == cli.composer_access.as_ref()
+                    || (cli.review.is_none() && (cli.transitioning() || !cli.notice.is_empty())
+                        && (cli.check == *check || *check == Check::Connect)))
+        })
+    }
+
+    pub(super) fn composer_access_card(&self, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
+        if !self.composer_access_current() { return None; }
+        let cli = &self.local_cli;
+        let full = matches!(cli.composer_access, Some((_, Check::Connect)));
+        let disabled = self.selected_chat_busy() || cli.uncertain || self.closing;
+        let body = div().flex().flex_col().min_w_0().w_full().gap_2().text_size(px(13.));
+        let body = if cli.review.is_none() {
+            let owner = cli.composer_access.clone();
+            body.child(cli.notice.clone()).children((!cli.transitioning()).then(||
+                Button::new("access.dismiss").ghost().compact().rounded_full().label("Dismiss")
+                    .on_activate(false, cx.listener(move |v,_,_,cx| {
+                        if v.local_cli.composer_access == owner && !v.local_cli.transitioning() {
+                            v.local_cli.composer_access = None;
+                            cx.notify();
+                        }
+                    }))))
+        } else if full {
+            self.confirm_connection_controls(body, disabled, cx)
+        } else {
+            self.confirm_restricted_access(body, disabled, cx)
+        };
+        let title = if full { "Full access" } else { "Restricted access" };
+        Some(div().w_full().min_w_0().flex_shrink_0().mb_2().p_3().rounded(px(18.))
+            .bg(cx.theme().popover).border_1().border_color(cx.theme().border)
+            .child(div().id("composer.access.review").role(Role::Group).aria_label(title)
+                .max_h(px((f32::from(window.viewport_size().height)*0.38).clamp(120.,340.)))
+                .overflow_y_scroll().flex().flex_col().gap_2()
+                .child(div().flex().items_center().justify_between().flex_shrink_0()
+                    .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD)
+                        .text_color(if full { rgb(0xffa462).into() } else { cx.theme().primary }).child(title))
+                    .children(full.then(|| self.access_options_button(disabled, cx)).flatten()))
+                .child(body.flex_shrink_0())))
+    }
+
     pub(super) fn cli_controls(&self, busy: bool, cx: &mut Context<Self>) -> Div {
         if let Some(draft) = &self.local_cli.disconnect_draft {
             return self.disconnected_text_panel(draft, cx);
@@ -727,6 +797,7 @@ impl OrdinaryStartupView {
             row = row.child(panel);
         }
         let disabled = busy || self.local_cli.uncertain || self.closing;
+        if self.composer_access_current() { return row; }
         if !self.local_cli.expanded && !self.chat_tools_expanded && self.saved.inputs.worker().is_none() {
             return row;
         }
