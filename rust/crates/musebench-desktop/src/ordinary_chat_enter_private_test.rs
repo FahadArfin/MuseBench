@@ -146,6 +146,9 @@ impl Mode {
 enum Step {
     Ready,
     Draft,
+    HubRow,
+    Preference,
+    Dictate,
     Access(bool),
     Enter,
     Delta(usize),
@@ -228,8 +231,36 @@ impl Journey {
                     );
                 }
                 self.step = if self.mode == Mode::Disconnected {
-                    Step::Access(false)
+                    use musebench_platform::ordinary_profile::{SidebarCollection, SidebarSection};
+                    let group = SidebarSection::Chats(self.project.clone());
+                    let page = SidebarCollection::open(view.saved.profile.clone(), group,
+                        Instant::now() + Duration::from_secs(5)).map_err(|_| "Missing chats")?;
+                    view.projects_collapsed = false;
+                    view.saved.sidebar.collections.restore(page);
+                    view.navigate_saved(navigation::Action::Project(self.project.clone()), w, cx);
+                    Step::HubRow
                 } else { Step::Draft };
+            }
+            Step::HubRow if !view.busy() && view.overview.ready() => {
+                use musebench_platform::ordinary_profile::SidebarSection;
+                let group = SidebarSection::Chats(self.project.clone());
+                let row = view.section_rows(&group).iter().find(|r| Some(&r.id) == self.task.as_ref())
+                    .ok_or("Project lost its chat")?.clone();
+                view.navigate_saved(navigation::Action::Listed(row), w, cx);
+                self.step = Step::Preference;
+            }
+            Step::Preference if view.section == Section::Code && !view.busy()
+                && view.composer.preview_ready(&view.selected) => {
+                use musebench_platform::ordinary_profile::SavedOptionChange;
+                view.save_chat_control(SavedOptionChange::Reasoning("medium".into()), cx);
+                if !view.composer.saving_control() { return Err("Lost preference layout".into()); }
+                self.step = Step::Dictate;
+            }
+            Step::Dictate if !view.busy() && view.composer.preview_ready(&view.selected) => {
+                view.fixture_voice_setup(1, w, cx);
+                if !self.shot.take(w, "chat-dictate.jpg")? { return Ok(false); }
+                view.dismiss_live_voice(w, cx);
+                self.step = Step::Access(false);
             }
             Step::Access(full) if !view.busy() => {
                 if cli.review.is_none() {

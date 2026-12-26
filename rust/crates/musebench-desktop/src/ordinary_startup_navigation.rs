@@ -456,6 +456,14 @@ impl OrdinaryStartupView {
         let expected_profile=profile.clone();
         let expected_generation=self.saved.generation.clone();
         let previous = self.saved.sidebar.active.clone();
+        // Selecting a project touches its newest chat. An expanded sidebar may
+        // still hold the pre-selection timestamp. Only refresh a visible row.
+        let listed_page = match &action {
+            Action::Listed(row) => self.saved.sidebar.collections.pages().into_iter().find(|(section, _)|
+                self.section_rows(section).iter().any(|r| r.id == row.id && r.project_id == row.project_id
+                    && r.updated_at == row.updated_at)),
+            _ => None,
+        };
         let expected_selection=previous.clone();
         let defaults = self.appearance.review.as_ref().map(|r| r.value.chat_defaults.clone()).unwrap_or_default();
         self.loading = true;
@@ -476,7 +484,22 @@ impl OrdinaryStartupView {
             let mut tutorial_result=None;
             let mut created=None;
             match for_worker {
-                Action::Listed(row)=>OrdinarySavedNavigation::select_listed_chat(profile.clone(),p,t,&row,&owners,d)?,
+                Action::Listed(row) => {
+                    let select = |target: &musebench_platform::ordinary_profile::SidebarChat|
+                        OrdinarySavedNavigation::select_listed_chat(profile.clone(), p, t, target, &owners, d);
+                    match select(&row) {
+                        Err(ColdComposerError::Stale) if listed_page.is_some() => {
+                            let (section, start) = listed_page.ok_or(ColdComposerError::Stale)?;
+                            let page = musebench_platform::ordinary_profile::SidebarCollection::containing(
+                                profile.clone(), section, start, d).map_err(|_| ColdComposerError::Stale)?;
+                            let fresh = page.rows.iter().find(|r| r.id == row.id && r.project_id == row.project_id
+                                && r.title == row.title && r.project_name == row.project_name && r.pinned == row.pinned
+                                && r.updated_at > row.updated_at).ok_or(ColdComposerError::Stale)?;
+                            select(fresh)?;
+                        }
+                        result => result?,
+                    }
+                }
                 Action::Mobile(project,task,updated,receipt)=>{
                     OrdinarySavedNavigation::select_from_companion(profile.clone(),p,t,&project,&task,&updated,&owners,&receipt,d)?;
                 }

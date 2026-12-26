@@ -34,6 +34,8 @@ impl OrdinaryStartupView {
     fn chat_control_row(&self, row: Div, locked: bool, cx: &mut Context<Self>) -> Div {
         let controls = match self.composer.owner.as_ref() {
             Some(owner) => owner.chat_controls(),
+            None if self.composer.saving_control_for(&self.selected) =>
+                self.composer.review_control_labels.as_ref(),
             None if locked && self.composer.state == State::ReadingFiles
                 && self.composer.bound == self.selected && self.summary_diff_visible() => {
                 self.composer.review_control_labels.as_ref()
@@ -550,6 +552,13 @@ impl OrdinaryStartupView {
         };
         let profile = self.saved.profile.clone();
         let bound = self.composer.bound.clone();
+        self.composer.review_control_labels = owner.chat_controls().cloned().map(|(approval, effort)| {
+            match &change {
+                SavedOptionChange::Reasoning(next) => (approval, next.clone()),
+                SavedOptionChange::Approval(next) => (next.clone(), effort),
+                _ => (approval, effort),
+            }
+        });
         self.composer.state = State::Saving;
         let job = cx.background_executor().spawn(async move {
             let result = owner.change_chat_control(
@@ -563,9 +572,13 @@ impl OrdinaryStartupView {
             let (profile,owner,result)=job.await;
             let _=this.update(cx,|s,cx|{
                 if s.composer.state!=State::Saving || s.composer.bound!=bound || !std::sync::Arc::ptr_eq(&s.saved.profile,&profile) {return;}
+                s.composer.review_control_labels = None;
                 match result {
                     Ok(next) if next.view()==owner.view() => {
-                        s.bind_saved_draft(next);
+                        // Only the settings revision changed. Preserve the input,
+                        // selection, predictions, and current attachment previews.
+                        s.composer.owner = Some(next);
+                        s.composer.state = State::Ready;
                         s.composer.status.clear();
                     }
                     other => {

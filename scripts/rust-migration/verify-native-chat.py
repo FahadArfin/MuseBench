@@ -118,7 +118,7 @@ def main():
         "escape": ["draft", "partial", "stopped"],
     }.get(args.mode, ["draft", "partial", "live", "final", "returned"])
     if args.mode == "disconnected":
-        stages.extend(["restricted", "full"])
+        stages.extend(["dictate", "restricted", "full"])
     if args.mode == "legacy":
         stages.extend(["model", "retry"])
     if args.mode == "reload":

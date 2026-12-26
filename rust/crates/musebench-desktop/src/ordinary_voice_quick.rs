@@ -28,6 +28,7 @@ struct VoiceStart {
     cap: bool,
     headset: bool,
     suggested: Option<std::path::PathBuf>,
+    show_setup: std::cell::Cell<bool>,
 }
 
 fn suggested_key_path() -> Option<std::path::PathBuf> {
@@ -63,6 +64,7 @@ impl OrdinaryStartupView {
             cap: false,
             headset: false,
             suggested: None,
+            show_setup: std::cell::Cell::new(true),
         }));
         self.composer.voice.quick_error = Some(msg);
     }
@@ -103,6 +105,7 @@ impl OrdinaryStartupView {
             cap,
             headset,
             suggested: if key { suggested_key_path() } else { None },
+            show_setup: std::cell::Cell::new(call.is_some()),
         }));
         cx.notify();
         true
@@ -210,6 +213,23 @@ impl OrdinaryStartupView {
             .gap_2()
             .text_sm();
         let mut actions = div().flex().items_center().flex_wrap().gap_2();
+        if !q.show_setup.get() {
+            let pending = q.clone();
+            return div().flex().items_center().justify_end().gap_1()
+                .child(Button::new("dictation.setup").rounded_full().icon(ShellIcon::Settings)
+                    .tooltip("Set up dictation · Meta API credits")
+                    .accessibility_label("Set up dictation with Meta API credits")
+                    .on_activate(false, cx.listener(move |_,_,_,cx| {
+                        pending.show_setup.set(true);
+                        cx.notify();
+                    })))
+                .child(Button::new("dictation.dismiss").ghost().rounded_full().icon(ShellIcon::X)
+                    .tooltip("Cancel").accessibility_label("Cancel dictation setup")
+                    .on_activate(false, cx.listener(|s,_,_,cx| {
+                        s.composer.voice.quick = None;
+                        cx.notify();
+                    }))).into_any_element();
+        }
         let mut info = vec![];
         if q.key {
             info.push("Save Meta key in Windows Credential Manager");

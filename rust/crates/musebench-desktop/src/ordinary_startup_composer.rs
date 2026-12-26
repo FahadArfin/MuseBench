@@ -100,6 +100,12 @@ impl Composer {
         }
     }
     pub(super) fn speech_recording(&self)->bool{self.voice.recording()}
+    pub(super) fn saving_control_for(&self, selected: &Option<Selection>) -> bool {
+        self.saving_control() && &self.bound == selected
+    }
+    pub(super) fn saving_control(&self) -> bool {
+        self.state == State::Saving && self.review_control_labels.is_some()
+    }
     pub(super) fn preview_ready(&self, selected: &Option<Selection>) -> bool {
         self.state == State::Ready && &self.bound == selected && self.owner.is_some()
     }

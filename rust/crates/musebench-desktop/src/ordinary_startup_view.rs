@@ -1558,8 +1558,10 @@ impl OrdinaryStartupView {
                     );
                 }
                 let weak=cx.entity().downgrade();
+                // A preference write retains this editor and its position.
                 let ready = self.composer.preview_ready(&self.selected);
-                let start = !reviewing && empty_chat && ready && !self.chat_tools_expanded && !self.chat_find_open()
+                let keep_layout = self.composer.saving_control_for(&self.selected);
+                let start = !reviewing && empty_chat && (ready || keep_layout) && !self.chat_tools_expanded && !self.chat_find_open()
                     && !self.local_cli.connected_muse() && !self.local_cli.preview_blocked()
                     && !self.composer.speech_recording() && !self.composer.reviewing_close()
                     && window.viewport_size().height >= px(520.);
