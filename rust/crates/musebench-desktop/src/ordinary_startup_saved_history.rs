@@ -467,6 +467,7 @@ impl OrdinaryStartupView {
             return;
         };
         self.auto_preview.select(&self.selected);
+        let read_epoch = self.history_viewport.begin_read();
         let resuming = matches!(page, Page::Resume(_));
         let passive = matches!(page, Page::Latest | Page::Resume(_));
         let observe_tail = passive || matches!(page, Page::JumpLatest);
@@ -516,9 +517,13 @@ impl OrdinaryStartupView {
         cx.spawn_in(w,async move|this,cx|{
             let result=job.await;
             let _=this.update(cx,|this,cx|{
-                if !Arc::ptr_eq(&expected_profile, &this.saved.profile) { return; }
+                if !Arc::ptr_eq(&expected_profile, &this.saved.profile)
+                    || !this.history_viewport.current_read(read_epoch) { return; }
                 this.loading=false;
                 if saved_history_owner_current(&selection, &this.selected, &expected_profile, &this.saved.profile) {
+                    #[cfg(all(test, feature = "standalone", debug_assertions))]
+                    let result = result.filter(|_| !observe_tail || !super::local_cli::private_window::chat_enter::fail_history_read());
+                    if observe_tail { this.settle_inline_send(result.is_some()); }
                     if handoff.as_ref().is_some_and(|(request, page, position, id)|
                         !Arc::ptr_eq(&expected_profile, &this.saved.profile)
                             || !this.handoff_history_navigation_current(request, *page, *position, id)) {
@@ -716,7 +721,7 @@ impl OrdinaryStartupView {
     }
 
     pub(super) fn transcript_row(&self,index:usize,cx:&mut Context<Self>)->AnyElement {
-        let Some(message)=self.messages.get(index) else {return div().into_any_element();};
+        let Some(message)=self.messages.get(index) else {return self.reply_row(index - self.messages.len(),cx);};
         // Keep the virtual list aligned with saved indices and reading positions.
         if index < 2 && self.has_starter_pair() {
             return div().h(px(1.)).into_any_element();

@@ -20,6 +20,8 @@ mod native_billing_job_test;
 pub(crate) use native_billing_job_test::assert_native_billing_provider_scope;
 #[path = "exec_readiness_job.rs"]
 mod exec_readiness_job;
+#[path = "chat_only.rs"]
+mod chat_only;
 #[path="managed_git_job.rs"] pub(in crate::process) mod managed_git_job;
 #[path = "interactive_msp_read.rs"]
 mod interactive_msp_read;
@@ -32,7 +34,8 @@ pub use interactive_msp_read::MspCapabilityReceipt;
 pub(in crate::process) use interactive_msp_read::read_interactive_capabilities;
 #[path = "restricted_turn.rs"]
 mod restricted_turn;
-pub(in crate::process) use exec_readiness_job::{exec_readiness, exec_readiness_with_progress, readiness_failure, temporary_chat_readiness_with_guidance};
+pub(in crate::process) use exec_readiness_job::{exec_readiness, exec_readiness_with_progress, readiness_failure, saved_chat_readiness_with_progress, temporary_chat_readiness_with_guidance};
+pub(in crate::process) use exec_readiness_job::SavedChatReadiness;
 use exec_readiness_job::ExecProbe;
 pub use restricted_turn::{
     RestrictedTurnEvent, RestrictedTurnFault, RestrictedTurnMode, RestrictedTurnOutcome,
@@ -61,6 +64,7 @@ enum Probe<'a> {
     DiscoveryList(&'a crate::ordinary_profile::DiscoveryStartup),
     Account,
     Login,
+    SettingsLogin(native_account_login::SettingsLogin),
     InteractiveCapabilities,
     InteractiveSession,
     SavedInventory(&'a saved_msp_inventory::Binding<'a>),
@@ -75,6 +79,25 @@ use direct_node_job::GoalProbe;
 pub use direct_node_job::ViteProcess;
 pub(in crate::process) use direct_node_job::{run_goal_check,run_vite_preview,DirectNodeExit};
 impl Probe<'_> {
+    fn allowed_for_saved_chat(self) -> bool {
+        match self {
+            Self::Version | Self::Account | Self::Catalog => true,
+            Self::Exec(ExecProbe::Sandbox | ExecProbe::ManagedConfiguration | ExecProbe::Echo { shell: false } | ExecProbe::ChatOnlyEcho) => true,
+            Self::Turn(turn) => turn.is_saved_chat(),
+            _ => false,
+        }
+    }
+
+    fn saved_chat_arguments(self, cwd: &Path) -> Result<std::borrow::Cow<'static, str>, ProcessError> {
+        if !self.allowed_for_saved_chat() {
+            return Err(ProcessError::Rejected);
+        }
+        match self {
+            Self::Catalog | Self::Account => Ok("serve --provider meta --disable-shell --disable-write --no-session-log --contributor-mode off -c hooks={} -c managed_hooks_path=null -c tools.web_fetch.enabled=false".into()),
+            _ => self.arguments(cwd),
+        }
+    }
+
     fn arguments(self, cwd: &Path) -> Result<std::borrow::Cow<'static, str>, ProcessError> {
         match self {
             Self::Version => Ok("--version".into()),
@@ -85,7 +108,7 @@ impl Probe<'_> {
                 }
                 Ok(std::borrow::Cow::Owned(line))
             }
-            Self::Login => Ok("login".into()),
+            Self::Login | Self::SettingsLogin(_) => Ok("login".into()),
             Self::Skills(Some(workspace))=>Ok(format!("skills list --json --workspace \"{workspace}\"").into()),
             Self::Skills(None)=>Ok("skills list --json".into()),
             Self::SkillChange(operation) => operation.arguments().map(std::borrow::Cow::Owned),
@@ -460,8 +483,12 @@ pub struct CatalogIo<'a> {
 impl CatalogIo<'_> {
     fn handshake(&self) -> Result<musebench_core::msp_handshake::Handshake, ProcessError> {
         let version = self.cli_version.ok_or(ProcessError::Rejected)?;
-        musebench_core::msp_handshake::Handshake::for_version(version)
-            .map_err(|_| ProcessError::Rejected)
+        use musebench_core::msp_handshake::Handshake;
+        if self.interactive_read || self.resume.is_some() {
+            Handshake::for_version(version)
+        } else {
+            Handshake::for_sessionless(version)
+        }.map_err(|_| ProcessError::Rejected)
     }
     pub fn read_model_catalog(
         &mut self,
@@ -660,6 +687,23 @@ fn run_probe_with_session_config<'a, T>(
         ProbeImage::File(file) => (file, None),
         ProbeImage::Muse(exe) => (exe.held_image(), Some(exe)),
     };
+    let saved_chat_only = verified.is_some_and(VerifiedMuseExecutable::saved_chat_only);
+    if !saved_chat_only && (probe == Probe::Exec(ExecProbe::ChatOnlyEcho)
+        || matches!(probe, Probe::Turn(turn) if turn.chat_only))
+    {
+        return Err(rejected());
+    }
+    let settings_login = matches!(probe, Probe::SettingsLogin(_));
+    if settings_login {
+        if !saved_chat_only || directory != profile.home() || session.is_some()
+            || profile.billing_mode() != crate::ordinary_profile::NativeBillingMode::Cli
+            || profile.provider_api_key().is_some()
+        {
+            return Err(rejected());
+        }
+    } else if saved_chat_only && !probe.allowed_for_saved_chat() {
+        return Err(rejected());
+    }
     if !recheck()
         || Instant::now() >= deadline
         || !app.is_absolute()
@@ -792,6 +836,8 @@ fn run_probe_with_session_config<'a, T>(
             interactive_msp_read::reviewed_arguments(config)?
         }
         Some(_) => return Err(rejected()),
+        None if settings_login => probe.arguments(directory)?,
+        None if saved_chat_only => probe.saved_chat_arguments(directory)?,
         None => probe.arguments(directory)?,
     };
     let raw = Zeroizing::new(format!("\"{name}\" {args}"));
@@ -923,9 +969,9 @@ fn run_probe_with_session_config<'a, T>(
                     Probe::SavedInventory(_) | Probe::InteractiveSession => 4 * 1024 * 1024,
                     Probe::PluginList | Probe::PluginManage(_) => 4 * 1024 * 1024,
                     Probe::PluginInspect(_) | Probe::PluginDecision(_) => CATALOG_LIMIT,
-                    Probe::Catalog | Probe::Account | Probe::InteractiveCapabilities | Probe::Exec(ExecProbe::Echo { .. } | ExecProbe::ReadOnlyEcho) => CATALOG_LIMIT,
+                    Probe::Catalog | Probe::Account | Probe::InteractiveCapabilities | Probe::Exec(ExecProbe::Echo { .. } | ExecProbe::ReadOnlyEcho | ExecProbe::ChatOnlyEcho) => CATALOG_LIMIT,
                     Probe::ManagedGit(_) => 2*1024*1024,
-                    Probe::Login | Probe::ConfiguredMcpAuth(_) => 65536,
+                    Probe::Login | Probe::SettingsLogin(_) | Probe::ConfiguredMcpAuth(_) => 65536,
                     Probe::Goal(_) => crate::process::MANAGED_COMMAND_OUTPUT_BYTES,
                     _ => OUTPUT_LIMIT,
                 },
@@ -1015,7 +1061,24 @@ fn run_probe_with_session_config<'a, T>(
         } else if let Probe::Goal(goal)=probe {
             goal.exit.set(Some(exit));
             // Direct Node stdout and stderr share the same bounded pipe.
+        } else if saved_chat_only && probe == Probe::Exec(ExecProbe::Sandbox) {
+            // This CLI reports missing Windows setup as exit 1. Only this
+            // exact signed host's diagnostic may reach the readiness parser.
+            let text = std::str::from_utf8(&io.pipes.out).map_err(|_| rejected())?;
+            if !chat_only::valid_sandbox_result(exit, text, Path::new(name)) {
+                return Err(rejected());
+            }
         } else if exit != 0 {
+            // Project folders in a checkout may share the enclosing repository
+            // with their CLI home. Never pass back the private paths on stderr.
+            if saved_chat_only && matches!(probe, Probe::Exec(ExecProbe::Echo { shell: false } | ExecProbe::ChatOnlyEcho))
+                && std::str::from_utf8(&io.pipes.err).is_ok_and(|s| {
+                    s.starts_with("runtime host failed to start: TMPDIR ")
+                        && s.trim_end().ends_with("inside the configured workspace or repository")
+                })
+            {
+                return Err(ProcessError::ProfileInsideRepository);
+            }
             return Err(rejected());
         }
         Ok((value, io.pipes.out))
@@ -1218,16 +1281,14 @@ pub(in crate::process) fn check_with_current(
     current: impl Fn() -> bool,
 ) -> Result<bool, ProcessError> {
     let app = executable
-        .checked_application_path(selection)
+        .checked_chat_or_version_path(selection)
         .map_err(|_| ProcessError::Rejected)?;
     let valid = || executable.is_current_for(selection) && current();
     let out = collect_version(executable.held_image(), app, profile, deadline, valid)?;
     if !valid() || Instant::now() >= deadline {
         return Err(ProcessError::Rejected);
     }
-    Ok(musebench_core::runtime_state::matches_muse_version_for(
-        std::str::from_utf8(&out).map_err(|_| ProcessError::Rejected)?, executable.cli_version(),
-    ))
+    Ok(executable.version_matches(std::str::from_utf8(&out).map_err(|_| ProcessError::Rejected)?))
 }
 
 
@@ -1253,6 +1314,26 @@ mod drain_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_chat_cli_probe_scope_cannot_open_a_shell_or_session() {
+        let cwd = Path::new(r"C:\scratch");
+        for probe in [
+            Probe::InteractiveCapabilities, Probe::InteractiveSession, Probe::Login,
+            Probe::PluginList, Probe::Skills(None),
+            Probe::Exec(ExecProbe::Echo { shell: true }), Probe::Exec(ExecProbe::ReadOnlyEcho),
+        ] {
+            assert!(probe.saved_chat_arguments(cwd).is_err());
+        }
+        for probe in [Probe::Account, Probe::Catalog] {
+            let args = probe.saved_chat_arguments(cwd).unwrap();
+            assert!(args.starts_with("serve --provider meta --disable-shell --disable-write --no-session-log"));
+            assert!(args.contains("--contributor-mode off -c hooks={} -c managed_hooks_path=null"));
+            assert!(!args.contains("--disable-sandbox"));
+        }
+        assert!(Probe::Exec(ExecProbe::Echo { shell: false })
+            .saved_chat_arguments(cwd).unwrap().contains("--disable-shell"));
+    }
 
     #[test]
     fn skills_workspace_rejects_unsupported_extended_unc() {

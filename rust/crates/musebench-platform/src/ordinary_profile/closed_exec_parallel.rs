@@ -106,8 +106,8 @@ impl SavedExecReview {
             && self.input.approval == "ask"
             && (self.source.rows.draft.is_some() || self.mobile.is_some())
     }
-    /// The returned handle stays inactive until the verified restricted
-    /// connection publishes this exact reviewed draft's original intent.
+    /// A handle stays inactive until the verified worker publishes a durable
+    /// intent for this exact draft. An executable choice alone cannot activate it.
     pub fn enable_background_navigation(&mut self) -> Result<SavedChatNavigation> {
         if !self.is_background_eligible() || self.navigation.is_some() {
             return Err(Unsupported);
@@ -131,12 +131,24 @@ impl SavedExecReview {
             {
                 return Err(Stale);
             }
-            self.connected_draft = true;
+            self.navigation_admitted = true;
+        }
+        Ok(())
+    }
+    /// Single-use CLI picks run the same draft transaction after the worker
+    /// verifies the selected project, executable, environment and readiness.
+    /// Only plain, local, shell-disabled chat can park without a connection.
+    pub(crate) fn admit_checked_chat_draft(&mut self, verified_root: &str) -> Result<()> {
+        if self.navigation.is_some() {
+            if !self.can_chat_only() || self.input.workspace_root != verified_root {
+                return Err(Stale);
+            }
+            self.navigation_admitted = true;
         }
         Ok(())
     }
     pub(super) fn claim_draft(&mut self, deadline: Instant) -> Result<ChatTransaction> {
-        if !self.connected_draft || !self.is_background_eligible() {
+        if !self.navigation_admitted || !self.is_background_eligible() {
             return Err(Unsupported);
         }
         let s = &mut self.source;

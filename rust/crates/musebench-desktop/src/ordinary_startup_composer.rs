@@ -1,4 +1,5 @@
-use super::{OrdinaryStartupView, READ_BUDGET, Section, Selection, ShellIcon};
+use super::{OrdinaryProfile, OrdinaryStartupView, READ_BUDGET, Section, Selection, ShellIcon};
+use std::sync::Arc;
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, button::ButtonVariants as _};
 use crate::accessibility::DirectButtonActivation;
 use gpui_kit::{
@@ -48,7 +49,16 @@ enum State {
     Stale,
     Unknown,
 }
+// Only a foreground submit creates this token. Never reconstruct it from
+// a saved draft, the active sidebar row, or an application restart.
+struct FirstSend {
+    owner: Selection,
+    profile: std::sync::Weak<OrdinaryProfile>,
+    text: String,
+}
+
 pub(super) struct Composer {
+    first_send: Option<FirstSend>,
     files: draft_files::Files,
     media: draft_media::Media,
     voice: voice::VoicePane,
@@ -135,6 +145,7 @@ impl Composer {
             media: draft_media::Media::new(window,cx),
             voice: voice::VoicePane::new(window,cx),
             bound: None,
+            first_send: None,
             owner: None,
             review_control_labels: None,
             input,
@@ -208,7 +219,16 @@ impl Composer {
     ) -> bool {
         self.mode != mode || self.input.read(cx).value().as_ref() != text || self.composing(window, cx)
     }
+    pub(super) fn arm_first_send(&mut self, owner: &Selection, text: &str, profile: &Arc<OrdinaryProfile>) {
+        self.first_send = Some(FirstSend {
+            owner: owner.clone(),
+            profile: Arc::downgrade(profile),
+            text: text.to_owned(),
+        });
+    }
+
     pub(super) fn detach(&mut self) {
+        self.first_send = None;
         self.tools_open = false;
         self.media.clear_drop();
         self.files.reset_paste();
@@ -377,6 +397,11 @@ impl OrdinaryStartupView {
         let task = target.task_id.as_ref().unwrap().clone();
         self.composer.state = State::Loading;
         let profile = self.saved.profile.clone();
+        // Consume the intent once, even on a failed read. A reload may
+        // restore text but can never silently repeat a send.
+        let first = self.composer.first_send.take().filter(|intent|
+            intent.owner == target && intent.profile.ptr_eq(&Arc::downgrade(&profile)));
+        let scope = self.composer.selection_scope.clone();
         let requested = target.clone();
         let open = cx.background_executor().spawn(async move {
             OrdinarySavedComposer::open(
@@ -389,7 +414,8 @@ impl OrdinaryStartupView {
         cx.spawn_in(window, async move |this, cx| {
             let outcome = open.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                if this.composer.state != State::Loading || this.composer.bound.as_ref() != Some(&requested) {
+                if this.composer.state != State::Loading || this.composer.bound.as_ref() != Some(&requested)
+                    || !std::rc::Rc::ptr_eq(&scope, &this.composer.selection_scope) {
                     return;
                 }
                 if this.selected.as_ref() != Some(&requested) {
@@ -399,7 +425,19 @@ impl OrdinaryStartupView {
                     return;
                 }
                 match outcome {
-                    Ok(owner) => this.accept_saved_draft(owner, window, cx),
+                    Ok(owner) => {
+                        this.accept_saved_draft(owner, window, cx);
+                        if let Some(first) = first {
+                            if this.composer_available() && this.cli_target().as_ref() == Some(&first.owner)
+                                && first.profile.ptr_eq(&Arc::downgrade(&this.saved.profile))
+                                && this.composer_matches_send(&first.text, window, cx)
+                            {
+                                this.send_saved_chat(first.text, window, cx);
+                            } else {
+                                this.composer.status = "Draft saved. Review it before sending.".into();
+                            }
+                        }
+                    }
                     Err(_) => {
                         this.composer.state = State::Unsupported;
                     }
@@ -549,7 +587,8 @@ impl OrdinaryStartupView {
                         }
                         this.accept_saved_draft(owner,window,cx);
                         this.composer.status=match action {
-                            Action::Save | Action::ReviewMuse=>"Draft saved.",
+                            Action::Save=>"Draft saved.",
+                            Action::ReviewMuse=>"",
                             Action::ReviewQueue=>"Draft saved. Review it in the saved queue before adding it.",
                             Action::Journal=>"Saved draft added to journal.",
                         }.into();
@@ -559,7 +598,7 @@ impl OrdinaryStartupView {
                             }
                             this.read_history(false,window,cx);
                         }
-                        if action==Action::ReviewMuse { this.review_saved_turn(window,cx); }
+                        if action==Action::ReviewMuse { this.send_or_review(submitted.clone(),window,cx); }
                         if action==Action::ReviewQueue && this.composer_available() {
                             this.review_queue_shortcut(&submitted, &mode, window, cx);
                         }
@@ -1021,6 +1060,28 @@ impl OrdinaryStartupView {
         cx.notify();
         true
     }
+    pub(super) fn composer_matches_send(&self, text: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        !text.trim().is_empty()
+            && self.composer.state == State::Ready && self.composer.bound == self.selected
+            && self.selected == self.saved.sidebar.active && self.composer.mode == "chat"
+            && self.composer.baseline == text && self.composer.input.read(cx).value().as_ref() == text
+            && self.composer.owner.as_ref().is_some_and(|o| {
+                let draft = o.view();
+                draft.supports_file_turn && !draft.journal_supported && !draft.attachments
+                    && draft.text == text && draft.mode == "chat"
+            })
+            && !self.composer.has_command(cx) && !self.composer.composing(window, cx)
+            && !self.voice_in_progress() && !self.composer.files.reviewing_paste()
+    }
+
+    fn send_or_review(&mut self, text: String, w: &mut Window, cx: &mut Context<Self>) {
+        if self.composer_matches_send(&text, w, cx) {
+            self.send_saved_chat(text, w, cx);
+        } else {
+            self.review_saved_turn(w, cx);
+        }
+    }
+
     fn primary_composer_action(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.voice_in_progress() || self.composer.files.reviewing_paste() { return false; }
         if !self.composer_available() || self.composer.composing(window, cx) { return false; }
@@ -1038,7 +1099,7 @@ impl OrdinaryStartupView {
             if text.as_ref() != self.composer.baseline.as_str() || self.composer.changed_mode() {
                 self.persist_composer(Action::ReviewMuse, window, cx);
             } else {
-                self.review_saved_turn(window, cx);
+                self.send_or_review(text.to_string(), window, cx);
             }
         }
         true
@@ -1282,6 +1343,7 @@ impl OrdinaryStartupView {
     }
 
     pub(super) fn render_composer(&mut self, busy: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        if let Some(progress) = self.inline_progress_composer(window, cx) { return progress; }
         let composing = self.composer.composing(window, cx);
         let focused = self.composer.input.read(cx).focus_handle(cx).is_focused(window);
         let editing_busy = self.selected_chat_busy();
@@ -1655,8 +1717,12 @@ impl OrdinaryStartupView {
                 actions = actions.child(Self::composer_transition(
                     Button::new("ordinary.saved.composer.review-muse").primary().icon(ShellIcon::ArrowUp)
                         .rounded(px(18.)).w(px(36.)).h(px(36.))
-                        .tooltip(if dirty { "Save draft and review for Muse" } else { "Review saved draft for Muse" })
-                        .accessibility_label(if dirty { "Save draft and review for Muse" } else { "Review saved draft for Muse" })
+                        .tooltip(if self.composer.mode == "chat" && !owner.as_ref().is_some_and(|v| v.attachments) {
+                            "Send to Muse · shell disabled"
+                        } else { "Review before sending" })
+                        .accessibility_label(if self.composer.mode == "chat" && !owner.as_ref().is_some_and(|v| v.attachments) {
+                            "Send to Muse"
+                        } else { "Review before sending" })
                         .on_activate(
                             locked || editing_busy || empty || self.muse_requires_recovery(),
                             cx.listener(|this, _, window, cx| { this.primary_composer_action(window, cx); }),

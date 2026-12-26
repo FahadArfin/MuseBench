@@ -544,7 +544,7 @@ impl OrdinaryStartupView {
         row
     }
 
-    fn save_chat_control(&mut self, change: SavedOptionChange, cx: &mut Context<Self>) {
+    pub(in crate::ordinary_startup_view) fn save_chat_control(&mut self, change: SavedOptionChange, cx: &mut Context<Self>) {
         let Some(owner) = self.composer.owner.take() else {
             return;
         };

@@ -34,6 +34,28 @@ struct SelectedCli {
     selection: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BillingLookup {
+    Installed,
+    Choose,
+    Refresh,
+}
+
+impl BillingLookup {
+    fn reads_account(self, api_mode: bool) -> bool {
+        self != Self::Installed && !api_mode
+    }
+}
+
+#[::core::prelude::v1::test]
+fn billing_discovery_never_runs_account_or_usage_requests() {
+    for api in [true, false] {
+        assert!(!BillingLookup::Installed.reads_account(api));
+        assert_eq!(BillingLookup::Choose.reads_account(api), !api);
+        assert_eq!(BillingLookup::Refresh.reads_account(api), !api);
+    }
+}
+
 #[derive(Default)]
 pub(in super::super) struct AccountPane {
     selected: Option<SelectedCli>,
@@ -53,6 +75,7 @@ impl AccountPane {
     pub(super) fn payer_cli(&self) -> Option<(Arc<VerifiedMuseExecutable>, String)> {
         self.selected
             .as_ref()
+            .filter(|cli| cli.image.is_current_for(&cli.selection))
             .map(|cli| (cli.image.clone(), cli.selection.clone()))
     }
     pub(in super::super) fn running(&self) -> bool {
@@ -239,6 +262,9 @@ impl OrdinaryStartupView {
                         "API billing uses pay-as-you-go credits. Subscription resets do not apply.",
                     );
                 }
+                NativeAccountState::Unauthenticated | NativeAccountState::NotLoggedIn => {
+                    panel = panel.child("Sign in to Muse Code to see your allowance.")
+                }
                 _ => {
                     panel =
                         panel.child("Muse account details are unavailable. Check your CLI sign-in.")
@@ -290,7 +316,7 @@ impl OrdinaryStartupView {
                     .label("Refresh usage")
                     .on_activate(
                         blocked,
-                        cx.listener(|v, _, w, cx| v.read_billing_account(false, w, cx)),
+                        cx.listener(|v, _, w, cx| v.read_billing_account(BillingLookup::Refresh, w, cx)),
                     ),
             );
         }
@@ -307,7 +333,7 @@ impl OrdinaryStartupView {
                 })
                 .on_activate(
                     blocked,
-                    cx.listener(|v, _, w, cx| v.read_billing_account(true, w, cx)),
+                    cx.listener(|v, _, w, cx| v.read_billing_account(BillingLookup::Choose, w, cx)),
                 ),
         )
     }
@@ -320,11 +346,16 @@ impl OrdinaryStartupView {
         account.timer = None;
         account.notice.clear();
         if account.selected.is_some() && !self.settings_routes.payer.using_api() {
-            self.read_billing_account(false, w, cx);
+            self.read_billing_account(BillingLookup::Refresh, w, cx);
         }
     }
 
-    fn read_billing_account(&mut self, choose: bool, w: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn discover_billing_cli(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.read_billing_account(BillingLookup::Installed, w, cx);
+    }
+
+    fn read_billing_account(&mut self, lookup: BillingLookup, w: &mut Window, cx: &mut Context<Self>) {
+        let choose = lookup != BillingLookup::Refresh;
         if !self.account_visible() || self.closing || self.settings_routes.payer.writing {
             return;
         }
@@ -338,16 +369,29 @@ impl OrdinaryStartupView {
         }
         account.close_requested = false;
         account.picker_focus_activation = None;
-        let return_focus = if choose { account.picker_focus.borrow().as_ref()
+        let return_focus = if lookup == BillingLookup::Choose { account.picker_focus.borrow().as_ref()
             .filter(|focus| focus.is_focused(w)).cloned() } else { None };
         let id = format!("{}-billing-{}", self.saved.generation, account.attempt);
         account.attempt = account.attempt.wrapping_add(1);
         let expected_attempt = account.attempt;
         let chooser = if choose {
-            match MuseImagePicker::begin(&id, w, cx) {
+            let picker = if lookup == BillingLookup::Installed {
+                if cfg!(test) && std::env::var("MB_TEST_FEATURES").as_deref() != Ok("enter-signed-out") {
+                    // Only the opt-in, signed-out test may verify an installation.
+                    return;
+                }
+                MuseImagePicker::begin_installed(&id, w)
+            } else {
+                MuseImagePicker::begin(&id, w, cx)
+            };
+            match picker {
                 Ok(picker) => Some(picker),
                 Err(_) => {
-                    account.notice = "The Muse CLI chooser could not open.".into();
+                    account.notice = if lookup == BillingLookup::Installed {
+                        "Couldn’t verify Muse Code. Choose the CLI manually."
+                    } else {
+                        "The Muse CLI chooser could not open."
+                    }.into();
                     cx.notify();
                     return;
                 }
@@ -370,10 +414,10 @@ impl OrdinaryStartupView {
             account.checked_at = None;
             account.activation = None;
         }
-        account.notice = if choose {
-            "Select the Muse CLI executable."
-        } else {
-            "Checking account usage…"
+        account.notice = match lookup {
+            BillingLookup::Installed => "Checking Muse Code…",
+            BillingLookup::Choose => "Select the Muse CLI executable.",
+            BillingLookup::Refresh => "Checking account usage…",
         }
         .into();
         let current = Arc::new(AtomicBool::new(true));
@@ -449,7 +493,9 @@ impl OrdinaryStartupView {
             let api_mode = view
                 .update_in(cx, |view, _, _| view.settings_routes.payer.using_api())
                 .unwrap_or(false);
-            if api_mode {
+            // Installed discovery only retains the verified selection.
+            // It never signs in, reads an account, refreshes usage or changes billing.
+            if !lookup.reads_account(api_mode) {
                 let _ = view.update_in(cx, |view, w, cx| {
                     let visible = view.account_visible() && current.load(Ordering::Acquire)
                         && Arc::ptr_eq(&expected_profile, &view.saved.profile)
@@ -509,7 +555,7 @@ impl OrdinaryStartupView {
                         account.activation =
                             Some(cx.observe_window_activation(w, |view, w, cx| {
                                 if w.is_window_active() && view.account_visible() {
-                                    view.read_billing_account(false, w, cx);
+                                    view.read_billing_account(BillingLookup::Refresh, w, cx);
                                 }
                             }));
                     }
@@ -552,7 +598,7 @@ impl OrdinaryStartupView {
                         return false;
                     }
                     if Instant::now() >= end {
-                        view.read_billing_account(false, w, cx);
+                        view.read_billing_account(BillingLookup::Refresh, w, cx);
                         return false;
                     }
                     cx.notify();

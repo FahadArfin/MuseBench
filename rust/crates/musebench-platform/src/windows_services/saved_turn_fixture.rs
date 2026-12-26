@@ -78,6 +78,54 @@ fn frames(echo: bool) -> (String, String) {
     (before, after)
 }
 
+// The private chat window acknowledges both visible deltas before the
+// terminal record. Preserve the original session, model and command IDs.
+fn paced_chat_reply(answer: &str) -> [String; 3] {
+    let mut parts: [String; 3] = Default::default();
+    let mut index = 0;
+    for line in answer.lines() {
+        let mut row: Value = serde_json::from_str(line).unwrap();
+        if row["payload_type"] == "run.output.delta" {
+            let text = row["payload"]["text"].as_str().unwrap().to_owned();
+            let (first, second) = text.split_at("Pinned inert".len());
+            row["payload"]["text"] = json!(first);
+            parts[0].push_str(&format!("{row}\n"));
+            row["id"] = json!("native-chat-second-delta");
+            row["payload"]["text"] = json!(second);
+            index = 1;
+        }
+        if index != 0 && row["stream"]["kind"] == "session" {
+            row["sequence"] = json!(row["sequence"].as_u64().unwrap() + 1);
+        }
+        parts[index].push_str(&format!("{row}\n"));
+        if index == 1 {
+            index = 2;
+        }
+    }
+    parts
+}
+
+#[cfg(test)]
+#[test]
+fn paced_chat_reply_matches_restricted_parser() {
+    use musebench_core::exec_events::{RestrictedMode, RestrictedTurnFold};
+    let (start, answer) = frames(false);
+    let [first, second, terminal] = paced_chat_reply(&answer);
+    let mut fold = RestrictedTurnFold::new(RestrictedMode::ChatNoShell, None);
+    for (frames, expected) in [
+        (start, ""),
+        (first, "Pinned inert"),
+        (second, "Pinned inert answer Ω."),
+        (terminal, "Pinned inert answer Ω."),
+    ] {
+        for line in frames.lines() {
+            fold.accept(line.as_bytes()).unwrap();
+        }
+        assert_eq!(fold.received_text(), expected);
+    }
+    assert_eq!(fold.finish(0).unwrap()["terminal"], "completed");
+}
+
 impl VerifiedMuseExecutable {
     #[cfg(all(debug_assertions, feature="private-window-tests"))]
     #[doc(hidden)]
@@ -117,8 +165,9 @@ impl VerifiedMuseExecutable {
         let path = dir.join("inert-saved-turn.exe");
         let (echo, _) = frames(true);
         let (accepted, answer) = frames(false);
+        let chat_reply = paced_chat_reply(&answer);
         let source = format!(
-            "const ACCOUNT_FINGERPRINT:&str={:?};\nconst ECHO:&str={echo:?};\nconst ACCEPTED:&str={accepted:?};\nconst ANSWER:&str={answer:?};\n{}",
+            "const ACCOUNT_FINGERPRINT:&str={:?};\nconst ECHO:&str={echo:?};\nconst ACCEPTED:&str={accepted:?};\nconst ANSWER:&str={answer:?};\nconst CHAT_REPLY:[&str;3]={chat_reply:?};\n{}",
             musebench_core::msp_handshake::FINGERPRINT,
             include_str!("../../../../../test/fixtures/native-inert-saved-turn.rs")
         );

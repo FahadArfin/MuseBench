@@ -166,6 +166,12 @@ pub(super) fn begin(
     let mut record = json!({"id":id,"taskId":task,"nativeRecovery":{"version":1,"owner":"musebench-gpui-restricted-exec","projectId":input.project_id,"taskId":input.task_id,"promptId":id,"root":input.workspace_root,"promptHash":prepared.summary["receipt"]["promptHash"],"revision":prepared.revision},"promptHash":prepared.summary["receipt"]["promptHash"],"revision":prepared.revision,"nativeSessionId":null,
         "binary":binary,"hostVersion":version,"processId":null,"runId":null,"phase":"intent","result":"unknown","acceptance":"unknown","delivery":"not-requested","createdAt":at,"updatedAt":at});
     if let Some(goal)=&input.goal {record["nativeGoalDriverId"]=json!(goal.id);}
+    if input.chat_only {
+        record["nativeChatOnly"] = json!({
+            "permissionProfile": ":read-only", "preset": "empty", "tools": [],
+            "shell": false, "writes": false, "sandbox": "setup_required",
+        });
+    }
     if let Some(queued)=&input.queued { record["nativeQueuedPlan"]=serde_json::to_value(queued).map_err(|_|Unsupported)?; }
     db.execute(
         "INSERT INTO execution_receipts VALUES(?1,?2,?3)",

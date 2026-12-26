@@ -225,7 +225,7 @@ impl OrdinaryStartupView {
         let expected = Arc::downgrade(&self.saved.profile);
         let last = self.local_cli.version_serial;
         div().flex().flex_col().gap_1()
-            .child("Choose an original pinned Windows x64 Muse CLI binary: 1.4.14 or 1.5.1-R11278.1. Other builds of the same version are not verified. Only the verified file’s --version command runs. No saved chat or billing setup is needed.")
+            .child("Verified Windows builds include 1.5.5-R11585.1 for chat with shell disabled, 1.5.1-R11278.1 and 1.4.14. This check runs only --version.")
             .child(Button::new("ordinary.settings.connection.version")
                 .label("Check executable version…")
                 .on_activate(busy || self.local_cli.busy() || self.local_cli.uncertain || !self.new_chat_process_available(),
@@ -407,6 +407,11 @@ impl OrdinaryStartupView {
         if check==Check::Turn && self.local_cli.reviewer.request.is_some(){self.reviewer_target()}else{self.cli_target()}
     }
     fn select_local_cli(&mut self, check: Check, window: &mut Window, cx: &mut Context<Self>) {
+        self.choose_cli(check, false, window, cx);
+    }
+
+    fn choose_cli(&mut self, check: Check, installed: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if installed && (check != Check::Turn || !self.inline_review_current(window, cx)) { return; }
         if check==Check::SwitchAccess {return;}
         if check == Check::Connect && self.unapproved_connection_hooks() { return; }
         let busy=if matches!(check,Check::Connect|Check::RestrictedAccess){self.selected_chat_busy()}else{self.busy()};
@@ -442,16 +447,39 @@ impl OrdinaryStartupView {
         let selection = format!("{}-cli-{attempt}", self.saved.generation);
         if self.local_cli.owner.as_ref()!=Some(&owner){self.local_cli.catalog_browse=Default::default();}
         self.local_cli.owner = Some(owner);
-        match MuseImagePicker::begin(&selection, window, cx) {
+        #[cfg(all(test,feature="standalone",debug_assertions))]
+        if installed {
+            if let Some((image, selection)) = self.fixture_chat_discovery.take() {
+                self.local_cli.selection = selection.clone();
+                let picker = MuseImagePicker::private_window_lifetime(&selection, window);
+                self.execute_saved_turn(image, picker, window, cx);
+                return;
+            }
+            // Ordinary test sends are restricted to an explicitly armed inert
+            // peer. Only the sign-out probe can discover the installed image,
+            // and its platform worker refuses admission even if signed in.
+            if !matches!(std::env::var("MB_TEST_FEATURES").as_deref(), Ok("enter-signed-out" | "enter-overlap")) {
+                self.inline_picker_failure(check, false);
+                cx.notify();
+                return;
+            }
+        }
+        let picker = if installed {
+            MuseImagePicker::begin_installed(&selection, window)
+        } else {
+            MuseImagePicker::begin(&selection, window, cx)
+        };
+        match picker {
             Ok(picker) => {
                 self.local_cli.picker = Some(picker);
                 self.local_cli.check = check;
                 self.local_cli.selection = selection;
-                self.local_cli.notice = "Select the Muse CLI executable.".into();
+                self.local_cli.notice = if installed { "Checking Muse Code…" } else { "Select the Muse CLI executable." }.into();
             }
             Err(_) => {
                 if check == Check::Connect { self.local_cli.live.clear_review(); }
                 self.local_cli.notice = "Could not open the Muse CLI file picker.".into();
+                self.inline_picker_failure(check, false);
                 cx.notify();
                 return;
             }
@@ -495,6 +523,7 @@ impl OrdinaryStartupView {
             FilePoll::Cancelled => {
                 if self.local_cli.check == Check::Connect { self.local_cli.live.clear_review(); }
                 self.local_cli.notice = "Selection cancelled.".into();
+                self.inline_picker_failure(self.local_cli.check, true);
                 cx.notify();
                 return false;
             }
@@ -505,6 +534,7 @@ impl OrdinaryStartupView {
                 } else {
                     "The selection changed. Choose the CLI again.".into()
                 };
+                if current { self.inline_picker_failure(self.local_cli.check, false); }
                 cx.notify();
                 return false;
             }
@@ -523,7 +553,11 @@ impl OrdinaryStartupView {
             return false;
         }
         if self.local_cli.check == Check::Turn {
-            self.execute_saved_turn(image, picker, window, cx);
+            if self.local_cli.turn.inline() && !self.inline_review_current(window, cx) {
+                self.interrupt_inline_send(cx);
+                return false;
+            }
+            self.execute_saved_turn(Arc::new(image), picker, window, cx);
             return false;
         }
         if self.local_cli.check == Check::Connect {
@@ -668,6 +702,9 @@ impl OrdinaryStartupView {
         }
         let selected_busy=self.selected_chat_busy();
         let mut row = div().flex().flex_wrap().items_center().gap_2();
+        if self.local_cli.turn.inline() && !self.local_cli.live.connected() && !self.local_cli.expanded {
+            return row;
+        }
         if self.local_cli.turn.active() {
             return self.active_saved_turn(cx);
         }

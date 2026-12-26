@@ -359,6 +359,21 @@ impl OrdinaryStartupView {
         if key.key == "f6" && (!foreground_workspace_focus(window) || native_composition()) {
             return false;
         }
+        // Leave Escape to open overlays and input composition. Only the
+        // current chat's own inline send may take it while the workspace is busy.
+        if key.key == "escape" && !key.modifiers.control && !key.modifiers.shift
+            && !key.modifiers.alt && !key.modifiers.platform && !self.closing && !self.opening
+            && !self.has_full_view() && !self.chat_tools_expanded && !self.summary_visible()
+            && !self.summary_diff_visible() && !self.workspace_tools_open() && !self.room_visible()
+            && !self.private_workspace_visible(cx) && !self.session_browser_open()
+            && !self.chat_library.is_open() && !self.chat_find_open() && !self.welcome_open
+            && !self.navigation.reviewing_navigation() && !self.composer_review_open()
+            && !self.composer.reviewing_close() && !self.composer.composing(window, cx)
+            && !self.prompt_queue.composing(window, cx) && !native_composition()
+            && self.stop_inline_send(cx)
+        {
+            return true;
+        }
         // Layout changes remain available during a running turn.
         if key.modifiers.control && key.modifiers.shift && key.key == "f" {
             if !self.can_toggle_chat_focus() || self.has_full_view() || self.closing || self.opening
@@ -384,10 +399,14 @@ impl OrdinaryStartupView {
             }
             return self.focus_workspace_area(key.modifiers.shift, window, cx);
         }
+        // A chat that can safely park permits the same navigation by keyboard
+        // as by sidebar click. Other shortcuts keep the full busy guard.
+        let switch_chat = (key.key == "tab" && key.modifiers.control
+            && !key.modifiers.alt && !key.modifiers.platform) || chat_number(key).is_some();
         if self.has_full_view()
             || self.closing
             || self.opening
-            || self.busy()
+            || (self.busy() && !switch_chat)
             || native_composition()
             || self.composer.composing(window, cx)
             || self.prompt_queue.composing(window, cx)
@@ -430,8 +449,7 @@ impl OrdinaryStartupView {
                 self.toggle_summary(cx);
                 return true;
             }
-            _ if (key.key=="tab" && key.modifiers.control && !key.modifiers.alt && !key.modifiers.platform)
-                || chat_number(key).is_some() => {
+            _ if switch_chat => {
                 if self.section != Section::Code || self.chat_selection_busy()
                     || self.chat_focus_active() || self.appearance.collapsed()
                     || self.private_workspace_visible(cx) || self.navigation.reviewing_navigation()
@@ -596,6 +614,7 @@ pub(super) fn shortcut_reference(enter: bool, keyboard: &WorkspaceKeyboard, cx: 
         ("New chat", "Ctrl+N"),
         ("Toggle recent chats", "Ctrl+Shift+J"),
         ("Close recent chats", "Escape"),
+        ("Stop a chat response", "Escape"),
         ("Toggle chat summary", "Ctrl+."),
         ("Jump to visible chat", "Ctrl+1 … Ctrl+9"),
         ("Next visible chat", "Ctrl+Tab"),

@@ -196,7 +196,24 @@ impl OrdinaryStartupView {
                     })));
         };
         if let Some(model) = &current.model {
-            pane = pane.child(format!("Requested model · {model}"));
+            let expected = model.clone();
+            let displayed = self.options.displayed.clone();
+            let profile = self.saved.profile.clone();
+            let generation = self.saved.generation.clone();
+            pane = pane.child(div().flex().items_center().gap_2()
+                .child(format!("Requested model · {model}"))
+                .child(Button::new("ordinary.saved.options.default-model")
+                    .label("Use Muse default").compact().rounded_full()
+                    .on_activate(busy || self.options.uncertain, cx.listener(move |this, _, w, cx| {
+                        if this.section != Section::RunOptions || this.opening || this.options.pending
+                            || this.options.uncertain || !Arc::ptr_eq(&this.options.displayed, &displayed)
+                            || !Arc::ptr_eq(&this.saved.profile, &profile)
+                            || generation != this.saved.generation || this.options.current.is_none()
+                            || !w.is_visible() || !w.is_window_active() { return; }
+                        this.open_run_options(Some(SavedOptionChange::ProviderDefault {
+                            expected: expected.clone(),
+                        }), w, cx);
+                    }))));
         }
         pane = pane.child("Choosing a value saves it for this chat. The connected CLI and model determine which settings you can use. Read model choices from an active connection to check its reported model and effort options.");
         if current.restored_defaults {

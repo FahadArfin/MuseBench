@@ -1,4 +1,6 @@
 use super::*;
+#[path = "ordinary_chat_enter_private_test.rs"]
+pub(in crate::ordinary_startup_view) mod chat_enter;
 use musebench_platform::{
     ordinary_profile::{OrdinarySavedComposer, OrdinarySavedNavigation},
     process::with_fixture_pending_msp,

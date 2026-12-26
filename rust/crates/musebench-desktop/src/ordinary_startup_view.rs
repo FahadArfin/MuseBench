@@ -175,6 +175,8 @@ mod saved_notifications;
 mod saved_history;
 #[path="ordinary_history_viewport.rs"]
 mod history_viewport;
+#[path="ordinary_reply_stream.rs"]
+mod reply_stream;
 #[path="ordinary_startup_response_actions.rs"] mod reply_actions;
 use saved_history::Message;
 pub(crate) struct SavedWorkspace {
@@ -357,6 +359,8 @@ pub(crate) struct OrdinaryStartupView {
     run_report:saved_run_report::State,
     saved_commands:saved_commands::Pane,
     focus_new_chat: Option<Selection>,
+    #[cfg(all(test,feature="standalone",debug_assertions))]
+    fixture_chat_discovery: Option<(Arc<musebench_platform::windows_services::VerifiedMuseExecutable>,String)>,
     history_viewport: history_viewport::HistoryViewport,
     prompt_rail:saved_history::prompt_timeline::Rail,
     before: Option<String>,
@@ -507,6 +511,8 @@ impl OrdinaryStartupView {
             messages: Vec::new(),
             saved_context:None,usage_details:None,tool_activity:Default::default(),run_report:Default::default(),saved_commands:Default::default(),
             focus_new_chat: None,
+            #[cfg(all(test,feature="standalone",debug_assertions))]
+            fixture_chat_discovery: None,
             history_viewport: history_viewport::HistoryViewport::new(),
             before: None,
             after: None,
@@ -1493,22 +1499,28 @@ impl OrdinaryStartupView {
                             .child(selected.title.clone()),
                     );
                 }
+                let live_rows = self.sync_reply_rows(window, cx);
                 let starter_only = self.messages.len() == 2 && self.has_starter_pair();
-                let empty_chat = self.selected.is_some() && self.before.is_none()
+                let empty_chat = !live_rows && self.selected.is_some() && self.before.is_none()
                     && self.after.is_none() && !self.at_search_hit
                     && (starter_only || (self.messages.is_empty() && self.status == "No saved messages in this chat."));
                 let following=self.history_viewport.state.is_following_tail();
-                let show_follow=!empty_chat && !self.messages.is_empty() && !self.at_search_hit && self.after.is_none()
+                let show_follow=!empty_chat && (live_rows || !self.messages.is_empty()) && !self.at_search_hit && self.after.is_none()
                     && (!following || self.chat_tools_expanded);
                 let owner=self.selected.clone();
-                let follow=Button::new("ordinary.history.follow").ghost().compact()
-                    .label(if following {"Pause auto-scroll"} else {"Jump to latest"})
-                    .on_activate(false,cx.listener(move|v,_,_,cx|{
-                        if v.selected==owner && v.after.is_none() && !v.at_search_hit && !v.messages.is_empty() {
-                            v.history_viewport.set_reading_pause(following);
-                            cx.notify();
-                        }
-                    }));
+                let follow_label = if following { "Pause auto-scroll" } else { "Jump to latest" };
+                let follow = div().absolute().bottom(px(8.)).right(px(12.)).rounded_full()
+                    .bg(cx.theme().background).border_1().border_color(cx.theme().border).shadow_sm()
+                    .child(Button::new("ordinary.history.follow").ghost().size(px(32.)).rounded_full()
+                        .icon(if following { ShellIcon::Pause } else { ShellIcon::ChevronDown })
+                        .accessibility_label(follow_label).tooltip(follow_label)
+                        .on_activate(false,cx.listener(move|v,_,_,cx|{
+                            if v.selected == owner && v.after.is_none() && !v.at_search_hit
+                                && v.history_viewport.state.item_count() > 0 {
+                                v.history_viewport.set_reading_pause(following);
+                                cx.notify();
+                            }
+                        })));
                 let mut history = div()
                     .id("ordinary.history.scroll")
                     .track_focus(&crate::accessibility::tab_target(&self.keyboard.history, true))
@@ -1521,8 +1533,14 @@ impl OrdinaryStartupView {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .overflow_hidden()
-                    .children(show_follow.then_some(follow));
+                    .relative()
+                    .overflow_hidden();
+                if let Some(delta) = self.history_viewport.entrance(
+                    Instant::now(), self.motion.animate_activity && !reviewing,
+                ) {
+                    history = history.top(px(3. * delta)).opacity(1. - 0.18 * delta);
+                    window.request_animation_frame();
+                }
                 if self.at_search_hit || self.after.is_some() {
                     history=history.child(Button::new("ordinary.saved.history-latest").label("Show latest messages")
                         .on_activate(busy,cx.listener(|this,_,w,cx|this.show_latest_saved_history(w,cx))));
@@ -1566,11 +1584,12 @@ impl OrdinaryStartupView {
                     }).size_full()
                 )));
                 }
+                if show_follow { history = history.child(follow); }
                 if self.after.is_some(){
                     history=history.child(Button::new("ordinary.history.newer").label("Load newer messages").on_activate(busy,cx.listener(|this,_,w,cx|this.newer_saved_history(w,cx))));
                 }
                 let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if reviewing || self.appearance.wide(){1080.}else{800.}))
-                    .flex().flex_col().child(if reviewing { self.quick_review_panel(cx).into_any_element() } else { history.into_any_element() }).children(self.chat_dispatch(window, cx)).children((!self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.restricted_response_preview(cx))
+                    .flex().flex_col().child(if reviewing { self.quick_review_panel(cx).into_any_element() } else { history.into_any_element() }).children(self.chat_dispatch(window, cx)).children((!live_rows && !self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.inline_send_feedback(cx))
                     .child(self.render_composer(busy,window,cx))
                     .children(start.then(||div().flex_1().min_h_0()
                         .children(self.chat_starters(busy,workspace_width,window,cx))));

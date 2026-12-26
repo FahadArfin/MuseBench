@@ -9,14 +9,14 @@ import subprocess
 import uuid
 
 
-def prepare(parser, test_host, sha256, prefix):
+def prepare(parser, test_host, sha256, prefix, *, proof_parent=None):
     exe = test_host.resolve(strict=True)
     if os.name != "nt" or not re.fullmatch(r"MuseBenchPilot-[a-f0-9]+\.exe", exe.name):
         parser.error("Use the standalone Windows test executable")
     with exe.open("rb") as binary:
         if hashlib.file_digest(binary, "sha256").hexdigest() != sha256.lower():
             parser.error("Test host SHA-256 mismatch")
-    target = exe.parents[2]
+    target = exe.parents[2] if proof_parent is None else proof_parent.resolve(strict=True)
     run = target / "private-window-proofs" / f"{prefix}-{uuid.uuid4().hex[:12]}" / "run"
     run.mkdir(parents=True)
     print(run, flush=True)

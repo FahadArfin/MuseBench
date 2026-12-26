@@ -117,6 +117,14 @@ impl Live {
     pub(super) fn initialized(&self) -> bool {
         self.owners.as_ref().is_some_and(|o| o.peer.terminal().is_none() && o.peer.opened().verified_binding())
     }
+    pub(super) fn reply_text(&self) -> Option<&reply_stream::ReplyText> {
+        (self.primary.pending.is_some() && !self.needs_attention() && self.running_turn())
+            .then_some(&self.primary.streaming)
+    }
+    pub(super) fn reply_text_mut(&mut self) -> Option<&mut reply_stream::ReplyText> {
+        self.reply_text()?;
+        Some(&mut self.primary.streaming)
+    }
     pub(super) fn running_turn(&self) -> bool {
         self.owners.as_ref().is_some_and(|o| o.owned_turn.is_some() && o.peer.terminal().is_none())
     }

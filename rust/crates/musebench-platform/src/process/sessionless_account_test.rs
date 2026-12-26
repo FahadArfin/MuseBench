@@ -2,6 +2,29 @@ use super::*;
 use std::path::PathBuf;
 
 #[test]
+fn saved_chat_cli_account_requires_the_pinned_credential_projection() {
+    use musebench_core::msp_handshake::SAVED_CHAT_VERSION;
+    for (state, expected) in [
+        ("accountLogin", NativeAccountState::AccountLogin),
+        ("apiKey", NativeAccountState::ApiKey),
+        ("envKey", NativeAccountState::EnvironmentApiKey),
+        ("loggedOut", NativeAccountState::NotLoggedIn),
+        ("futureCredential", NativeAccountState::Unknown),
+    ] {
+        let account = json!({"credentialRequired":true, "state":state, "label":"private fixture"});
+        assert_eq!(NativeAccountState::projected(SAVED_CHAT_VERSION, &account).unwrap(), expected);
+    }
+    for bad in [json!({}), json!({"state":"accountLogin"}),
+        json!({"credentialRequired":"true","state":"accountLogin"})] {
+        assert!(NativeAccountState::projected(SAVED_CHAT_VERSION, &bad).is_err());
+    }
+    assert_eq!(
+        NativeAccountState::projected(SAVED_CHAT_VERSION, &json!({"state":"accountLogin","credentialRequired":false})).unwrap(),
+        NativeAccountState::Unknown
+    );
+}
+
+#[test]
 fn allowance_matches_original_numeric_wrappers_and_iso_countdowns() {
     let value=json!({"subs_usage":{"tier":"Pro\n\u{0} tier","observedAtMs":0,"window":{"used_percent":12.5,"resets_at":"2026-12-09T18:20:30.125+02:30"},"weekly":{"usedPercent":125,"resetsAtMs":1_797_000_000_000.75}}});
     let usage=normalize_allowance(&value);
@@ -39,8 +62,8 @@ frames.on('line',s=>{const m=JSON.parse(s);step++;
 if(step===1){assert.deepEqual(m,{jsonrpc:'2.0',id:1,method:'initialize',params:{clientInfo:{name:'musebench_billing',version:'0.1.0'},capabilities:{experimentalApi:true,userInputDialogs:false}}});
 result(m.id,{serverInfo:{name:'inert fixture',version:'HOST_VERSION'},platformFamily:'windows',platformOs:'windows',museHome:'fixture',userAgent:'fixture',experimentalApi:true,schema:{version:1,fingerprint:mode==='schema'?'wrong':'HOST_FINGERPRINT',compatibilityEpoch:HOST_EPOCH},grantedCapabilities:[]});}
 else if(step===2)assert.deepEqual(m,{jsonrpc:'2.0',method:'initialized'});
-else if(step===3){assert.deepEqual(m,{jsonrpc:'2.0',id:2,method:'account/read',params:{}});if(mode==='silent')return;if(mode==='foreign'){result(888,{state:'accountLogin'});return;}result(m.id,{state:mode==='api'?'apiKey':'accountLogin',label:'private label must not escape'});}
-else if(step===4){assert.deepEqual(m,{jsonrpc:'2.0',id:3,method:'usage/refresh',params:{}});if(mode==='error'){console.log(JSON.stringify({jsonrpc:'2.0',id:m.id,error:{code:-1,message:'private account diagnostic'}}));return;}result(m.id,mode==='direct'?{window:{usedPercent:20,resetsAtMs:1800000000000}}:{usage:{tier:'Pro'}});}
+else if(step===3){assert.deepEqual(m,{jsonrpc:'2.0',id:2,method:'account/read',params:{}});if(mode==='silent')return;if(mode==='foreign'){result(888,{state:'accountLogin'});return;}result(m.id,{credentialRequired:true,state:mode==='api'?'apiKey':'accountLogin',label:'private label must not escape'});}
+else if(step===4){assert.deepEqual(m,{jsonrpc:'2.0',id:3,method:'usage/refresh',params:{}});if(mode==='error'){console.log(JSON.stringify({jsonrpc:'2.0',id:m.id,error:{code:-1,message:'private account diagnostic'}}));return;}result(m.id,mode==='direct'?{window:{usedPercent:20,resetsAtMs:1800000000000}}:{tierName:'Muse Plus',usage:{tier:'Pro'}});}
 else {assert.equal(step,5);assert.deepEqual(m,{jsonrpc:'2.0',id:4,method:'usage/read',params:{}});result(m.id,{subs_usage:{tier:'Pro',window:{used_percent:10,resets_at:1800000000},weekly:{usedPercent:25}}});}});
 frames.on('close',()=>{if(mode==='exit')process.exitCode=7;else if(mode==='hang')setInterval(()=>{},1000);});"#;
     let probe_version=|mode:&str,refresh:bool,bound:Duration,version:&'static str,host:&str,fingerprint:&str,epoch:u8|{
@@ -54,6 +77,15 @@ frames.on('close',()=>{if(mode==='exit')process.exitCode=7;else if(mode==='hang'
     let probe=|mode,refresh,bound| probe_version(mode,refresh,bound,
         musebench_core::msp_handshake::VERSION,musebench_core::msp_handshake::VERSION,FINGERPRINT,1);
     use musebench_core::msp_handshake::{CURRENT_VERSION, CURRENT_FINGERPRINT, VERSION};
+    let pinned = musebench_core::msp_handshake::SAVED_CHAT_VERSION;
+    let fingerprint = Handshake::for_sessionless(pinned).unwrap().schema_fingerprint();
+    let status = probe_version("fallback",false,Duration::from_secs(4),pinned,pinned,fingerprint,2).unwrap();
+    assert_eq!(status.state,NativeAccountState::AccountLogin);
+    assert_eq!(status.host_version,pinned);
+    assert!(!format!("{status:?}").contains("private label"));
+    let allowance = probe_version("fallback",true,Duration::from_secs(4),pinned,pinned,fingerprint,2).unwrap();
+    assert_eq!(allowance.usage.tier.as_deref(),Some("Muse Plus"));
+    assert!(probe_version("fallback",false,Duration::from_secs(4),pinned,pinned,CURRENT_FINGERPRINT,2).is_err());
     let current=probe_version("fallback",true,Duration::from_secs(4),CURRENT_VERSION,CURRENT_VERSION,CURRENT_FINGERPRINT,2).unwrap();
     assert_eq!(current.host_version,CURRENT_VERSION);
     assert_eq!(current.schema_fingerprint,CURRENT_FINGERPRINT);

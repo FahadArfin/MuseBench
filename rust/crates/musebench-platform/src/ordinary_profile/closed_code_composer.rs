@@ -324,7 +324,8 @@ impl OrdinarySavedComposer {
     pub fn change_chat_control(
         &self, profile: Arc<OrdinaryProfile>, change: SavedOptionChange, deadline: Instant,
     ) -> Result<Self> {
-        if self.poisoned || !matches!(change, SavedOptionChange::Reasoning(_) | SavedOptionChange::Approval(_)) {
+        if self.poisoned || !matches!(change, SavedOptionChange::Reasoning(_) | SavedOptionChange::Approval(_)
+            | SavedOptionChange::ProviderDefault { .. }) {
             return Err(Unsupported);
         }
         let review = OrdinarySavedNavigation::review_run_options(profile.clone(), &self.project, &self.task, deadline)?;

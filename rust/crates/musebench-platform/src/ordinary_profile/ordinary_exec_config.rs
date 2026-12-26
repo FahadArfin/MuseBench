@@ -109,7 +109,14 @@ impl ExecConfig {
         roots: &OrdinarySourceRoots,
         workspace: OrdinaryModelWorkspace,
     ) -> Result<Self, ProfileError> {
-        Self::acquire_inner(roots, workspace, None, BillingAccess::Required)
+        Self::acquire_inner(roots, workspace, None, BillingAccess::Required, false)
+    }
+
+    pub(crate) fn acquire_saved_chat(
+        roots: &OrdinarySourceRoots,
+        workspace: OrdinaryModelWorkspace,
+    ) -> Result<Self, ProfileError> {
+        Self::acquire_inner(roots, workspace, None, BillingAccess::Required, true)
     }
 
     /// Diagnostic-only config with the same restricted extension and workspace
@@ -119,7 +126,7 @@ impl ExecConfig {
         requested: &str,
     ) -> Result<Self, ProfileError> {
         let workspace = roots.hold_project_workspace(requested)?;
-        Self::acquire_inner(roots, workspace, None, BillingAccess::OfflineDiagnostic)
+        Self::acquire_inner(roots, workspace, None, BillingAccess::OfflineDiagnostic, false)
     }
 
     pub(crate) fn acquire_reviewed(
@@ -132,7 +139,7 @@ impl ExecConfig {
         if roots.work_controller.is_some() || project.is_empty() || task.is_empty() {
             return Err(ProfileError::InvalidRequest);
         }
-        Self::acquire_inner(roots, workspace, Some((project, task, hooks)), BillingAccess::Required)
+        Self::acquire_inner(roots, workspace, Some((project, task, hooks)), BillingAccess::Required, false)
     }
 
     pub(crate) fn reviewed_hooks(&self) -> &[ProjectHook] {
@@ -148,6 +155,7 @@ impl ExecConfig {
         workspace: OrdinaryModelWorkspace,
         reviewed: Option<(&str, &str, Option<ReviewedSessionExtensions>)>,
         billing_access: BillingAccess,
+        prepare_saved_chat: bool,
     ) -> Result<Self, ProfileError> {
         match billing_access {
             BillingAccess::Required => roots.check_model_workspace(&workspace)?,
@@ -237,6 +245,11 @@ impl ExecConfig {
             }
         } else if let Some(config) = &user_dir {
             guard.file(config, "settings.json", Some(default_settings))?;
+        }
+        // Hold the state root before recording absent plugin paths. Otherwise a
+        // first CLI launch would itself invalidate the configuration snapshot.
+        if prepare_saved_chat {
+            guard.directories.push(guard.environment.saved_chat_state_directory()?);
         }
         let plugins = guard.directory(&data_root, &["muse", "plugins"])?;
         let pinned = match &guard.hooks {

@@ -72,6 +72,14 @@ fn private_muse_voice_composer() {
 
 #[cfg(debug_assertions)]
 #[::core::prelude::v1::test]
+#[ignore = "requires an isolated Windows desktop and the bundled inert chat peer"]
+fn private_chat_enter_window() {
+    verify_private_desktop();
+    crate::ordinary_startup_view::local_cli::private_window::chat_enter::run();
+}
+
+#[cfg(debug_assertions)]
+#[::core::prelude::v1::test]
 #[ignore = "runs the project hub with an inert MSP peer on a private Windows desktop"]
 fn private_connected_project_hub() {
     verify_private_desktop();

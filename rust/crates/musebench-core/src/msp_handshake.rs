@@ -63,6 +63,12 @@ pub const CURRENT_VERSION: &str = "1.5.1";
 pub const CURRENT_FINGERPRINT: &str =
     "sha256:33703b4303bfe0605a52bb2b29607a34709f1cc25acc4e429b320079c97759d2";
 
+// Windows 1.5.5-R11585.1, verified using the sessionless stdio handshake.
+// Deliberately excluded from the interactive/retained-session allowlist.
+pub const SAVED_CHAT_VERSION: &str = "1.5.5";
+const SAVED_CHAT_FINGERPRINT: &str =
+    "sha256:3021e84b1e324a9e5b68e24ad3434460aaee7c2c767f0bfe8fc862901f4b54d1";
+
 pub fn fingerprint_for(version: &str) -> Option<&'static str> {
     match version {
         CURRENT_VERSION => Some(CURRENT_FINGERPRINT),
@@ -244,6 +250,17 @@ impl Default for Handshake {
     }
 }
 impl Handshake {
+    pub fn for_sessionless(version: &'static str) -> Result<Self, Error> {
+        if version != SAVED_CHAT_VERSION {
+            return Self::for_version(version);
+        }
+        Ok(Self {
+            expected_version: SAVED_CHAT_VERSION,
+            expected_fingerprint: SAVED_CHAT_FINGERPRINT,
+            ..Self::default()
+        })
+    }
+
     pub fn for_version(version: &'static str) -> Result<Self, Error> {
         Ok(Self {
             expected_version: version,
@@ -268,6 +285,9 @@ impl Handshake {
     ) -> Result<Vec<u8>, Error> {
         if self.phase != Phase::New {
             return Err(self.state_error());
+        }
+        if self.expected_version == SAVED_CHAT_VERSION && interactive {
+            return Err(Error::Version);
         }
         let identifier = |s: &str| {
             !s.is_empty()
@@ -599,6 +619,11 @@ impl Handshake {
                         return Err(Error::Protocol);
                     }
                     if schema["version"] != 1 || server["version"] != self.expected_version
+                        || (self.expected_version == SAVED_CHAT_VERSION
+                            && (schema["compatibilityEpoch"] != 2
+                                || result["platformFamily"] != "windows"
+                                || result["platformOs"] != "windows"
+                                || result["experimentalApi"] != true))
                         || schema.get("compatibilityEpoch").is_some_and(|epoch| {
                             !epoch.is_u64() || (self.expected_version == CURRENT_VERSION && epoch != 2)
                         })
@@ -950,6 +975,9 @@ impl Handshake {
         session_id: Option<&str>,
         kind: ReadKind,
     ) -> Result<Vec<u8>, Error> {
+        if self.expected_version == SAVED_CHAT_VERSION && session_id.is_some() {
+            return Err(Error::State);
+        }
         if !matches!(self.phase, Phase::Answered | Phase::Listed) || self.result.is_some() {
             return Err(self.state_error());
         }
@@ -971,6 +999,9 @@ impl Handshake {
         params: P,
         kind: ReadKind,
     ) -> Result<Vec<u8>, Error> {
+        if self.expected_version == SAVED_CHAT_VERSION && method != "model/list" {
+            return Err(Error::State);
+        }
         if !matches!(self.phase, Phase::Answered | Phase::Listed) || self.result.is_some() {
             return Err(self.state_error());
         }
@@ -1081,6 +1112,40 @@ mod tests {
         line.extend_from_slice(b"\r\n");
         line
     }
+    #[test]
+    fn saved_chat_cli_accepts_only_verified_sessionless_reads() {
+        assert!(Handshake::for_version(SAVED_CHAT_VERSION).is_err());
+        assert!(Handshake::for_sessionless("1.5.6").is_err());
+        let mut peer = Handshake::for_sessionless(SAVED_CHAT_VERSION).unwrap();
+        assert_eq!(peer.initialize_restricted_runtime(), Err(Error::Version));
+        let mut reply = response();
+        reply["result"]["serverInfo"]["version"] = json!(SAVED_CHAT_VERSION);
+        reply["result"]["schema"]["fingerprint"] = json!(SAVED_CHAT_FINGERPRINT);
+        reply["result"]["schema"]["compatibilityEpoch"] = json!(2);
+        let initialize = |reply| {
+            let mut peer = Handshake::for_sessionless(SAVED_CHAT_VERSION)?;
+            peer.initialize("musebench_catalog", "0.1.0")?;
+            peer.receive(&ndjson(reply))?;
+            Ok::<_, Error>(peer)
+        };
+        let mut peer = initialize(reply.clone()).unwrap();
+        assert_eq!(peer.list_permission_profiles(), Err(Error::State));
+        assert_eq!(peer.list_models(Some("session")), Err(Error::State));
+        assert!(peer.list_models(None).is_ok());
+        for (pointer, value, expected) in [
+            ("/result/schema/compatibilityEpoch", json!(null), Error::Version),
+            ("/result/schema/compatibilityEpoch", json!(3), Error::Version),
+            ("/result/schema/fingerprint", json!(CURRENT_FINGERPRINT), Error::Fingerprint),
+            ("/result/serverInfo/version", json!(CURRENT_VERSION), Error::Version),
+            ("/result/platformOs", json!("linux"), Error::Version),
+            ("/result/experimentalApi", json!(false), Error::Version),
+        ] {
+            let mut wrong = reply.clone();
+            *wrong.pointer_mut(pointer).unwrap() = value;
+            assert_eq!(initialize(wrong).err(), Some(expected));
+        }
+    }
+
     #[test]
     fn pinned_cli_pairs_require_the_matching_banner_server_and_schema() {
         use crate::runtime_state::matches_muse_version_for;

@@ -33,6 +33,7 @@ pub enum RestrictedTurnEvent<'a> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RestrictedTurnFault {
     Rejected,
+    ModelUnavailable,
     Cancelled,
     Deadline,
     InvalidOutput,
@@ -115,6 +116,7 @@ impl RestrictedTurnRequest<'_> {
 pub(super) struct TurnCommand<'a> {
     mode: RestrictedTurnMode,
     sites_generation: bool,
+    pub(super) chat_only: bool,
     reasoning: &'a str,
     model: Option<&'a str>,
     steps: u8,
@@ -147,7 +149,31 @@ pub(super) fn push_arg(out: &mut String, arg: &str) {
     out.push('"');
 }
 impl TurnCommand<'_> {
+    pub(super) fn is_saved_chat(&self) -> bool {
+        self.mode == RestrictedTurnMode::ChatNoShell && !self.sites_generation
+    }
+
     pub(super) fn arguments(&self, cwd: &Path) -> Result<String, ProcessError> {
+        if self.chat_only {
+            if !self.is_saved_chat() || self.steps != 1 {
+                return Err(ProcessError::Rejected);
+            }
+            let mut args = chat_only::arguments(cwd, true)?;
+            push_arg(&mut args, "--reasoning-effort");
+            push_arg(&mut args, self.reasoning);
+            if let Some(model) = self.model {
+                push_arg(&mut args, "--model");
+                push_arg(&mut args, model);
+            }
+            if let Some(file) = self.file {
+                push_arg(&mut args, "--prompt-file");
+                push_arg(&mut args, file.to_str().ok_or(ProcessError::Rejected)?);
+            } else {
+                push_arg(&mut args, "--");
+                push_arg(&mut args, self.prompt);
+            }
+            return Ok(args);
+        }
         let cwd = cwd.to_str().ok_or(ProcessError::Rejected)?;
         let cwd = cwd.strip_prefix(r"\\?\").unwrap_or(cwd);
         if self.sites_generation {
@@ -326,7 +352,18 @@ impl RestrictedTurnOwner {
         deadline: Instant,
         sink: impl FnMut(RestrictedTurnEvent<'_>) -> Result<(), ()>,
     ) -> RestrictedTurnOutcome {
-        self.run_inner(request, cancelled, deadline, false, sink)
+        self.run_inner(request, cancelled, deadline, false, false, sink)
+    }
+
+    pub(in crate::process) fn run_saved(
+        self,
+        request: &RestrictedTurnRequest<'_>,
+        cancelled: &AtomicBool,
+        deadline: Instant,
+        chat_only: bool,
+        sink: impl FnMut(RestrictedTurnEvent<'_>) -> Result<(), ()>,
+    ) -> RestrictedTurnOutcome {
+        self.run_inner(request, cancelled, deadline, false, chat_only, sink)
     }
 
     fn run_inner(
@@ -335,6 +372,7 @@ impl RestrictedTurnOwner {
         cancelled: &AtomicBool,
         deadline: Instant,
         sites_generation: bool,
+        chat_only: bool,
         mut sink: impl FnMut(RestrictedTurnEvent<'_>) -> Result<(), ()>,
     ) -> RestrictedTurnOutcome {
         use RestrictedTurnFault::*;
@@ -346,7 +384,24 @@ impl RestrictedTurnOwner {
         };
         let mut chain_deadline = deadline;
         let result = (|| -> Result<(), RestrictedTurnFault> {
-            let (mut prompt, steps, limit) = request.prepare()?;
+            if self.image.saved_chat_only()
+                && (sites_generation || request.mode != RestrictedTurnMode::ChatNoShell
+                    || !matches!(&self.lifetime, crate::process::ordinary_worker::TurnLifetime::Saved(_)))
+            {
+                return Err(Rejected);
+            }
+            if chat_only && (!self.image.saved_chat_only() || self.config.trust_workspace()
+                || !self.config.reviewed_hooks().is_empty())
+            {
+                return Err(Rejected);
+            }
+            let (mut prompt, mut steps, limit) = request.prepare()?;
+            if chat_only {
+                // Replace the normal tool-capable prefix, retaining the exact
+                // reviewed history, settings and draft assembled by the owner.
+                prompt = Zeroizing::new(format!("Chat only. No tools, file access, shell or web are available. Answer from this conversation.\n\n{}", source_trim(request.text)));
+                steps = 1;
+            }
             if sites_generation {
                 // The complete Sites prompt was reviewed by the dedicated owner.
                 prompt = Zeroizing::new(source_trim(request.text).to_owned());
@@ -379,7 +434,7 @@ impl RestrictedTurnOwner {
                     .and_then(|_| handshake.finish(true))
                     .map_err(|_| Rejected)?;
                 if !valid_model(&catalog.code_projection().map_err(|_| Rejected)?, request) {
-                    return Err(Rejected);
+                    return Err(if request.model.is_some() { ModelUnavailable } else { Rejected });
                 }
             }
             for step in [ExecProbe::ManagedConfiguration, ExecProbe::Sandbox] {
@@ -396,6 +451,8 @@ impl RestrictedTurnOwner {
                 let text = std::str::from_utf8(&out).map_err(|_| Rejected)?;
                 let allowed = if step == ExecProbe::ManagedConfiguration {
                     exec_readiness_job::managed_absent(text)
+                } else if chat_only {
+                    chat_only::setup_required(text, path)
                 } else {
                     exec_readiness_job::sandbox_ready(text)
                 };
@@ -417,6 +474,7 @@ impl RestrictedTurnOwner {
             let command = TurnCommand {
                 mode: request.mode,
                 sites_generation,
+                chat_only,
                 reasoning: request.reasoning,
                 model: request.model,
                 steps,
@@ -427,6 +485,7 @@ impl RestrictedTurnOwner {
             };
             chain_deadline = deadline.min(Instant::now() + limit);
             let mut invalid = false;
+            let mut chat_only_without_records = false;
             let streaming = Cell::new(false);
             let last_check = Cell::new(Instant::now());
             let turn_current = || {
@@ -454,7 +513,25 @@ impl RestrictedTurnOwner {
                     streaming.set(true);
                     outcome.dispatched = true;
                     sink(RestrictedTurnEvent::Dispatched).map_err(|_| ProcessError::Rejected)?;
-                    consume_records(io, &mut sink).inspect_err(|_| invalid = true)?;
+                    if chat_only {
+                        let mut guard = chat_only::Response::meta(&prompt);
+                        consume_records(io, &mut |event| {
+                            if let RestrictedTurnEvent::Record(line) = &event {
+                                guard.accept(line)?;
+                            }
+                            sink(event)
+                        }).inspect_err(|_| invalid = true)?;
+                        // A signed-out CLI can fail with only stderr. Wait for
+                        // its owned exit, then expose a fixed failure category.
+                        // A partial event stream still fails immediately.
+                        chat_only_without_records = !guard.has_records();
+                        if !guard.finished() && !chat_only_without_records {
+                            invalid = true;
+                            return Err(ProcessError::Rejected);
+                        }
+                    } else {
+                        consume_records(io, &mut sink).inspect_err(|_| invalid = true)?;
+                    }
                     streaming.set(false);
                     Ok(())
                 },
@@ -468,6 +545,10 @@ impl RestrictedTurnOwner {
                 Err(ProcessError::CleanupUnknown) => Err(CleanupUnknown),
                 Err(_) if invalid => Err(InvalidOutput),
                 Err(_) => Err(Rejected),
+                Ok(_) if chat_only_without_records => match (outcome.exit_code, diagnostic) {
+                    (Some(code), Authentication | Billing) if code != 0 => Err(diagnostic),
+                    _ => Err(InvalidOutput),
+                },
                 Ok(_) if outcome.exit_code == Some(0) => Ok(()),
                 Ok(_) => Err(diagnostic),
             }
@@ -567,7 +648,7 @@ impl crate::process::OrdinaryWorker {
         };
         let mut fold = RestrictedTurnFold::new(RestrictedMode::ChatNoShell, model);
         let mut accepted = false;
-        let result = owner.run_inner(&request, cancel, deadline, true, |event| {
+        let result = owner.run_inner(&request, cancel, deadline, true, false, |event| {
             if let RestrictedTurnEvent::Record(line) = event {
                 let frame: serde_json::Value = serde_json::from_slice(line).map_err(|_| ())?;
                 // Chat's existing fold supports additional tools. Sites accepts
@@ -607,6 +688,7 @@ impl crate::process::OrdinaryWorker {
                 RestrictedTurnFault::Billing => "Muse reported an account billing or quota problem. Check the selected account before reviewing a new build.",
                 RestrictedTurnFault::Deadline => "Muse did not finish within the allowed build time.",
                 RestrictedTurnFault::InvalidOutput => "Muse returned an unsupported output record or tool activity. Sites accepts only the approved file tools.",
+                RestrictedTurnFault::ModelUnavailable => "The requested model or reasoning level is unavailable in the selected CLI.",
                 RestrictedTurnFault::Rejected => "Muse could not admit the restricted Sites build. Check the selected CLI, model and project settings.",
                 RestrictedTurnFault::Cancelled => "Muse stopped before completing the build.",
                 RestrictedTurnFault::ProcessFailed => "The Muse CLI process did not complete successfully. Check the selected model and CLI.",
@@ -641,6 +723,38 @@ impl crate::process::OrdinaryWorker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn saved_chat_cli_never_starts_other_turn_kinds() {
+        let cwd = Path::new(r"C:\scratch");
+        let mut turn = TurnCommand {
+            mode: RestrictedTurnMode::ChatNoShell,
+            sites_generation: false,
+            chat_only: false,
+            reasoning: "high",
+            model: None,
+            steps: 8,
+            prompt: "test",
+            file: None,
+            exit_code: Cell::new(None),
+            diagnostic: Cell::new(RestrictedTurnFault::ProcessFailed),
+        };
+        for model in [None, Some("specific-model")] {
+            turn.model = model;
+            let args = Probe::Turn(&turn).saved_chat_arguments(cwd).unwrap();
+            assert!(args.contains("--disable-shell"));
+            assert!(args.contains(":ask-me"));
+            assert!(!args.contains("--disable-sandbox"));
+            assert_eq!(args.contains("--model"), model.is_some());
+        }
+        turn.sites_generation = true;
+        assert!(Probe::Turn(&turn).saved_chat_arguments(cwd).is_err());
+        turn.sites_generation = false;
+        for mode in [RestrictedTurnMode::IndependentReview, RestrictedTurnMode::Plan, RestrictedTurnMode::Prediction] {
+            turn.mode = mode;
+            assert!(Probe::Turn(&turn).saved_chat_arguments(cwd).is_err());
+        }
+    }
+
     #[test]
     fn restricted_turn_validates_fresh_model_and_original_limits() {
         let mut input = RestrictedTurnRequest {
@@ -735,6 +849,7 @@ if(prediction){process.stderr.write('HTTP 401');process.exitCode=9;}},25);
                 (mode == RestrictedTurnMode::Prediction).then(|| env.store_prompt(&long).unwrap());
             let path = stored.as_ref().map(|p| p.path.clone());
             let cmd = TurnCommand {
+                chat_only: false,
                 mode,
                 sites_generation: false,
                 reasoning: "high",
@@ -770,6 +885,7 @@ if(prediction){process.stderr.write('HTTP 401');process.exitCode=9;}},25);
         }
         std::fs::write(&script,r#"require('node:child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore',windowsHide:true});console.log('{"started":true}');setInterval(()=>{},1000);"#).unwrap();
         let cmd = TurnCommand {
+            chat_only: false,
             mode: RestrictedTurnMode::Plan,
             sites_generation: false,
             reasoning: "high",

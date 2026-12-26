@@ -95,6 +95,7 @@ use zeroize::Zeroize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProcessError {
     Rejected,
+    ProfileInsideRepository,
     GoalValidation(GoalValidationFailure),
     MigrationRecoveryRequired,
     ProjectCheckRecoveryRequired,
@@ -145,6 +146,7 @@ impl std::fmt::Display for ProcessError {
         f.write_str(match self {
             Self::GoalValidation(_) => unreachable!(),
             Self::Rejected => "Owned host launch rejected",
+            Self::ProfileInsideRepository => "Muse Code needs a profile outside the project repository.",
             Self::MigrationRecoveryRequired => "This profile has an incomplete migration. Reopen the profile chooser and review its migration rollback.",
             Self::ProjectCheckRecoveryRequired => "The previous project check could not be reconciled. Close any other process using this profile and reopen it to retry.",
             Self::Disconnected => "Owned host disconnected",

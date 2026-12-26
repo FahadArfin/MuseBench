@@ -54,6 +54,12 @@ fn copy_sources(from: &str, to: &Path) {
 }
 
 pub(super) fn seed(profile: &Arc<OrdinaryProfile>, path: &Path) {
+    seed_after(profile, path, None);
+}
+
+pub(in crate::ordinary_startup_view) fn seed_after(
+    profile: &Arc<OrdinaryProfile>, path: &Path, prior: Option<&Selection>,
+) -> String {
     let until = || Instant::now() + Duration::from_secs(30);
     let projects = path.join("new-projects");
     let existing = fs::read_dir(&projects)
@@ -62,8 +68,8 @@ pub(super) fn seed(profile: &Arc<OrdinaryProfile>, path: &Path) {
         .collect::<Vec<_>>();
     let project = Nav::create_project(
         profile.clone(),
-        None,
-        None,
+        prior.map(|s| s.project_id.as_str()),
+        prior.and_then(|s| s.task_id.as_deref()),
         "MuseBench Desktop",
         "",
         "",
@@ -259,6 +265,7 @@ pub(super) fn seed(profile: &Arc<OrdinaryProfile>, path: &Path) {
         .unwrap(),
     )
     .unwrap();
+    project
 }
 
 pub(super) async fn exercise(this: &WeakEntity<OrdinaryStartupView>, cx: &mut AsyncWindowContext) {

@@ -172,26 +172,33 @@ impl OrdinaryStartupView {
             NativeBillingMode::Account => "Current method: Muse Code account",
             NativeBillingMode::Api => "Current method: API billing",
         });
-        let cli_missing = self.settings_routes.account.payer_cli().is_none();
-        if cli_missing {
-            panel = panel.child("Choose Muse CLI below to verify your billing account.");
+        if self.settings_routes.account.payer_cli().is_none() {
+            panel = panel.child(
+                Button::new("ordinary.billing.find-installed")
+                    .label("Find installed Muse Code")
+                    .on_activate(
+                        disabled,
+                        cx.listener(|v, _, w, cx| v.discover_billing_cli(w, cx)),
+                    ),
+            );
+        } else {
+            panel = panel.child(
+                Button::new("ordinary.billing.login.start")
+                    .label("Sign in to Muse Code")
+                    .on_activate(
+                        disabled,
+                        cx.listener(|v, _, w, cx| v.change_payer(Action::Login, w, cx)),
+                    ),
+            );
+            panel = panel.child(
+                Button::new("ordinary.billing.payer.account")
+                    .label("Use signed-in account")
+                    .on_activate(
+                        disabled,
+                        cx.listener(|v, _, w, cx| v.change_payer(Action::Account, w, cx)),
+                    ),
+            );
         }
-        panel = panel.child(
-            Button::new("ordinary.billing.payer.account")
-                .label("Use Muse Code account")
-                .on_activate(
-                    disabled || cli_missing,
-                    cx.listener(|v, _, w, cx| v.change_payer(Action::Account, w, cx)),
-                ),
-        );
-        panel = panel.child(
-            Button::new("ordinary.billing.login.start")
-                .label("Sign in to Muse Code")
-                .on_activate(
-                    disabled || cli_missing,
-                    cx.listener(|v, _, w, cx| v.change_payer(Action::Login, w, cx)),
-                ),
-        );
         if snapshot.has_api_key && snapshot.mode != NativeBillingMode::Api {
             panel = panel.child(
                 Button::new("ordinary.billing.payer.api")
@@ -282,6 +289,8 @@ impl OrdinaryStartupView {
         };
         let cli = self.settings_routes.account.payer_cli();
         if matches!(action, Action::Account | Action::Login) && cli.is_none() {
+            self.settings_routes.payer.notice = "Verify Muse Code again to continue.".into();
+            cx.notify();
             return;
         }
         let key = if matches!(action, Action::Save) {

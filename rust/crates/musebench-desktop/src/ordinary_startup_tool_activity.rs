@@ -209,19 +209,28 @@ impl OrdinaryStartupView {
     }
 
     pub(super) fn activity_in_history(&self)->bool {
-        self.after.is_none() && self.messages.last().is_some_and(|m|m.role=="assistant")
+        self.after.is_none() && self.local_cli.live_reply(&self.selected, &self.messages).is_none()
+            && self.messages.last().is_some_and(|m|m.role=="assistant")
             && !self.selected.as_ref().is_some_and(|s|self.local_cli.transcript_running(s))
     }
 
     pub(super) fn remeasure_activity(&self) {
         let n=self.history_viewport.state.item_count();
-        if n>0 {self.history_viewport.state.remeasure_items(n.saturating_sub(2)..n);}
+        if n > 0 {
+            let live = self.local_cli.live_reply(&self.selected, &self.messages);
+            let first = live.map(|r| self.messages.len() + usize::from(r.prompt.is_some()));
+            let start = first.unwrap_or_else(|| n.saturating_sub(2)).min(n - 1);
+            self.history_viewport.state.remeasure_items(start..(start + 2).min(n));
+        }
     }
 
     pub(super) fn transcript_activity(&self, cx:&mut Context<Self>)->Option<AnyElement> {
         let target=self.selected.as_ref().filter(|s|s.task_id.is_some() && Some(*s)==self.saved.sidebar.active.as_ref())?;
         let state=&self.tool_activity;
-        let running=self.local_cli.transcript_running(target);
+        let live = self.local_cli.live_reply(&self.selected, &self.messages);
+        let running = self.local_cli.transcript_running(target) || live.is_some();
+        let inline = live.as_ref().is_some_and(|r| r.inline);
+        let writing = live.is_some_and(|r| !r.reply.visible().is_empty());
         let bound=state.owner.as_ref()==Some(target) && state.owner_generation.as_ref()==Some(&self.saved.generation)
             && state.owner_profile.as_ref().is_some_and(|p|Arc::ptr_eq(p,&self.saved.profile));
         let open=bound && state.inline;
@@ -229,11 +238,11 @@ impl OrdinaryStartupView {
             return None;
         }
         let mut line=div().w_full().min_w_0().flex().items_center().gap_1();
-        if running {
+        if running && !writing {
             line=line.child(interaction_motion::working(self.motion.animate_activity, cx));
         }
         let owner=target.clone();
-        let label=if running {"Working…".to_owned()} else if open {
+        let label=if running && !writing && !inline {"Working…".to_owned()} else if open {
             state.page.as_ref().filter(|p|p.offset==0 && !p.more && !p.rows.is_empty())
                 .map(|p|format!("{} {}",p.rows.len(),if p.rows.len()==1{"step"}else{"steps"}))
                 .unwrap_or_else(||"Activity".into())

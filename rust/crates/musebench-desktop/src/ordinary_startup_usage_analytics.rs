@@ -161,6 +161,26 @@ impl OrdinaryStartupView {
         };
         cx.notify();
     }
+    pub(in crate::ordinary_startup_view) fn open_chat_account(
+        &mut self, sign_in: bool, window: &mut Window, cx: &mut Context<Self>,
+    ) {
+        if !self.select_settings_category("billing", window, cx) { return; }
+        self.select_billing_tab(BillingTab::Overview, window, cx);
+        // The draft check just verified this installation. Reacquire it under
+        // the settings window's own lifetime, without starting a login or
+        // changing the selected billing method.
+        if sign_in && self.settings_routes.account.payer_cli().is_none() {
+            self.discover_billing_cli(window, cx);
+        }
+    }
+
+    #[cfg(all(test, feature = "standalone", debug_assertions))]
+    pub(in crate::ordinary_startup_view) fn fixture_sign_in_ready(&self) -> bool {
+        self.selected_settings_category() == Some("billing")
+            && self.settings_routes.account.payer_cli().is_some()
+            && !self.settings_routes.account.running()
+    }
+
     pub(super) fn open_billing_overview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.invalidate_cli_account_snapshots();
         if self.settings_routes.analytics.tab != BillingTab::Overview { return; }

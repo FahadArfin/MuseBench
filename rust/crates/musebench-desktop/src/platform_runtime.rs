@@ -239,6 +239,8 @@ enum Command {
         ReplySender<PlatformOutcome<RuntimeReply>>,
     ),
     ConsumeMuse(FileGrantCapability, String, ReplySender<Result<VerifiedMuseExecutable, MuseSelectionError>>),
+    #[cfg(feature = "standalone")]
+    InstalledChatCli(EpochToken, String, ReplySender<Result<VerifiedMuseExecutable, MuseSelectionError>>),
     ConsumeGoalNode(FileGrantCapability, String, ReplySender<Result<VerifiedGoalNode, PlatformError>>),
     ConsumePreferencesFolder(FileGrantCapability, ReplySender<Result<PreferencesExportFolder, PlatformError>>),
     ConsumePersonalPinsExportFolder(FileGrantCapability, ReplySender<Result<PersonalPinsExportFolder, PlatformError>>),
@@ -323,6 +325,17 @@ fn run_worker<B: WindowsBackend>(
                 let result = if initialized && scope.is_current(&grant.epoch) && grant.purpose == FilePurpose::MuseExecutable {
                     files.consume_muse_executable(service.grants_mut(), &owner, &grant.id, selection, move || grant.epoch.is_current())
                 } else { Err(MuseSelectionError::VerificationFailed) };
+                reply.complete(result);
+            }
+            #[cfg(feature = "standalone")]
+            Command::InstalledChatCli(epoch, selection, reply) => {
+                let result = if initialized && scope.is_current(&epoch) {
+                    files.consume_installed_chat_cli(
+                        service.grants_mut(), &owner, selection, move || epoch.is_current(),
+                    )
+                } else {
+                    Err(MuseSelectionError::SelectionChanged)
+                };
                 reply.complete(result);
             }
             Command::ConsumeGoalNode(grant, selection, reply) => {
@@ -693,6 +706,21 @@ impl PlatformRuntime {
         grant: FileGrantCapability,
     ) -> Result<Pending<Result<File, PlatformError>>, PlatformError> {
         self.consume(grant, FilePurpose::ProjectOpen)
+    }
+    #[cfg(feature = "standalone")]
+    pub(crate) fn installed_chat_cli(
+        &self,
+        selection: String,
+    ) -> Result<Pending<Result<VerifiedMuseExecutable, MuseSelectionError>>, PlatformError> {
+        if !self.fence.admits() || self.fence.pending() {
+            return Err(PlatformError::Denied);
+        }
+        let epoch = self.scope.token();
+        let (tx, rx) = self.scope.reply(&epoch).ok_or(PlatformError::Denied)?;
+        self.sender.as_ref().ok_or(PlatformError::Denied)?
+            .try_send(Command::InstalledChatCli(epoch, selection, tx))
+            .map_err(|_| PlatformError::Unavailable)?;
+        Ok(Pending(rx))
     }
     pub fn consume_muse_executable(&self, grant: FileGrantCapability, selection: String) -> Result<Pending<Result<VerifiedMuseExecutable,MuseSelectionError>>,PlatformError> {
         if !self.fence.admits() || grant.purpose != FilePurpose::MuseExecutable || !self.scope.is_current(&grant.epoch) {return Err(PlatformError::Denied);}

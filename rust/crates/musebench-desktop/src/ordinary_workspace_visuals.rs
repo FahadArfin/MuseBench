@@ -3,7 +3,7 @@ use super::*;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 #[path = "ordinary_diff_private_test.rs"]
-mod diff_proof;
+pub(super) mod diff_proof;
 
 const REQUEST: &str = "Outline a small release plan and identify the first task.";
 const SIDE: &str = "Check the welcome screen.\nList any keyboard navigation issues.";

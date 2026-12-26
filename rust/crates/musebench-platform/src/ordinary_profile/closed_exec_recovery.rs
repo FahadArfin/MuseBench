@@ -30,7 +30,7 @@ fn latest_row(db:&Connection,task:&str)->Result<Option<(String,String)>>{
 fn result(id:&str,v:&Value)->Result<SavedExecResult>{
     if v["id"]!=id || !matches!(v["result"].as_str(),Some("unknown"|"rejected"|"completed"|"failed"|"cancelled")) ||
        !matches!(v["acceptance"].as_str(),Some("unknown"|"accepted"|"rejected")){return Err(Unsupported)}
-    Ok(SavedExecResult{sequence_source:None,prompt_id:id.into(),result:v["result"].as_str().ok_or(Unsupported)?.into(),
+    Ok(SavedExecResult{sequence_source:None,fault:None,prompt_id:id.into(),result:v["result"].as_str().ok_or(Unsupported)?.into(),
         acceptance:v["acceptance"].as_str().ok_or(Unsupported)?.into(),cleanup_confirmed:v["cleanup"]=="confirmed"})
 }
 fn qualified(db:&Connection,raw:&Rows,project:&str,task:&str,id:&str,r:&Value)->Result<Value>{
@@ -191,7 +191,7 @@ impl SavedExecReview {
             let t=qualified(db,raw,project,task,&id,&receipt)?;
             settle_orphan(db,raw,task,&id,&encoded,&receipt,t)
         })?;
-        let saved=SavedExecResult{sequence_source:None,prompt_id:expected,result:"unknown".into(),acceptance:receipt["acceptance"].as_str().ok_or(Unsupported)?.into(),cleanup_confirmed:false};
+        let saved=SavedExecResult{sequence_source:None,fault:None,prompt_id:expected,result:"unknown".into(),acceptance:receipt["acceptance"].as_str().ok_or(Unsupported)?.into(),cleanup_confirmed:false};
         Ok(Some(saved))
     }
 }

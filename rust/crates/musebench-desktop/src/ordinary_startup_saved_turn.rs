@@ -5,7 +5,9 @@ mod preview;
 mod reviewer_cancel;
 use musebench_platform::process::SavedRestrictedConnection;
 
-enum RunAuthority { Selected(VerifiedMuseExecutable), Connected(Arc<SavedRestrictedConnection>) }
+enum RunAuthority { Selected(Arc<VerifiedMuseExecutable>), Connected(Arc<SavedRestrictedConnection>) }
+
+include!("ordinary_chat_delivery.rs");
 
 fn stale_turn_notice(is_reviewer: bool) -> &'static str {
     if is_reviewer {
@@ -39,6 +41,7 @@ use std::sync::{
 #[derive(Default)]
 pub(super) struct SavedTurn {
     review: Option<SavedExecReview>,
+    delivery: Option<Delivery>,
     review_token: Arc<()>,
     expanded: bool,
     page: usize,
@@ -66,6 +69,7 @@ impl SavedTurn {
     }
     pub(super) fn clear_review(&mut self) {
         self.review_token = Arc::new(());
+        self.delivery = None;
         self.review = None;
         self.stop_review = None;
         self.stop_outcome = None;
@@ -134,9 +138,19 @@ impl OrdinaryStartupView {
     }
 
     pub(crate) fn review_saved_turn(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        self.review_turn_source(None,w,cx);
+        self.prepare_turn(None,None,w,cx);
     }
     pub(crate) fn review_turn_source(&mut self,queue:Option<(musebench_platform::ordinary_profile::SavedQueue, usize)>,w:&mut Window,cx:&mut Context<Self>){
+        self.prepare_turn(queue, None, w, cx);
+    }
+
+    pub(in crate::ordinary_startup_view) fn send_saved_chat(&mut self, text: String, w: &mut Window, cx: &mut Context<Self>) {
+        if !self.composer_matches_send(&text, w, cx) { return; }
+        self.prepare_turn(None, Some(Delivery::new(text)), w, cx);
+    }
+
+    fn prepare_turn(&mut self, queue:Option<(musebench_platform::ordinary_profile::SavedQueue, usize)>,
+        submit:Option<Delivery>, w:&mut Window, cx:&mut Context<Self>) {
         self.local_cli.reviewer.request=None;
         if self.selected_chat_busy() || queue.is_some() && self.background_writes_active()
             || self.closing
@@ -155,7 +169,10 @@ impl OrdinaryStartupView {
         let project = owner.project_id.clone();
         self.local_cli.review = None;
         self.local_cli.turn.clear_review();
-        self.local_cli.expanded = true;
+        let direct = submit.is_some();
+        let token = self.local_cli.turn.review_token.clone();
+        self.local_cli.turn.delivery = submit;
+        self.local_cli.expanded = !direct;
         self.local_cli.owner = Some(owner.clone());
         self.local_cli.running = true;
         self.local_cli.notice = "Preparing the saved prompt and its project context…".into();
@@ -163,7 +180,7 @@ impl OrdinaryStartupView {
         let queued_chat = queue.as_ref().is_some_and(|(review, index)|
             review.rows.get(*index).is_some_and(|row| row.mode == "chat"));
         let job = cx.background_executor().spawn(async move {
-            let deadline=Instant::now()+Duration::from_secs(8);
+            let deadline=Instant::now()+Duration::from_secs(if direct { 30 } else { 8 });
             match queue {
                 Some((row, index)) if queued_chat =>
                     SavedExecReview::load_selected_queue_chat(profile,&project,&task,&row,index,deadline),
@@ -171,9 +188,10 @@ impl OrdinaryStartupView {
                 None=>SavedExecReview::load(profile,&project,&task,deadline),
             }
         });
-        cx.spawn(async move|this,cx|{
+        cx.spawn_in(w, async move |this,cx| {
             let result=job.await;
-            let _=this.update(cx,|this,cx|{
+            let _=this.update_in(cx, |this,w,cx| {
+                if !Arc::ptr_eq(&token, &this.local_cli.turn.review_token) { return; }
                 this.local_cli.running=false;
                 if this.cli_target().as_ref()==Some(&owner)&&this.section==Section::Code{
                     match result{
@@ -181,6 +199,10 @@ impl OrdinaryStartupView {
                             this.local_cli.turn.review=Some(review);
                             this.local_cli.review=Some((owner,Check::Turn));
                             this.local_cli.notice.clear();
+                            if direct { this.dispatch_inline_send(w, cx); }
+                        }
+                        Err(_) if direct => {
+                            this.local_cli.turn.fail_delivery("Can’t send this draft. Check the project and Ask first access.", false);
                         }
                         Err(_)=>this.local_cli.notice=if queued_chat {"The saved queue or chat changed, or the selected Chat is ineligible. Refresh the paused queue and review a ready text-only Chat with Ask approval."}
                             else if queued {"The saved queue or chat changed. Refresh the queue and review a ready text-only Plan with Ask approval."}
@@ -356,7 +378,7 @@ impl OrdinaryStartupView {
 
     pub(super) fn execute_saved_turn(
         &mut self,
-        image: VerifiedMuseExecutable,
+        image: Arc<VerifiedMuseExecutable>,
         picker: MuseImagePicker,
         w: &mut Window,
         cx: &mut Context<Self>,
@@ -416,6 +438,7 @@ impl OrdinaryStartupView {
             return;
         }
         let mut review=self.local_cli.turn.review.take();
+        let requested_model = review.as_ref().and_then(|r| r.input().model.clone());
         let reviewer=self.local_cli.reviewer.request.take();
         if [review.is_some(), reviewer.is_some(), mobile.is_some()].into_iter().filter(|set| *set).count() != 1 {
             return;
@@ -442,9 +465,12 @@ impl OrdinaryStartupView {
         let selection = self.local_cli.selection.clone();
         let updates=Arc::new(std::sync::Mutex::new(preview::Update::default()));
         let pending=updates.clone();
+        let final_updates=updates.clone();
         let monitor=cancel.clone();
         let monitored_owner=owner.clone();
         self.local_cli.turn.track(cancel.clone());
+        let chat_only = self.local_cli.turn.delivery.as_ref().is_some_and(|d| d.chat_only);
+        self.local_cli.turn.begin_delivery();
         self.local_cli.running = true;
         let mobile_target = mobile.as_ref().map(|_| owner.clone());
         let from_mobile = mobile.is_some();
@@ -478,18 +504,22 @@ impl OrdinaryStartupView {
                 if let Ok(mut batch)=pending.lock(){batch.accept(event);}
             };
             let mut blocked=false;
-            if matches!(&authority,RunAuthority::Connected(_)){
-                if let Some(r)=review.as_mut().filter(|r|r.is_background_eligible()){
-                    match r.enable_background_navigation(){
-                        Ok(lease)=>{if send_navigation.send(lease).is_err(){blocked=true;}},
-                        Err(_)=>blocked=true,
-                    }
+            let connected = matches!(&authority, RunAuthority::Connected(_));
+            if let Some(draft) = review.as_mut().filter(|draft| {
+                if connected { draft.is_background_eligible() } else { draft.can_chat_only() }
+            }) {
+                match draft.enable_background_navigation() {
+                    Ok(lease) => blocked = send_navigation.send(lease).is_err(),
+                    Err(_) => blocked = true,
                 }
             }
             let result=if blocked {Err(SavedTurnError::Stale)}else{match (review,reviewer,authority){
+                (Some(review), None, RunAuthority::Selected(image)) if chat_only =>
+                    OrdinaryWorker::run_saved_chat_only(review, image, &selection, &actor_cancel, progress),
+                _ if chat_only => Err(SavedTurnError::Invalid),
                 (Some(review), None, RunAuthority::Connected(ready))=>ready.run(review,&actor_cancel,progress),
-                (Some(review), None, RunAuthority::Selected(image))=>OrdinaryWorker::run_saved_turn(review,Arc::new(image),&selection,&actor_cancel,progress),
-                (None,Some(request),RunAuthority::Selected(image))=>request.retained_create(Arc::new(image),&selection,Instant::now()+Duration::from_secs(8)).map_err(|_|SavedTurnError::Stale).and_then(|grant|grant.submit(&actor_cancel,progress)),
+                (Some(review), None, RunAuthority::Selected(image))=>OrdinaryWorker::run_saved_turn(review,image,&selection,&actor_cancel,progress),
+                (None,Some(request),RunAuthority::Selected(image))=>request.retained_create(image,&selection,Instant::now()+Duration::from_secs(8)).map_err(|_|SavedTurnError::Stale).and_then(|grant|grant.submit(&actor_cancel,progress)),
                 _=>Err(SavedTurnError::Invalid)
             }};
             // Retire the live cancellation token before any sidebar I/O.
@@ -512,7 +542,7 @@ impl OrdinaryStartupView {
         cx.spawn_in(w, async move |this, cx| {
             loop {
                 cx.background_executor()
-                    .timer(Duration::from_millis(100))
+                    .timer(Duration::from_millis(45))
                     .await;
                 if let Ok(lease)=received_navigation.try_recv(){
                     if this.update(cx,|this,cx|{
@@ -522,10 +552,13 @@ impl OrdinaryStartupView {
                 let Ok(mut state)=updates.lock() else{break;};
                 let batch=std::mem::take(&mut *state);
                 drop(state);
-                if batch.stage.is_some() || !batch.text.is_empty() {
+                if batch.stage.is_some() || batch.prompt_id.is_some() || !batch.text.is_empty() {
                     if this.update(cx,|this,cx|{
                         let selected=this.selected.as_ref()==Some(&monitored_owner);
                         let Some(cli)=this.turn_runtime_mut(&monitored_owner,&monitor) else{return;};
+                        if let (Some(id), Some(d)) = (batch.prompt_id, cli.turn.delivery.as_mut()) {
+                            d.prompt_id = Some(id);
+                        }
                         if let Some(stage)=batch.stage{
                             cli.turn.progress=Some(stage);cli.notice=stage.notice().into();
                         }
@@ -549,6 +582,7 @@ impl OrdinaryStartupView {
                 }
                 let foreground=this.local_cli.owner.as_ref()==Some(&owner)
                     && (!is_reviewer || this.local_cli.turn.reviewer_run.as_ref().is_some_and(|run| run.bound_to(this)));
+                let can_publish = foreground && !this.navigation.writing;
                 let Some(cli)=this.turn_runtime_mut(&owner,&cancel) else{return;};
                 let stop_notice = stop_requested.then(|| reviewer_cancel::outcome_notice(&result));
                 if let Some(receipt) = cli.turn.mobile_stop.take() {
@@ -560,6 +594,16 @@ impl OrdinaryStartupView {
                         _ => receipt.unknown(),
                     }
                 }
+                let sent = result.as_ref().is_ok_and(|r| r.cleanup_confirmed && r.acceptance == "accepted" && r.result == "completed");
+                let offer_chat_only = matches!(result, Err(SavedTurnError::Invalid))
+                    && readiness_failure == Some((OrdinaryWorker::CHAT_ONLY_AVAILABLE, false))
+                    && !cli.turn.accepted() && cli.access.is_none();
+                let mut delivery = cli.turn.delivery.take();
+                if let (Some(d), Ok(receipt)) = (delivery.as_mut(), &result) {
+                    d.prompt_id = Some(receipt.prompt_id.clone());
+                }
+                let was_cancelled = cancel.load(Ordering::Acquire);
+                let mut tail = std::mem::take(&mut cli.turn.preview);
                 cli.turn=SavedTurn::default();
                 cli.navigation=None;
                 cli.running=false;
@@ -569,7 +613,16 @@ impl OrdinaryStartupView {
                         if !is_reviewer && receipt.cleanup_confirmed && receipt.acceptance=="accepted" && receipt.result=="completed" {
                             cli.last_completed=completed_owner;
                         }
-                        format!("Muse run · {} · {}",receipt.acceptance,receipt.result)
+                        if let Some(d) = delivery.as_mut().filter(|_| !sent) {
+                            let (message, action) = send_feedback(
+                                &receipt.acceptance, &receipt.result, receipt.cleanup_confirmed,
+                                receipt.fault, requested_model.as_deref(),
+                            );
+                            d.action = action;
+                            message.into()
+                        } else {
+                            format!("Muse run · {} · {}",receipt.acceptance,receipt.result)
+                        }
                     }
                     Err(SavedTurnError::Unconfirmed)=>{
                         cli.uncertain=true;
@@ -589,7 +642,33 @@ impl OrdinaryStartupView {
                     Err(SavedTurnError::Invalid)=>readiness_failure
                         .map(|(message, _)| message).unwrap_or("The restricted run could not be started for this saved chat and CLI.").into(),
                 };
-                if !foreground || this.navigation.writing {cx.notify();return;}
+                if let Some(ref mut d) = delivery {
+                    if sent && can_publish {
+                        d.phase = DeliveryPhase::Committing;
+                        // The worker can complete before the next presentation tick.
+                        // Drain the last suffix once and keep it until history lands.
+                        if let Ok(mut end) = final_updates.lock() {
+                            tail.append(&std::mem::take(&mut end.text));
+                        }
+                        tail.finish();
+                        cli.turn.preview = tail;
+                        cli.turn.delivery = delivery;
+                    } else if offer_chat_only && !was_cancelled && !cli.uncertain && !d.chat_only {
+                        d.phase = DeliveryPhase::NeedsSandbox;
+                        cli.turn.delivery = delivery;
+                    } else if !sent && (!was_cancelled || cli.uncertain) {
+                        if let Some((reason, false)) = readiness_failure {
+                            if reason == OrdinaryWorker::CHAT_SIGN_IN_REQUIRED {
+                                d.action = DeliveryAction::SignIn;
+                            } else if reason == OrdinaryWorker::CHAT_ACCOUNT_UNVERIFIED {
+                                d.action = DeliveryAction::Account;
+                            }
+                        }
+                        cli.turn.delivery = delivery;
+                        cli.turn.fail_delivery(&cli.notice, false);
+                    }
+                }
+                if !can_publish {cx.notify();return;}
                 if queued_chat {
                     // The exact held queue review is consumed by this one-shot attempt.
                     // Opening the queue again reads back the saved disposition.
@@ -610,7 +689,11 @@ impl OrdinaryStartupView {
                     this.record_reviewer_stop(notice, refreshed);
                 }
                 if !from_mobile || !this.composer.blocks_mobile_send(w, cx) { this.composer.detach(); }
-                this.read_history(false,w,cx);
+                if sent && this.chat_selection_busy() {
+                    this.settle_inline_send(false);
+                } else {
+                    this.read_history(false,w,cx);
+                }
                 cx.notify();
             });
         }).detach();

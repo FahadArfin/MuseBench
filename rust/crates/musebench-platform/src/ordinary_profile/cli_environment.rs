@@ -146,6 +146,12 @@ impl CliEnvironment {
     pub(super) fn data_root(&self) -> &File {
         &self.data.file
     }
+    /// The pinned 1.5.5 sandbox check requires an existing XDG_DATA_HOME/muse.
+    /// Create only this empty directory under the held, isolated CLI home.
+    pub(super) fn saved_chat_state_directory(&self) -> Result<DirectoryLease, ProfileError> {
+        self.revalidate()?;
+        child(&self.data, "muse")
+    }
     pub(crate) fn store_prompt(&self, text: &str) -> Result<StoredPrompt, PromptStoreError> {
         self.revalidate()?;
         let mut nonce = [0u8; 16];

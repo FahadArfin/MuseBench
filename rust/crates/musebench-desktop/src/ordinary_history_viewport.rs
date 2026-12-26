@@ -1,6 +1,6 @@
 use super::{Message, Selection};
 use gpui_kit::{FollowMode, ListAlignment, ListOffset, ListState, Pixels, px};
-use std::collections::VecDeque;
+use std::{collections::VecDeque, time::{Duration, Instant}};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct ReadingPosition {
@@ -26,6 +26,11 @@ pub(super) struct HistoryViewport {
     layouts: Vec<Option<[u8; 32]>>,
     parked: VecDeque<(Selection, Bookmark)>,
     paused: bool,
+    live_rows: usize,
+    live_bytes: usize,
+    waiting_for_chat: bool,
+    entered_at: Option<Instant>,
+    read_epoch: u64,
 }
 impl HistoryViewport {
     pub(super) fn new() -> Self {
@@ -37,6 +42,11 @@ impl HistoryViewport {
             layouts: Vec::new(),
             parked: VecDeque::new(),
             paused: false,
+            live_rows: 0,
+            live_bytes: 0,
+            waiting_for_chat: false,
+            entered_at: None,
+            read_epoch: 0,
         }
     }
     pub(super) fn current_anchor(&self) -> Option<Bookmark> {
@@ -77,6 +87,11 @@ impl HistoryViewport {
         self.layouts.clear();
         self.paused = false;
         self.state.reset(0);
+        self.live_rows = 0;
+        self.live_bytes = 0;
+        self.waiting_for_chat = selection.as_ref().is_some_and(|s| s.task_id.is_some());
+        self.entered_at = None;
+        self.begin_read();
         self.owner = selection.clone();
         let index = self
             .parked
@@ -84,11 +99,49 @@ impl HistoryViewport {
             .position(|(key, _)| Some(key) == selection.as_ref())?;
         self.parked.remove(index).map(|(_, anchor)| anchor)
     }
+    pub(super) fn begin_read(&mut self) -> u64 {
+        self.read_epoch = self.read_epoch.wrapping_add(1);
+        self.read_epoch
+    }
+
+    pub(super) fn current_read(&self, epoch: u64) -> bool {
+        self.read_epoch == epoch
+    }
+
+    // Only the incoming conversation moves. Never replay on streaming updates,
+    // reflow, focus changes, paging, or while restoring a reading position.
+    pub(super) fn entrance(&mut self, now: Instant, enabled: bool) -> Option<f32> {
+        let start = self.entered_at?;
+        let elapsed = now.saturating_duration_since(start);
+        let duration = Duration::from_millis(135);
+        if !enabled || elapsed >= duration {
+            self.entered_at = None;
+            return None;
+        }
+        Some((1. - elapsed.as_secs_f32() / duration.as_secs_f32()).powi(3))
+    }
+
     // A question and a short initial response can fit in one viewport.
     // GPUI Tail would immediately re-arm in that case, before the reply grows.
     pub(super) fn set_reading_pause(&mut self, pause: bool) {
         self.paused = pause;
         self.state.set_follow_mode(if pause { FollowMode::Normal } else { FollowMode::Tail });
+    }
+
+    /// Ephemeral tail slots have no message IDs and are never bookmarks.
+    /// Only the current page changes height while the model streams.
+    pub(super) fn sync_live_rows(&mut self, rows: usize, bytes: usize) {
+        let old = self.live_rows;
+        let base = self.ids.len();
+        if old != rows {
+            self.state.splice(base + old.min(rows)..base + old, rows.saturating_sub(old));
+            self.live_rows = rows;
+        }
+        if rows > 0 && (bytes != self.live_bytes || old != rows) {
+            let from = old.min(rows).saturating_sub(1);
+            self.state.remeasure_items(base + from..base + rows);
+        }
+        self.live_bytes = bytes;
     }
 
     pub(super) fn apply(
@@ -98,6 +151,10 @@ impl HistoryViewport {
         follow: bool,
         at_live_edge: bool,
     ) {
+        if std::mem::take(&mut self.waiting_for_chat) && follow && anchor.is_none() {
+            self.entered_at = Some(Instant::now());
+        }
+        self.sync_live_rows(0, 0);
         let ids: Vec<_> = messages.iter().map(|row| row.id.clone()).collect();
         let old_count = self.ids.len();
         let prefix = self
@@ -232,6 +289,65 @@ mod tests {
             })
             .collect()
     }
+    #[gpui_kit::test]
+    fn chat_switch_animates_once_and_obsolete_reads_cannot_land_on_return(cx: &mut TestAppContext) {
+        let cx = cx.add_empty_window();
+        let a = Some(Selection { project_id: "p".into(), task_id: Some("a".into()) });
+        let b = Some(Selection { project_id: "p".into(), task_id: Some("b".into()) });
+        let mut v = HistoryViewport::new();
+        v.select(&a);
+        assert!(v.entrance(Instant::now(), true).is_none());
+        let first = v.begin_read();
+        let latest = v.begin_read();
+        assert!(!v.current_read(first) && v.current_read(latest));
+        v.apply(&rows(0..32), None, true, true);
+        let start = v.entered_at.unwrap();
+        assert_eq!(v.entrance(start, true), Some(1.));
+        assert!(v.entrance(start + Duration::from_millis(60), true).unwrap() < 0.3);
+        assert!(v.entrance(start + Duration::from_millis(140), true).is_none());
+        v.apply(&rows(0..33), None, true, true);
+        assert!(v.entered_at.is_none(), "refresh replayed the entrance");
+        v.state.scroll_to(ListOffset { item_ix: 9, offset_in_item: px(5.) });
+        draw(&v.state, 0, 420., cx);
+        v.select(&b);
+        assert!(!v.current_read(latest));
+        v.apply(&rows(100..132), None, true, true);
+        assert!(v.entrance(Instant::now(), false).is_none());
+        assert!(v.entrance(Instant::now(), true).is_none());
+        let parked = v.select(&a).expect("old chat position");
+        assert!(!v.current_read(latest));
+        v.apply(&rows(0..36), Some(parked), false, true);
+        assert!(v.entered_at.is_none(), "restoring a position replayed the entrance");
+        assert_eq!(v.state.logical_scroll_top().item_ix, 9);
+    }
+
+    #[gpui_kit::test]
+    fn chat_stream_keeps_readers_anchored_through_page_growth_and_settlement(cx: &mut TestAppContext) {
+        let cx = cx.add_empty_window();
+        let mut v = HistoryViewport::new();
+        v.apply(&rows(0..80), None, true, true);
+        draw(&v.state, 0, 400., cx);
+        v.sync_live_rows(2, 21);
+        draw(&v.state, 0, 400., cx);
+        assert!(v.state.is_following_tail());
+        v.state.scroll_to(ListOffset { item_ix: 41, offset_in_item: px(9.) });
+        draw(&v.state, 0, 400., cx);
+        let reading = v.current_anchor().unwrap();
+        for (count, bytes) in [(2, 302), (3, 4612), (5, 12708), (2, 39)] {
+            v.sync_live_rows(count, bytes);
+            assert_eq!(v.state.item_count(), 80 + count);
+            draw(&v.state, 0, 400., cx);
+            assert!(v.current_anchor().as_ref() == Some(&reading));
+        }
+        v.apply(&rows(0..82), Some(reading.clone()), false, true);
+        draw(&v.state, 0, 400., cx);
+        assert_eq!(v.state.item_count(), 82);
+        assert!(v.current_anchor().as_ref() == Some(&reading));
+        v.set_reading_pause(false);
+        draw(&v.state, 0, 400., cx);
+        assert!(v.state.is_following_tail());
+    }
+
     #[gpui_kit::test]
     fn transcript_refresh_preserves_question_through_growth_and_prepend(cx: &mut TestAppContext) {
         let cx = cx.add_empty_window();

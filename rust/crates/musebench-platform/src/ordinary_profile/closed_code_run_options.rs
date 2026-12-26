@@ -22,6 +22,7 @@ pub enum SavedOptionChange {
     Approval(String),
     Budget(String),
     Model { id: String, reasoning: String },
+    ProviderDefault { expected: String },
 }
 
 impl SavedRunOptions {
@@ -131,6 +132,22 @@ pub(super) fn apply(
         SavedOptionChange::Reasoning(v) => ("reasoning", v),
         SavedOptionChange::Approval(v) => ("approval", v),
         SavedOptionChange::Budget(v) => ("budget", v),
+        SavedOptionChange::ProviderDefault { expected } => {
+            // Drop just the reviewed model override. Do not change approvals,
+            // reasoning, running sessions, queued prompts or recovered defaults.
+            if review.restored_defaults || t["mode"] != "muse"
+                || !t["nativeSession"].is_null() || !t["reviewContract"].is_null()
+                || t["promptQueue"].as_array().is_some_and(|q| !q.is_empty())
+                || selected["model"].as_str() != Some(expected.as_str())
+                || t["runOptions"]["model"].as_str() != Some(expected.as_str())
+            {
+                return Err(Unsupported);
+            }
+            selected.as_object_mut().ok_or(Unsupported)?.remove("model");
+            if !queue::options(&selected) { return Err(Unsupported); }
+            t["runOptions"].as_object_mut().ok_or(Unsupported)?.remove("model");
+            return Ok(());
+        }
         SavedOptionChange::Model{id,reasoning}=>{
             if t["mode"]!="muse" || !t["nativeSession"].is_null() || !t["reviewContract"].is_null()
                 || t["promptQueue"].as_array().is_some_and(|items|!items.is_empty()) {

@@ -8,12 +8,14 @@ pub(super) enum ExecProbe {
     ManagedConfiguration,
     Echo { shell: bool },
     ReadOnlyEcho,
+    ChatOnlyEcho,
 }
 impl ExecProbe {
     pub(super) fn arguments(self, cwd: &Path) -> Result<Cow<'static, str>, ProcessError> {
         match self {
             Self::Sandbox => Ok(Cow::Borrowed("sandbox windows check")),
             Self::ManagedConfiguration => Ok(Cow::Borrowed("config status")),
+            Self::ChatOnlyEcho => chat_only::arguments(cwd, false).map(Cow::Owned),
             Self::Echo { .. } | Self::ReadOnlyEcho => {
                 let cwd = cwd.to_str().ok_or(ProcessError::Rejected)?;
                 // The ordinary owner supplies a directory opened below its project roots.
@@ -151,10 +153,43 @@ pub(in crate::process) fn exec_readiness_with_progress(
     current: impl Fn() -> bool,
     mut report: impl FnMut(&'static str),
 ) -> Result<bool, ProcessError> {
+    if image.saved_chat_only() {
+        return Err(ProcessError::Rejected);
+    }
     let shell = !path_in_profile(cwd, profile.home())?;
     check_readiness(image, selection, profile, cwd, deadline, current, ExecProbe::Echo { shell },
         |stage| report(stage.progress()))?;
     Ok(shell)
+}
+
+pub(in crate::process) enum SavedChatReadiness {
+    Ready,
+    SetupRequired,
+}
+
+/// Only a reviewed draft may enter this path. Tool-free chat still verifies
+/// the host, configuration, exact setup status and its own offline echo.
+pub(in crate::process) fn saved_chat_readiness_with_progress(
+    image: &VerifiedMuseExecutable,
+    selection: &str,
+    profile: &CliEnvironment,
+    cwd: &Path,
+    deadline: Instant,
+    current: impl Fn() -> bool,
+    chat_only: bool,
+    mut report: impl FnMut(&'static str),
+) -> Result<SavedChatReadiness, ProcessError> {
+    if !image.saved_chat_only() {
+        if chat_only {
+            return Err(ProcessError::Rejected);
+        }
+        exec_readiness_with_progress(image, selection, profile, cwd, deadline, current, report)?;
+        return Ok(SavedChatReadiness::Ready);
+    }
+    path_in_profile(cwd, profile.home())?;
+    let echo = if chat_only { ExecProbe::ChatOnlyEcho } else { ExecProbe::Echo { shell: false } };
+    check_readiness(image, selection, profile, cwd, deadline, current, echo,
+        |stage| report(stage.progress()))
 }
 
 // Readiness arguments accept local absolute drive paths. Compare whole
@@ -229,7 +264,7 @@ pub(in crate::process) fn temporary_chat_readiness_with_guidance(
     mut report: impl FnMut(&'static str, &'static str),
 ) -> Result<(), ProcessError> {
     check_readiness(image, selection, profile, cwd, deadline, current, ExecProbe::ReadOnlyEcho,
-        |stage| report(stage.progress(), stage.temporary_chat_guidance()))
+        |stage| report(stage.progress(), stage.temporary_chat_guidance())).map(|_| ())
 }
 
 fn check_readiness(
@@ -241,7 +276,11 @@ fn check_readiness(
     current: impl Fn() -> bool,
     echo: ExecProbe,
     mut report: impl FnMut(ExecReadinessStage),
-) -> Result<(), ProcessError> {
+) -> Result<SavedChatReadiness, ProcessError> {
+    if image.saved_chat_only() && !matches!(echo, ExecProbe::Echo { shell: false } | ExecProbe::ChatOnlyEcho) {
+        return Err(ProcessError::Rejected);
+    }
+    let mut setup_required = false;
     let current = || image.is_current_for(selection) && current();
     let steps = [
         Probe::Version,
@@ -250,19 +289,22 @@ fn check_readiness(
         Probe::Exec(echo),
     ];
     for step in steps {
+        if setup_required && step == Probe::Exec(echo) && echo != ExecProbe::ChatOnlyEcho {
+            return Ok(SavedChatReadiness::SetupRequired);
+        }
         // Fixed text only. Never include probe output, paths, or account data.
         report(match step {
             Probe::Version => ExecReadinessStage::Version,
             Probe::Exec(ExecProbe::Sandbox) => ExecReadinessStage::Sandbox,
             Probe::Exec(ExecProbe::ManagedConfiguration) => ExecReadinessStage::ManagedSettings,
-            Probe::Exec(ExecProbe::Echo { .. } | ExecProbe::ReadOnlyEcho) => ExecReadinessStage::RestrictedExecution,
+            Probe::Exec(ExecProbe::Echo { .. } | ExecProbe::ReadOnlyEcho | ExecProbe::ChatOnlyEcho) => ExecReadinessStage::RestrictedExecution,
             _ => return Err(ProcessError::Rejected),
         });
         let path = image
-            .checked_application_path(selection)
+            .checked_chat_or_version_path(selection)
             .map_err(|_| ProcessError::Rejected)?;
         let output = run_probe(
-            image.held_image(),
+            image,
             path,
             profile,
             cwd,
@@ -280,9 +322,17 @@ fn check_readiness(
         .1;
         let text = std::str::from_utf8(&output).map_err(|_| ProcessError::Rejected)?;
         let valid = match step {
-            Probe::Version => musebench_core::runtime_state::matches_muse_version_for(text, image.cli_version()),
-            Probe::Exec(ExecProbe::Sandbox) => sandbox_ready(text),
+            Probe::Version => image.version_matches(text),
+            Probe::Exec(ExecProbe::Sandbox) => {
+                setup_required = image.saved_chat_only() && chat_only::setup_required(text, path);
+                if echo == ExecProbe::ChatOnlyEcho {
+                    setup_required
+                } else {
+                    setup_required || sandbox_ready(text)
+                }
+            }
             Probe::Exec(ExecProbe::ManagedConfiguration) => managed_absent(text),
+            Probe::Exec(ExecProbe::ChatOnlyEcho) => chat_only::verify_echo(&output),
             Probe::Exec(ExecProbe::Echo { .. } | ExecProbe::ReadOnlyEcho) => {
                 musebench_core::exec_events::verify_echo(&output).is_ok()
             }
@@ -294,7 +344,7 @@ fn check_readiness(
             return Err(ProcessError::Rejected);
         }
     }
-    Ok(())
+    Ok(SavedChatReadiness::Ready)
 }
 
 #[cfg(test)]

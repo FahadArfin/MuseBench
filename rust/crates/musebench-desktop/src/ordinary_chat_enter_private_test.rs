@@ -1,0 +1,789 @@
+//! A real GPUI Enter on an isolated Windows desktop. Only the executable
+//! is substituted. No direct submit, confirm or message injection here.
+use super::*;
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use std::thread;
+
+const REQUEST: &str = "Review this local note Ω.";
+const ANSWER: &str = "Pinned inert answer Ω.";
+
+#[derive(Default)]
+struct Capture {
+    ready: Option<Instant>,
+    pending: Option<thread::JoinHandle<Result<(), String>>>,
+}
+
+impl Capture {
+    // Hold the next fixture segment until PrintWindow has actually completed.
+    // The window thread must remain free to process paint messages.
+    fn take(&mut self, w: &Window, name: &'static str) -> Result<bool, String> {
+        if self.ready.get_or_insert_with(Instant::now).elapsed() < Duration::from_millis(320) {
+            return Ok(false);
+        }
+        if let Some(worker) = &self.pending {
+            if !worker.is_finished() {
+                return Ok(false);
+            }
+            self.pending
+                .take()
+                .unwrap()
+                .join()
+                .map_err(|_| "Capture worker stopped")??;
+            self.ready = None;
+            return Ok(true);
+        }
+        let RawWindowHandle::Win32(handle) = HasWindowHandle::window_handle(w).unwrap().as_raw()
+        else {
+            return Err("Expected the native Windows chat".into());
+        };
+        let hwnd = handle.hwnd.get();
+        self.pending = Some(thread::spawn(move || {
+            let bytes = crate::capture_windows::capture_client_jpeg(hwnd)?;
+            fs::write(name, bytes).map_err(|e| e.to_string())
+        }));
+        Ok(false)
+    }
+}
+
+type Target = Option<gpui::Point<gpui::Pixels>>;
+thread_local! {
+    static STOP: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
+    static RESET: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
+    static FAIL_NEXT_READ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(in crate::ordinary_startup_view) fn fail_history_read() -> bool {
+    FAIL_NEXT_READ.replace(false)
+}
+
+pub(in crate::ordinary_startup_view) fn remember_stop(
+    boxes: Vec<gpui::Bounds<gpui::Pixels>>,
+    _: &mut Window,
+    _: &mut App,
+) {
+    STOP.set(boxes.last().map(|b| b.center()));
+}
+
+pub(in crate::ordinary_startup_view) fn remember_reset(
+    boxes: Vec<gpui::Bounds<gpui::Pixels>>,
+    _: &mut Window,
+    _: &mut App,
+) {
+    RESET.set(boxes.get(1).map(|b| b.center()));
+}
+
+fn click(position: Target, w: &mut Window, cx: &mut App) -> Result<(), String> {
+    use ::gpui::{InputEvent as _, MouseButton, MouseDownEvent, MouseUpEvent};
+    let position = position.ok_or("No visible control")?;
+    w.defer(cx, move |w, cx| {
+        w.dispatch_event(
+            MouseDownEvent {
+                position,
+                modifiers: Default::default(),
+                button: MouseButton::Left,
+                click_count: 1,
+                first_mouse: false,
+            }
+            .to_platform_input(),
+            cx,
+        );
+        w.dispatch_event(
+            MouseUpEvent {
+                position,
+                modifiers: Default::default(),
+                button: MouseButton::Left,
+                click_count: 1,
+            }
+            .to_platform_input(),
+            cx,
+        );
+    });
+    Ok(())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Mode {
+    Saved,
+    Project,
+    Welcome,
+    Quick,
+    Mixed,
+    Background,
+    FinishAway,
+    Reload,
+    Keyboard,
+    Cancel,
+    Escape,
+    Auth,
+    SignedOut,
+    Overlap,
+    Legacy,
+    Disconnected,
+}
+
+impl Mode {
+    fn hub(self) -> bool {
+        matches!(self, Self::Project | Self::Mixed)
+    }
+    fn welcome(self) -> bool {
+        matches!(self, Self::Welcome | Self::Quick)
+    }
+    fn connected(self) -> bool {
+        matches!(self, Self::Saved | Self::Keyboard | Self::Cancel)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Step {
+    Ready,
+    Draft,
+    Enter,
+    Delta(usize),
+    FixModel,
+    Retry,
+    Auth,
+    Account,
+    Stopped,
+    Background,
+    Resumed,
+    Reload,
+    Final,
+    Away,
+    Returned,
+    Close,
+}
+
+struct Journey {
+    step: Step,
+    deadline: Instant,
+    mode: Mode,
+    retrying: bool,
+    project: String,
+    task: Option<String>,
+    other: Selection,
+    folder: PathBuf,
+    image: Arc<VerifiedMuseExecutable>,
+    selection: String,
+    shot: Capture,
+}
+
+impl Journey {
+    fn advance(
+        &mut self,
+        view: &mut OrdinaryStartupView,
+        w: &mut Window,
+        cx: &mut Context<OrdinaryStartupView>,
+    ) -> Result<bool, String> {
+        if Instant::now() > self.deadline || view.local_cli.uncertain {
+            return Err(format!(
+                "Chat Enter stopped at {:?}: {} / {} (hub={} busy={} creating={} draft={} newline={} enter={:?})",
+                self.step, view.status, view.local_cli.notice, view.section == Section::Overview,
+                view.busy(), view.navigation.creating_chat,
+                view.hub_request_matches(&self.project, REQUEST, cx),
+                view.overview.fixture_hub_input().is_some_and(|i| i.read(cx).value().contains('\n')),
+                view.appearance.review.as_ref().map(|r| r.value.enter_to_send)
+            ));
+        }
+        let cli = &view.local_cli;
+        let marker = self.folder.join("chat-enter.dispatches");
+        if marker.exists() && fs::metadata(&marker).unwrap().len() > 1 {
+            return Err("One Enter started more than one CLI request".into());
+        }
+        match self.step {
+            Step::Ready if !view.busy() && w.is_visible() => {
+                if self.mode.welcome() {
+                    view.welcome_open = true;
+                    if self.mode == Mode::Quick {
+                        view.choose_welcome_project(None, w, cx);
+                    }
+                    view.navigation
+                        .request
+                        .read(cx)
+                        .focus_handle(cx)
+                        .focus(w, cx);
+                } else if self.mode.hub() {
+                    if !view.open_project_overview(self.project.clone(), w, cx) {
+                        return Err("Could not open the empty project".into());
+                    }
+                } else if self.mode.connected() {
+                    let owner = view.cli_target().ok_or("No saved chat")?;
+                    view.local_cli.attempt = view.next_connection_attempt().ok_or("No CLI slot")?;
+                    view.local_cli.owner = Some(owner.clone());
+                    view.local_cli.selection = self.selection.clone();
+                    view.connect_restricted_image(
+                        owner,
+                        self.image.clone(),
+                        MuseImagePicker::private_window_lifetime(&self.selection, w),
+                        cx,
+                    );
+                }
+                self.step = Step::Draft;
+            }
+            Step::Draft if !view.busy() => {
+                if self.mode.hub() || self.mode.welcome() {
+                    let input = if self.mode.welcome() {
+                        view.navigation.request.clone()
+                    } else {
+                        if !view.overview.ready() {
+                            return Ok(false);
+                        }
+                        view.overview
+                            .fixture_hub_input()
+                            .ok_or("Missing project input")?
+                    };
+                    input.update(cx, |f, cx| {
+                        f.set_value(REQUEST, w, cx);
+                        f.set_selected_range(REQUEST.len()..REQUEST.len(), cx);
+                        f.focus(w, cx);
+                    });
+                    view.arm_fixture_chat_discovery(self.image.clone(), self.selection.clone());
+                } else {
+                    if (self.mode.connected() && !view.composer_restricted())
+                        || !view.insert_recalled_prompt(REQUEST.into(), w, cx)
+                    {
+                        return Ok(false);
+                    }
+                    if !self.mode.connected()
+                        && !matches!(self.mode, Mode::SignedOut | Mode::Overlap)
+                    {
+                        view.arm_fixture_chat_discovery(self.image.clone(), self.selection.clone());
+                    }
+                }
+                self.step = Step::Enter;
+            }
+            Step::Enter if !view.busy() => {
+                let focused = if self.mode.welcome() {
+                    view.navigation
+                        .request
+                        .read(cx)
+                        .focus_handle(cx)
+                        .is_focused(w)
+                } else if self.mode.hub() {
+                    view.hub_request_matches(&self.project, REQUEST, cx)
+                        && view
+                            .overview
+                            .fixture_hub_input()
+                            .is_some_and(|f| f.read(cx).focus_handle(cx).is_focused(w))
+                } else {
+                    view.composer
+                        .focus_input(cx)
+                        .is_some_and(|f| f.is_focused(w))
+                };
+                let image = if self.retrying {
+                    "chat-retry.jpg"
+                } else {
+                    "chat-draft.jpg"
+                };
+                if !focused || !self.shot.take(w, image)? {
+                    return Ok(false);
+                }
+                if marker.exists() {
+                    return Err("Dispatched before Enter".into());
+                }
+                w.defer(cx, |w, cx| {
+                    w.dispatch_keystroke(Keystroke::parse("enter").unwrap(), cx);
+                });
+                self.step = match self.mode {
+                    Mode::Auth | Mode::SignedOut | Mode::Overlap => Step::Auth,
+                    Mode::Legacy if !self.retrying => {
+                        self.retrying = true;
+                        Step::FixModel
+                    }
+                    _ => Step::Delta(0),
+                };
+            }
+            Step::FixModel
+                if !view.busy()
+                    && RESET.get().is_some()
+                    && view.composer.fixture_draft_matches(REQUEST, cx) =>
+            {
+                if marker.exists() || !cli.notice.contains("model or reasoning") {
+                    return Err("The unavailable model was sent or not explained".into());
+                }
+                if !self.shot.take(w, "chat-model.jpg")? {
+                    return Ok(false);
+                }
+                click(RESET.get(), w, cx)?;
+                self.step = Step::Retry;
+            }
+            Step::Retry
+                if !view.busy()
+                    && view.composer.fixture_draft_matches(REQUEST, cx)
+                    && cli.notice.is_empty()
+                    && !cli.turn.inline() =>
+            {
+                if marker.exists() {
+                    return Err("Model change submitted a draft automatically".into());
+                }
+                view.arm_fixture_chat_discovery(self.image.clone(), self.selection.clone());
+                view.composer
+                    .focus_input(cx)
+                    .ok_or("Missing editor")?
+                    .focus(w, cx);
+                self.step = Step::Enter;
+            }
+            Step::Auth
+                if !view.busy()
+                    && !cli.turn.active()
+                    && (if self.mode == Mode::Overlap {
+                        cli.notice
+                            == musebench_platform::process::OrdinaryWorker::CHAT_PROFILE_OVERLAP
+                    } else {
+                        cli.notice.contains("Sign in to Muse")
+                    })
+                    && view.composer.fixture_draft_matches(REQUEST, cx) =>
+            {
+                if matches!(self.mode, Mode::SignedOut | Mode::Overlap)
+                    && (marker.exists()
+                        || view.messages.iter().any(|m| m.role == "user")
+                        || view.fixture_live_reply().is_some())
+                {
+                    return Err("Signed-out draft appeared to be sent".into());
+                }
+                if !self.shot.take(w, "chat-auth.jpg")? {
+                    return Ok(false);
+                }
+                write_new(
+                    Path::new("observed.json"),
+                    &json!({
+                        "task":self.task, "project":self.project, "other": self.other.task_id,
+                        "hub":false, "state":"auth",
+                    }),
+                );
+                if self.mode == Mode::SignedOut {
+                    click(RESET.get(), w, cx)?;
+                    self.step = Step::Account;
+                } else {
+                    self.step = Step::Close;
+                }
+            }
+            Step::Account if view.fixture_sign_in_ready() && !view.busy() => {
+                if !self.shot.take(w, "chat-account.jpg")? {
+                    return Ok(false);
+                }
+                self.step = Step::Close;
+            }
+            Step::Stopped
+                if !view.busy()
+                    && !cli.turn.active()
+                    && view.fixture_live_reply().is_none()
+                    && view.composer.fixture_draft_matches("", cx) =>
+            {
+                if !self.shot.take(w, "chat-stopped.jpg")? {
+                    return Ok(false);
+                }
+                write_new(
+                    Path::new("observed.json"),
+                    &json!({
+                        "task":self.task, "project":self.project, "other": self.other.task_id,
+                        "hub":false, "state":"stopped",
+                    }),
+                );
+                self.step = Step::Close;
+            }
+            Step::Background
+                if !view.chat_selection_busy() && view.selected.as_ref() == Some(&self.other) =>
+            {
+                if view.fixture_live_reply().is_some()
+                    || view
+                        .messages
+                        .iter()
+                        .any(|m| m.text == REQUEST || m.text.contains("Pinned inert"))
+                    || !view.background_writes_active()
+                {
+                    return Err("Parked response leaked or was lost".into());
+                }
+                if !self.shot.take(w, "chat-away.jpg")? {
+                    return Ok(false);
+                }
+                if self.mode == Mode::FinishAway {
+                    fs::File::create_new(self.folder.join("chat-enter.ack-1")).unwrap();
+                    self.step = Step::Away;
+                    return Ok(false);
+                }
+                view.navigate_saved(
+                    navigation::Action::Task(self.project.clone(), self.task.clone().unwrap()),
+                    w,
+                    cx,
+                );
+                self.step = Step::Resumed;
+            }
+            Step::Resumed
+                if !view.chat_selection_busy()
+                    && view.fixture_live_reply() == Some("Pinned inert") =>
+            {
+                let temporary = view
+                    .local_cli
+                    .live_reply(&view.selected, &view.messages)
+                    .is_some_and(|row| row.prompt == Some(REQUEST));
+                let saved = view
+                    .messages
+                    .iter()
+                    .filter(|m| m.role == "user" && m.text == REQUEST)
+                    .count();
+                if saved + usize::from(temporary) != 1 {
+                    return Err("Resuming a live chat must show its prompt exactly once".into());
+                }
+                if !self.shot.take(w, "chat-resumed.jpg")? {
+                    return Ok(false);
+                }
+                fs::File::create_new(self.folder.join("chat-enter.ack-0")).unwrap();
+                self.step = Step::Delta(1);
+            }
+            Step::Delta(i) => {
+                let Some(text) = view.fixture_live_reply() else {
+                    return Ok(false);
+                };
+                // GPUI polls the process on its own cadence. The first segment
+                // may still be displayed just after its acknowledgement.
+                if i == 1 && text == "Pinned inert" {
+                    return Ok(false);
+                }
+                let expected = ["Pinned inert", ANSWER][i];
+                if text != expected && expected.starts_with(text) {
+                    return Ok(false);
+                }
+                let owner = view.cli_target().ok_or("No selected chat during reply")?;
+                if self.mode == Mode::Quick && self.task.is_none() {
+                    if owner.project_id == self.project || owner.project_id == self.other.project_id
+                    {
+                        return Err("No-project chat was put in another project".into());
+                    }
+                    self.project = owner.project_id.clone();
+                }
+                if owner.project_id != self.project
+                    || cli.owner.as_ref() != Some(&owner)
+                    || self.task.is_some() && owner.task_id != self.task
+                    || text != expected
+                    || fs::read(&marker).ok().as_deref() != Some(&b"1"[..])
+                    || view
+                        .messages
+                        .iter()
+                        .any(|m| m.role == "assistant" && m.text == ANSWER)
+                {
+                    return Err(format!(
+                        "Wrong owner, duplicate or invalid live segment {i}"
+                    ));
+                }
+                self.task = owner.task_id;
+                if !self
+                    .shot
+                    .take(w, ["chat-partial.jpg", "chat-live.jpg"][i])?
+                {
+                    return Ok(false);
+                }
+                match (self.mode, i) {
+                    (Mode::Cancel, 0) => {
+                        click(STOP.get(), w, cx)?;
+                        self.step = Step::Stopped;
+                    }
+                    (Mode::Escape, 0) => {
+                        // The private desktop is intentionally never the foreground
+                        // desktop. Exercise the native shortcut router after its OS gate.
+                        if !view.workspace_shortcut(&Keystroke::parse("escape").unwrap(), w, cx) {
+                            return Err("Escape did not stop the inline request".into());
+                        }
+                        self.step = Step::Stopped;
+                    }
+                    (Mode::Keyboard, 0) => {
+                        if view.chat_selection_busy() {
+                            return Ok(false);
+                        }
+                        if !view.workspace_shortcut(&Keystroke::parse("ctrl-tab").unwrap(), w, cx) {
+                            return Err("Ctrl+Tab did not switch while streaming".into());
+                        }
+                        self.step = Step::Background;
+                    }
+                    (Mode::Reload, 1) => {
+                        FAIL_NEXT_READ.set(true);
+                        fs::File::create_new(self.folder.join("chat-enter.ack-1")).unwrap();
+                        self.step = Step::Reload;
+                    }
+                    (Mode::Background, 0) | (Mode::FinishAway, 1) => {
+                        if view.chat_selection_busy() {
+                            return Ok(false);
+                        }
+                        view.navigate_saved(
+                            navigation::Action::Task(
+                                self.other.project_id.clone(),
+                                self.other.task_id.clone().unwrap(),
+                            ),
+                            w,
+                            cx,
+                        );
+                        self.step = Step::Background;
+                    }
+                    _ => {
+                        fs::File::create_new(self.folder.join(format!("chat-enter.ack-{i}")))
+                            .unwrap();
+                        self.step = if i == 0 { Step::Delta(1) } else { Step::Final };
+                    }
+                }
+            }
+            Step::Reload if !view.busy() && RESET.get().is_some() => {
+                if view.fixture_live_reply() != Some(ANSWER) || cli.turn.active() {
+                    return Err("A failed history read lost the completed reply".into());
+                }
+                if !self.shot.take(w, "chat-reload.jpg")? {
+                    return Ok(false);
+                }
+                click(RESET.get(), w, cx)?;
+                self.step = Step::Final;
+            }
+            Step::Final | Step::Returned
+                if !view.busy()
+                    && view.composer.fixture_draft_matches("", cx)
+                    && view.cli_target().is_some_and(|s| {
+                        s.project_id == self.project && s.task_id == self.task
+                    }) =>
+            {
+                let replies = view
+                    .messages
+                    .iter()
+                    .filter(|m| m.role == "assistant")
+                    .collect::<Vec<_>>();
+                if replies.is_empty() {
+                    return Ok(false);
+                }
+                let prompts = view
+                    .messages
+                    .iter()
+                    .filter(|m| m.role == "user")
+                    .collect::<Vec<_>>();
+                if replies.len() != 1
+                    || replies[0].text != ANSWER
+                    || prompts.len() != 1
+                    || prompts[0].text != REQUEST
+                    || replies[0].turn_id.as_ref() != Some(&prompts[0].id)
+                    || view.fixture_live_reply().is_some()
+                    || cli.turn.active()
+                {
+                    return Err(
+                        "Expected one saved prompt and reply, with no remaining preview".into(),
+                    );
+                }
+                if matches!(self.step, Step::Final) {
+                    if !self.shot.take(w, "chat-final.jpg")? {
+                        return Ok(false);
+                    }
+                    view.navigate_saved(
+                        navigation::Action::Task(
+                            self.other.project_id.clone(),
+                            self.other.task_id.clone().unwrap(),
+                        ),
+                        w,
+                        cx,
+                    );
+                    self.step = Step::Away;
+                } else {
+                    if !self.shot.take(w, "chat-returned.jpg")? {
+                        return Ok(false);
+                    }
+                    write_new(
+                        Path::new("observed.json"),
+                        &json!({
+                            "project": self.project, "task": self.task, "prompt": prompts[0].id,
+                            "other": self.other.task_id, "hub": self.mode.hub(),
+                        }),
+                    );
+                    self.step = Step::Close;
+                }
+            }
+            Step::Away
+                if !view.busy()
+                    && !view.background_writes_active()
+                    && view.selected.as_ref() == Some(&self.other)
+                    && view.composer.fixture_draft_matches("", cx) =>
+            {
+                if view.fixture_live_reply().is_some()
+                    || view
+                        .messages
+                        .iter()
+                        .any(|m| m.text == REQUEST || m.text == ANSWER)
+                {
+                    return Err("Reply leaked into a different chat".into());
+                }
+                if self.mode == Mode::FinishAway && !self.shot.take(w, "chat-final.jpg")? {
+                    return Ok(false);
+                }
+                view.navigate_saved(
+                    navigation::Action::Task(self.project.clone(), self.task.clone().unwrap()),
+                    w,
+                    cx,
+                );
+                self.step = Step::Returned;
+            }
+            Step::Close => return Ok(view.allow_native_close(w, cx)),
+            _ => return Ok(false),
+        }
+        self.deadline = Instant::now() + Duration::from_secs(45);
+        cx.notify();
+        Ok(false)
+    }
+}
+
+pub(in crate::ordinary_startup_view) fn run() {
+    use musebench_platform::ordinary_profile::SavedOptionChange;
+    let mode = match std::env::var("MB_TEST_FEATURES").as_deref() {
+        Ok("enter-saved") => Mode::Saved,
+        Ok("enter-project") => Mode::Project,
+        Ok("enter-mixed") => Mode::Mixed,
+        Ok("enter-welcome") => Mode::Welcome,
+        Ok("enter-quick") => Mode::Quick,
+        Ok("enter-disconnected") => Mode::Disconnected,
+        Ok("enter-background") => Mode::Background,
+        Ok("enter-finish-away") => Mode::FinishAway,
+        Ok("enter-reload") => Mode::Reload,
+        Ok("enter-cancel") => Mode::Cancel,
+        Ok("enter-escape") => Mode::Escape,
+        Ok("enter-keyboard") => Mode::Keyboard,
+        Ok("enter-auth") => Mode::Auth,
+        Ok("enter-signed-out") => Mode::SignedOut,
+        Ok("enter-overlap") => Mode::Overlap,
+        Ok("enter-legacy") => Mode::Legacy,
+        _ => panic!("Use verify-native-chat.py"),
+    };
+    VerifiedMuseExecutable::with_private_window_saved_turn(|image, selection, folder| {
+        let run = std::env::current_dir().unwrap();
+        let path = run.parent().unwrap().join("disposable-profile");
+        let intent = crate::ordinary_launch_intent(&[
+            "--ordinary-code".into(),
+            "--new-native-data-dir".into(),
+            path.to_string_lossy().into_owned(),
+        ])
+        .unwrap();
+        let profile =
+            Arc::new(OrdinaryProfile::create(intent.profile_request(), intent.scope()).unwrap());
+        let prepare = |mode| {
+            WorkspaceStart::prepare(
+                mode,
+                profile.clone(),
+                crate::ordinary_payload::OrdinaryPayload::WindowFixture,
+                intent.owner_generation().into(),
+            )
+            .unwrap()
+        };
+        drop(prepare(OrdinaryProfileMode::New));
+        let until = || Instant::now() + Duration::from_secs(12);
+        let other = OrdinarySavedNavigation::create_project(
+            profile.clone(),
+            None,
+            None,
+            "Archive",
+            "",
+            "",
+            until(),
+        )
+        .unwrap();
+        let task = OrdinarySavedNavigation::create_disconnected_muse(
+            profile.clone(),
+            &other,
+            None,
+            "Project outline",
+            until(),
+        )
+        .unwrap();
+        let other = Selection {
+            project_id: other,
+            task_id: Some(task),
+        };
+        let project = if mode == Mode::Mixed {
+            crate::ordinary_startup_view::workspace_visuals::diff_proof::seed_after(
+                &profile,
+                &path,
+                Some(&other),
+            )
+        } else {
+            OrdinarySavedNavigation::create_project(
+                profile.clone(),
+                Some(&other.project_id),
+                other.task_id.as_deref(),
+                "Release notes",
+                "",
+                "",
+                until(),
+            )
+            .unwrap()
+        };
+        let other = if mode == Mode::Keyboard {
+            let id = OrdinarySavedNavigation::create_disconnected_muse(
+                profile.clone(),
+                &project,
+                None,
+                "Project notes",
+                until(),
+            )
+            .unwrap();
+            Selection {
+                project_id: project.clone(),
+                task_id: Some(id),
+            }
+        } else {
+            other
+        };
+        let task = (!mode.hub() && !mode.welcome()).then(|| {
+            OrdinarySavedNavigation::create_disconnected_muse(
+                profile.clone(),
+                &project,
+                if mode == Mode::Keyboard {
+                    other.task_id.as_deref()
+                } else {
+                    None
+                },
+                "Review the note",
+                until(),
+            )
+            .unwrap()
+        });
+        if mode == Mode::Legacy {
+            let options = OrdinarySavedNavigation::review_run_options(
+                profile.clone(),
+                &project,
+                task.as_deref().unwrap(),
+                until(),
+            )
+            .unwrap();
+            OrdinarySavedNavigation::change_run_option(
+                profile.clone(),
+                options,
+                SavedOptionChange::Model {
+                    id: "missing-model".into(),
+                    reasoning: "high".into(),
+                },
+                until(),
+            )
+            .unwrap();
+        }
+        if mode == Mode::Auth {
+            fs::File::create_new(folder.join("chat-enter.auth")).unwrap();
+        }
+        let WorkspaceStart::Saved(saved) = prepare(OrdinaryProfileMode::Existing);
+        fs::File::create_new(folder.join("chat-enter.paced")).unwrap();
+        let mut journey = Journey {
+            step: Step::Ready,
+            deadline: Instant::now()
+                + Duration::from_secs(if mode == Mode::SignedOut { 90 } else { 60 }),
+            mode,
+            retrying: false,
+            project,
+            task,
+            other,
+            folder: folder.into(),
+            image,
+            selection: selection.into(),
+            shot: Capture::default(),
+        };
+        run_window(
+            saved,
+            run,
+            |_, _, _| {},
+            move |view, w, cx| journey.advance(view, w, cx),
+        );
+        let dispatches = folder.join("chat-enter.dispatches");
+        if matches!(mode, Mode::SignedOut | Mode::Overlap) {
+            assert!(!dispatches.exists());
+        } else {
+            assert_eq!(fs::read(dispatches).unwrap(), b"1");
+        }
+    });
+}

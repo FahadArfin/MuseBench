@@ -6,6 +6,7 @@ use gpui_kit::{
 
 #[derive(Default)]
 pub(super) struct Choice {
+    keys: Option<composer::input::InputKeys>,
     anchor: Option<Selection>,
     picked: Option<Option<String>>,
     open: bool,
@@ -47,7 +48,7 @@ impl OrdinaryStartupView {
         self.selected.as_ref().map(|s| s.project_id.clone())
     }
 
-    fn choose_welcome_project(
+    pub(super) fn choose_welcome_project(
         &mut self,
         id: Option<String>,
         w: &mut Window,
@@ -88,6 +89,43 @@ impl OrdinaryStartupView {
                 .navigation
                 .request
                 .update(cx, |field, cx| field.marked_text_range(w, cx).is_some())
+    }
+
+    fn submit_welcome(
+        &mut self,
+        project: &Option<String>,
+        profile: &std::sync::Weak<OrdinaryProfile>,
+        generation: &str,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.welcome_action_ready(w, cx)
+            || self.welcome_destination() != *project
+            || !profile.ptr_eq(&Arc::downgrade(&self.saved.profile))
+            || self.saved.generation != generation
+        {
+            return;
+        }
+        let draft = self.navigation.request.read(cx).value();
+        let text = draft.trim();
+        if text.is_empty() || draft.contains('\0') || draft.encode_utf16().count() > 12_000 {
+            return;
+        }
+        // A same-named project is not proof that it belongs to Quick chats.
+        let quick = self.destinations.welcome.quick.as_ref()
+            .filter(|(owner, id)| owner.ptr_eq(profile) && self.saved.sidebar.projects.iter().any(|p| &p.id == id))
+            .map(|(_, id)| id.clone());
+        let target = project.clone().or(quick);
+        if target.as_ref().is_some_and(|id| {
+            !self.saved.sidebar.projects.iter().any(|p| &p.id == id)
+                && !self.saved.sidebar.active.as_ref().is_some_and(|s| s.project_id == *id)
+        }) {
+            self.status = "Choose a project again.".into();
+            cx.notify();
+            return;
+        }
+        self.destinations.welcome.open = false;
+        self.navigate_saved(navigation::Action::WelcomePrompt(target, text.to_owned()), w, cx);
     }
 
     /// The welcome editor and the new-chat form share the same multiline state.
@@ -264,10 +302,27 @@ impl OrdinaryStartupView {
         let too_long = draft.encode_utf16().count() > 12_000;
         let picked = selected_project.clone();
         let title = if picked.is_some() {
-            "Start a chat in this project"
+            "Send in a new project chat"
         } else {
-            "Start a local chat in Quick chats"
+            "Send in Quick chats"
         };
+        if self.destinations.welcome.keys.is_none() {
+            self.destinations.welcome.keys = Some(composer::input::InputKeys::new(
+                &self.navigation.request, window, cx, |v, field, key, w, cx| {
+                    let visible = v.section == Section::Home
+                        || (v.section == Section::Code && (v.selected.is_none() || v.welcome_open));
+                    if !visible || v.destinations.welcome.open || &v.navigation.request != field
+                        || !composer::input::submit_key(v, key) || !v.welcome_action_ready(w, cx) {
+                        return false;
+                    }
+                    let destination = v.welcome_destination();
+                    let profile = Arc::downgrade(&v.saved.profile);
+                    let generation = v.saved.generation.clone();
+                    v.submit_welcome(&destination, &profile, &generation, w, cx);
+                    true
+                }
+            ));
+        }
         let next = Button::new("ordinary.welcome.continue")
             .primary()
             .w(px(34.))
@@ -279,59 +334,11 @@ impl OrdinaryStartupView {
             .on_activate(
                 busy || too_long || draft.trim().is_empty(),
                 cx.listener(move |view, _, w, cx| {
-                    if !view.welcome_action_ready(w, cx)
-                        || view.welcome_destination() != picked
-                        || !profile.ptr_eq(&Arc::downgrade(&view.saved.profile))
-                        || view.saved.generation != generation
-                    {
-                        return;
-                    }
-                    let draft = view.navigation.request.read(cx).value();
-                    if draft.trim().is_empty()
-                        || draft.contains('\0')
-                        || draft.encode_utf16().count() > 12_000
-                    {
-                        return;
-                    }
-                    // Never adopt an arbitrary existing project just because its name matches.
-                    let quick = view
-                        .destinations
-                        .welcome
-                        .quick
-                        .as_ref()
-                        .filter(|(profile, id)| {
-                            profile.ptr_eq(&Arc::downgrade(&view.saved.profile))
-                                && view.saved.sidebar.projects.iter().any(|p| &p.id == id)
-                        })
-                        .map(|(_, id)| id.clone());
-                    let action = match picked.clone().or(quick) {
-                        Some(id)
-                            if view.selected == view.saved.sidebar.active
-                                && view.selected.as_ref().is_some_and(|s| s.project_id == id) =>
-                        {
-                            navigation::Action::CreateChat(id, draft.trim().to_owned(), true)
-                        }
-                        Some(id) if view.saved.sidebar.projects.iter().any(|p| p.id == id) => {
-                            navigation::Action::ProjectForChat(id)
-                        }
-                        Some(_) => {
-                            view.status = "Choose a project again.".into();
-                            cx.notify();
-                            return;
-                        }
-                        None => navigation::Action::CreateProject(
-                            "Quick chats".into(),
-                            String::new(),
-                            String::new(),
-                        ),
-                    };
-                    view.destinations.welcome.open = false;
-                    view.navigate_saved(action, w, cx);
+                    view.submit_welcome(&picked, &profile, &generation, w, cx);
                 }),
             );
 
-        let editor = div()
-            .w_full()
+        let editor = self.destinations.welcome.keys.as_ref().unwrap().container()
             .rounded(px(20.))
             .border_1()
             .border_color(if focused {
@@ -382,6 +389,7 @@ impl OrdinaryStartupView {
                                     )
                             })),
                     )
+                    .children(self.navigation.creating_chat.then(|| interaction_motion::working(window.is_window_active(), cx)))
                     .child(next),
             )
             .children(too_long.then(|| {

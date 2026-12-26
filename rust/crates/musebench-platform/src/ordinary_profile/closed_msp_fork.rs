@@ -560,7 +560,7 @@ impl OrdinaryMspSession {
 fn fork_review_error(error: crate::process::ProcessError) -> ColdComposerError {
     use crate::process::ProcessError;
     match error {
-        ProcessError::Rejected => Unsupported,
+        ProcessError::Rejected | ProcessError::ProfileInsideRepository => Unsupported,
         ProcessError::GoalValidation(reason) => {
             use crate::process::GoalValidationFailure::*;
             match reason {

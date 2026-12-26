@@ -98,10 +98,6 @@ impl OrdinaryStartupView {
             if show_queue {
                 out = out.child(self.render_live_queue(can_queue, cx));
             }
-            if !ui.streaming.is_empty() {
-                out = out.child(div().id("ordinary.primary.streaming").max_h(px(240.)).overflow_y_scroll()
-                    .child(ui.streaming.clone()));
-            }
             return out;
         }
         if show_queue {

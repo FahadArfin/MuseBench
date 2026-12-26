@@ -44,7 +44,27 @@ impl NewChatDefaults {
     }
 
     pub(crate) fn options(&self) -> Option<Value> {
-        // App.beginNewChat seeds the renderer options with DEFAULT_CHAT_MODEL and these two preferences.
-        self.valid().then(|| serde_json::json!({"model":"muse-spark-1.3","reasoning":self.reasoning,"approval":self.approval}))
+        // A fresh CLI home can report an empty model catalog. Leave the model
+        // unset so Muse uses its account default. Explicit per-chat choices
+        // still go through the model catalog and effort checks before dispatch.
+        self.valid().then(|| serde_json::json!({
+            "reasoning": self.reasoning,
+            "approval": self.approval,
+        }))
     }
+}
+
+#[cfg(test)]
+#[test]
+fn new_chat_defaults_use_the_provider_model_and_preserve_user_preferences() {
+    let mut defaults = NewChatDefaults::default();
+    let options = defaults.options().unwrap();
+    assert!(options.get("model").is_none());
+    assert_eq!(options["reasoning"], "high");
+    assert_eq!(options["approval"], "ask");
+    defaults.reasoning = "medium".into();
+    defaults.approval = "auto".into();
+    assert_eq!(defaults.options().unwrap(), serde_json::json!({"reasoning":"medium","approval":"auto"}));
+    defaults.approval = "unknown".into();
+    assert!(defaults.options().is_none());
 }

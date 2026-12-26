@@ -35,6 +35,7 @@ pub(super) enum HubTab {
 
 #[derive(Default)]
 pub(super) struct Overview {
+    keys: Option<composer::input::InputKeys>,
     pub(super) tab: HubTab,
     drafts: std::collections::BTreeMap<String, (Entity<gpui_kit::component::input::TextareaState>, Subscription)>,
     pub(super) project: String,
@@ -50,6 +51,10 @@ pub(super) struct Overview {
     details: Option<TaskDetails>,
 }
 impl Overview {
+    #[cfg(all(test,feature="standalone",debug_assertions))]
+    pub(super) fn fixture_hub_input(&self)->Option<Entity<gpui_kit::component::input::TextareaState>> {
+        self.drafts.get(&self.project).map(|(e,_)|e.clone())
+    }
     pub(super) fn private_review(&self,cx:&App) -> bool {
         self.show_path || self.scripts || self.drafts.get(&self.project)
             .is_some_and(|(field,_)|!field.read(cx).value().is_empty())
@@ -159,7 +164,7 @@ impl OrdinaryStartupView {
         if input.update(cx, |field, cx| field.marked_text_range(w, cx).is_some()) { return; }
         let text = input.read(cx).value().trim().to_owned();
         if text.is_empty() || text.contains('\0') || text.encode_utf16().count() > 12000 { return; }
-        self.navigate_saved(navigation::Action::ProjectDraft(project.clone(), text), w, cx);
+        self.navigate_saved(navigation::Action::ProjectPrompt(project.clone(), text), w, cx);
     }
 
     fn start_hub_request(&mut self, lead:Option<&chat_library::Row>, text:String, w:&mut Window, cx:&mut Context<Self>) {
@@ -206,6 +211,17 @@ impl OrdinaryStartupView {
             });
             self.overview.drafts.insert(project.clone(), (editor, watch));
         }
+        // Textarea consumes Enter before GPUI bubbles key-down. Use the same
+        // window-scoped, composition-aware interception as a saved chat.
+        self.overview.keys = self.overview.drafts.get(&project).map(|(input, _)| {
+            composer::input::InputKeys::new(input, w, cx, |v, field, key, w, cx| {
+                if v.section != Section::Overview || v.overview.tab != HubTab::Chats
+                    || !v.overview.drafts.get(&v.overview.project).is_some_and(|(f, _)| f == field)
+                    || !composer::input::submit_key(v, key) { return false; }
+                v.submit_project_draft(v.overview.generation, w, cx);
+                true
+            })
+        });
         self.overview.project=project;
         self.overview.show_path=false;
         self.overview.handoff=None;
@@ -414,24 +430,18 @@ impl OrdinaryStartupView {
                 }
                 let submit=Button::new("ordinary.overview.start").primary().icon(ShellIcon::ArrowUp)
                     .rounded(px(18.)).w(px(34.)).h(px(34.)).flex_none()
-                    .accessibility_label("Start new chat").tooltip("Start new chat")
+                    .accessibility_label("Send in a new chat").tooltip("Send in a new chat")
                     .on_activate(blocked, cx.listener(move |v,_,w,cx| v.submit_project_draft(generation,w,cx)));
-                let field = input.clone();
-                panel=panel.child(div().flex().flex_col().gap_1().px_3().pt_3().pb_2()
+                let editor = data.keys.as_ref().map_or_else(div, composer::input::InputKeys::container);
+                panel=panel.child(editor.flex().flex_col().gap_1().px_3().pt_3().pb_2()
                     .rounded(px(20.)).bg(cx.theme().muted).border_1().border_color(border)
-                    .capture_key_down(cx.listener(move |v, event: &KeyDownEvent, w, cx| {
-                        if field.read(cx).focus_handle(cx).is_focused(w)
-                            && composer::input::submit_key(v, &event.keystroke)
-                            && !shortcuts::native_composition()
-                            && !field.update(cx, |f,cx| f.marked_text_range(w,cx).is_some()) {
-                            cx.stop_propagation();
-                            w.prevent_default();
-                            if !event.is_held { v.submit_project_draft(generation,w,cx); }
-                        }
-                    }))
                     .child(Textarea::new(input).appearance(false).bordered(false)
                         .aria_label("Project request").disabled(switching))
-                    .child(tools.child(div().flex_1()).child(submit)));
+                    .child(tools.child(div().flex_1())
+                        .children(self.navigation.creating_chat.then(|| div()
+                            .id("ordinary.overview.creating").role(Role::Status).aria_label("Creating chat")
+                            .mr_2().child(interaction_motion::working(true, cx))))
+                        .child(submit)));
                 if invalid {
                     let hint = "Use up to 12,000 characters without null characters.";
                     panel=panel.child(div().text_sm().text_color(muted).child(hint));
