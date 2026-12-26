@@ -505,6 +505,11 @@ impl OrdinaryStartupView {
     fn account_settings_controls(&self, busy: bool, cx: &mut Context<Self>) -> Div {
         use musebench_core::personal::PersonalDestination::{Bot, Chat};
         let mut panel = div().flex().flex_col().gap_2()
+            .child(div().flex().items_center().gap_2().pb_3().border_b_1().border_color(cx.theme().border)
+                .child(workspace_rail::meta_mark(26.))
+                .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).child("Muse Code"))
+                .child(Button::new("account.muse.signin").rounded_full().label("Sign-in & voice")
+                    .on_activate(busy,cx.listener(|v,_,w,cx|v.open_chat_account(true,w,cx)))))
             .child(div().flex().flex_wrap().items_center().gap_2().pb_3().border_b_1().border_color(cx.theme().border)
                 .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).child("Local profile"))
                 .child(Button::new("ordinary.settings.account.activity")
@@ -572,6 +577,9 @@ impl OrdinaryStartupView {
         cx: &mut Context<Self>,
     ) -> Div {
         let page = self.actual_settings_page();
+        if matches!(page, Page::Category("billing")) && self.settings_routes.payer.onboarding.is_some() {
+            return self.render_code_sign_in(busy, cx);
+        }
         let blocked = self.customize.pending || self.settings_routes.payer.writing;
         let mut arrows = div().flex().items_center().gap_1();
         for (forward, id, icon, label) in [

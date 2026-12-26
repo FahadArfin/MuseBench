@@ -350,6 +350,9 @@ impl OrdinaryStartupView {
         }
     }
 
+    pub(super) fn pick_login_cli(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.read_billing_account(BillingLookup::Choose, w, cx);
+    }
     pub(super) fn discover_billing_cli(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.read_billing_account(BillingLookup::Installed, w, cx);
     }

@@ -112,7 +112,7 @@ def main():
     verify_store(run.parent / "disposable-profile" / "source-data" / "musebench.sqlite", proof, args.mode)
     stages = {
         "auth": ["draft", "auth"],
-        "signed-out": ["draft", "auth", "account"],
+        "signed-out": ["draft", "auth", "account", "options", "key", "resumed"],
         "overlap": ["draft", "auth"],
         "cancel": ["draft", "partial", "stopped"],
         "escape": ["draft", "partial", "stopped"],

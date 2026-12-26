@@ -48,6 +48,9 @@ impl Capture {
 type Target = Option<gpui::Point<gpui::Pixels>>;
 thread_local! {
     static CANCEL: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
+    static SETUP: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
+    static IMPORT: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
+    static BACK: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
     static STOP: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
     static RESET: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
     static FAIL_NEXT_READ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -55,6 +58,22 @@ thread_local! {
 
 pub(in crate::ordinary_startup_view) fn fail_history_read() -> bool {
     FAIL_NEXT_READ.replace(false)
+}
+
+pub(in crate::ordinary_startup_view) fn remember_setup(
+    boxes: Vec<gpui::Bounds<gpui::Pixels>>, _: &mut Window, _: &mut App,
+) {
+    SETUP.set(boxes.last().map(|b| b.center()));
+}
+pub(in crate::ordinary_startup_view) fn remember_import(
+    boxes: Vec<gpui::Bounds<gpui::Pixels>>, _: &mut Window, _: &mut App,
+) {
+    IMPORT.set(boxes.get(2).map(|b| b.center()));
+}
+pub(in crate::ordinary_startup_view) fn remember_back(
+    boxes: Vec<gpui::Bounds<gpui::Pixels>>, _: &mut Window, _: &mut App,
+) {
+    BACK.set(boxes.last().map(|b| b.center()));
 }
 
 pub(in crate::ordinary_startup_view) fn remember_cancel(
@@ -156,6 +175,9 @@ enum Step {
     Retry,
     Auth,
     Account,
+    VoiceOptions,
+    KeySaved,
+    ResumeDraft,
     Stopped,
     Background,
     Resumed,
@@ -422,6 +444,28 @@ impl Journey {
                 if !self.shot.take(w, "chat-account.jpg")? {
                     return Ok(false);
                 }
+                if view.saved.profile.voice_keywords().is_ok() { return Err("Expected a fresh profile".into()); }
+                click(SETUP.take(), w, cx)?;
+                self.step = Step::VoiceOptions;
+            }
+            Step::VoiceOptions if IMPORT.get().is_some() => {
+                if !self.shot.take(w,"chat-options.jpg")? { return Ok(false); }
+                click(IMPORT.take(), w, cx)?;
+                self.step = Step::KeySaved;
+            }
+            Step::KeySaved if view.saved.profile.voice_keywords().is_ok() => {
+                if !self.shot.take(w,"chat-key.jpg")? { return Ok(false); }
+                view.saved.profile.remove_voice_key().map_err(|_| "Disposable credential cleanup failed")?;
+                if view.saved.profile.voice_budget_status().map_err(|_|"No budget")?.cap_dollars != 0 {
+                    return Err("Import changed the spending cap".into());
+                }
+                click(BACK.take(),w,cx)?;
+                self.step = Step::ResumeDraft;
+            }
+            Step::ResumeDraft if view.section==Section::Code && !view.busy()
+                && view.composer.fixture_draft_matches(REQUEST,cx) => {
+                if marker.exists() { return Err("Back to chat sent the draft".into()); }
+                if !self.shot.take(w, "chat-resumed.jpg")? {return Ok(false);}
                 self.step = Step::Close;
             }
             Step::Stopped
@@ -707,6 +751,11 @@ pub(in crate::ordinary_startup_view) fn run() {
     VerifiedMuseExecutable::with_private_window_saved_turn(|image, selection, folder| {
         let run = std::env::current_dir().unwrap();
         let path = run.parent().unwrap().join("disposable-profile");
+        if mode == Mode::SignedOut {
+            use std::io::Write as _;
+            std::fs::File::create_new(run.join("fixture-voice.txt")).unwrap()
+                .write_all(b"LLM_inert_test_value").unwrap();
+        }
         let intent = crate::ordinary_launch_intent(&[
             "--ordinary-code".into(),
             "--new-native-data-dir".into(),

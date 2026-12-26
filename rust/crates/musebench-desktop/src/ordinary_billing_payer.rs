@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[derive(Default)]
 pub(in super::super) struct PayerPane {
     ticket: u64,
+    pub(in super::super) onboarding: Option<SignIn>,
     pub(super) review: Option<Arc<NativeBillingReview>>,
     input: Option<Entity<InputState>>,
     reading: bool,
@@ -50,6 +51,7 @@ impl PayerPane {
             current.store(false, Ordering::Release);
         }
         self.input = None;
+        self.onboarding = None;
         self.login = None;
         self.review = None;
         self.reading = false;
@@ -187,7 +189,7 @@ impl OrdinaryStartupView {
                     .label("Sign in to Muse Code")
                     .on_activate(
                         disabled,
-                        cx.listener(|v, _, w, cx| v.change_payer(Action::Login, w, cx)),
+                        cx.listener(|v, _, _, cx| v.begin_code_sign_in(false, cx)),
                     ),
             );
             panel = panel.child(
@@ -449,7 +451,13 @@ impl OrdinaryStartupView {
                     };
                 }
                 if updated && !close {
-                    v.refresh_after_payer(w, cx);
+                    if let Some(flow) = pane.onboarding.as_mut().filter(|_| login) {
+                        flow.connected = true;
+                        pane.notice.clear();
+                        v.invalidate_cli_account_snapshots();
+                    } else {
+                        v.refresh_after_payer(w, cx);
+                    }
                 }
                 if close && !uncertain && v.allow_native_close(w, cx) {
                     w.remove_window();
@@ -461,3 +469,5 @@ impl OrdinaryStartupView {
         cx.notify();
     }
 }
+
+include!("ordinary_code_sign_in.rs");

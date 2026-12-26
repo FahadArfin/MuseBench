@@ -24,7 +24,7 @@ mod draft_files;
 #[path="ordinary_startup_draft_media.rs"]
 mod draft_media;
 #[path="ordinary_startup_voice.rs"]
-mod voice;
+pub(super) mod voice;
 #[cfg(all(test,feature="standalone"))]
 pub(super) use voice::SpeechCheck;
 

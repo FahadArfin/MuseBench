@@ -1,4 +1,4 @@
-fn read_voice_key_file(file: &std::path::Path) -> Option<zeroize::Zeroizing<String>> {
+pub(in crate::ordinary_startup_view) fn read_voice_key_file(file: &std::path::Path) -> Option<zeroize::Zeroizing<String>> {
     use std::io::Read;
     use std::path::{Component, Prefix};
     let Component::Prefix(prefix) = file.components().next()? else {
@@ -31,7 +31,7 @@ struct VoiceStart {
     show_setup: std::cell::Cell<bool>,
 }
 
-fn suggested_key_path() -> Option<std::path::PathBuf> {
+pub(in crate::ordinary_startup_view) fn suggested_key_path() -> Option<std::path::PathBuf> {
     let file = std::path::PathBuf::from(std::env::var_os("USERPROFILE")?)
         .join("Downloads")
         .join("meta api key.txt");

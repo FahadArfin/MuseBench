@@ -164,8 +164,12 @@ impl OrdinaryStartupView {
     pub(in crate::ordinary_startup_view) fn open_chat_account(
         &mut self, sign_in: bool, window: &mut Window, cx: &mut Context<Self>,
     ) {
+        let from_chat = self.section == Section::Code;
         if !self.select_settings_category("billing", window, cx) { return; }
         self.select_billing_tab(BillingTab::Overview, window, cx);
+        if sign_in {
+            self.begin_code_sign_in(from_chat, cx);
+        }
         // The draft check just verified this installation. Reacquire it under
         // the settings window's own lifetime, without starting a login or
         // changing the selected billing method.
@@ -177,6 +181,8 @@ impl OrdinaryStartupView {
     #[cfg(all(test, feature = "standalone", debug_assertions))]
     pub(in crate::ordinary_startup_view) fn fixture_sign_in_ready(&self) -> bool {
         self.selected_settings_category() == Some("billing")
+            && self.settings_routes.payer.onboarding.is_some()
+            && self.settings_routes.payer.review.is_some()
             && self.settings_routes.account.payer_cli().is_some()
             && !self.settings_routes.account.running()
     }
