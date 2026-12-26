@@ -53,13 +53,14 @@ impl RealtimeCall {
     }
 }
 impl OrdinaryProfile {
-    fn agent_voice(
+    fn agent_voice<M: VoiceInput>(
         &self,
-        hwnd: isize,
         cfg: CallSettings,
         c: &RealtimeCall,
         key: &VoiceSecret,
-        speaker: &mut Speaker,
+        speaker: &mut impl VoicePlayback,
+        live: &dyn Fn() -> bool,
+        open_mic: impl Fn() -> Result<M>,
     ) -> Result<()> {
         use super::super::voice_budget::{Kind, Reservation};
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -76,7 +77,6 @@ impl OrdinaryProfile {
             }
         };
         let started = Instant::now();
-        let live = || voice_foreground(hwnd, &c.cancel);
         let listening = std::cell::Cell::new(0u64);
         let result=runtime.block_on(async{
             let mut work=std::pin::pin!(async {
@@ -92,7 +92,7 @@ impl OrdinaryProfile {
                         let Some(Ok(Message::Text(raw)))=ws.next().await else{return Err(NETWORK)};
                         let ack:Value=serde_json::from_str(&raw).map_err(|_|NETWORK)?;
                         if ack["sessionId"].as_str().is_none_or(str::is_empty){return Err(NETWORK);}
-                        let mut mic=capture::Mic::open()?;
+                        let mut mic=open_mic()?;
                         c.phase("Listening");
                         loop {
                             if c.muted.load(Ordering::Acquire){return Ok(None);}
@@ -134,7 +134,7 @@ impl OrdinaryProfile {
                     if answer.is_empty(){return Err("Check the agent’s response in chat.");}
                     c.caption("Muse · ",&answer);
                     c.phase("Speaking");
-                    let mut ws=voice_transport("wss://api.meta.ai/v1/voice/realtime").await?;
+                    let mut ws=voice_transport(CALL_ENDPOINT).await?;
                     if !live()||self.voice_secret()?.key!=key.key{return Err(CANCEL);}
                     ws.send(Message::text(hello(key,cfg))).await.map_err(|_|NETWORK)?;
                     let mut requested=false;
@@ -142,7 +142,7 @@ impl OrdinaryProfile {
                         let next=tokio::time::timeout(Duration::from_secs(12),ws.next()).await.map_err(|_|NETWORK)?;
                         let Some(Ok(frame))=next else{return Err(NETWORK)};
                         let Message::Text(raw)=frame else{continue};
-                        let event:Value=serde_json::from_str(&raw).map_err(|_|NETWORK)?;
+                        let Some(event)=voice_event(&raw)? else {continue;};
                         match event["type"].as_str(){
                             Some("session.created") if !requested=>{
                                 requested=true;
@@ -156,7 +156,7 @@ impl OrdinaryProfile {
                             Some("error"|"session.closed")=>return Err(NETWORK),_=>{}
                         }
                     }
-                    while !speaker.queued.is_empty(){speaker.reap()?;tokio::time::sleep(Duration::from_millis(30)).await;}
+                    while speaker.playing()?{tokio::time::sleep(Duration::from_millis(30)).await;}
                 }
             });
             let mut checked=Instant::now();

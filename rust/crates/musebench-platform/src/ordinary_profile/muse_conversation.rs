@@ -96,6 +96,24 @@ impl Speaker {
         self.reap()
     }
 }
+trait VoicePlayback {
+    fn playing(&mut self) -> Result<bool>;
+    fn play(&mut self, bytes: Vec<u8>) -> Result<()>;
+    fn flush(&mut self) -> Result<()>;
+}
+impl VoicePlayback for Speaker {
+    fn playing(&mut self) -> Result<bool> {
+        self.reap()?;
+        Ok(!self.queued.is_empty())
+    }
+    fn play(&mut self, bytes: Vec<u8>) -> Result<()> {
+        Speaker::play(self, bytes)
+    }
+    fn flush(&mut self) -> Result<()> {
+        Speaker::flush(self)
+    }
+}
+
 impl Drop for Speaker {
     fn drop(&mut self) {
         let _ = self.flush();
@@ -186,18 +204,76 @@ fn hello(secret: &VoiceSecret, cfg: CallSettings) -> String {
     "audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"turn_detection":{"create_response":true,"vad_settings":{"type":"native_vad","endpointing_delay_ms":600}}},
     "output":{"voice":cfg.voice,"format":{"type":"audio/pcm","rate":24000}}}}}).to_string()
 }
+// Do not deserialize or retain a second copy of microphone data. Only
+// playback deltas are allowed to expand the normal JSON decoding budget.
+fn voice_event(raw: &str) -> Result<Option<Value>> {
+    #[derive(serde::Deserialize)]
+    struct EventKind<'a> {
+        #[serde(rename = "type")]
+        kind: &'a str,
+    }
+    let tag: EventKind<'_> = serde_json::from_str(raw).map_err(|_| NETWORK)?;
+    match tag.kind {
+        "conversation.item.added" | "conversation.item.done" => return Ok(None),
+        "response.output_audio.delta" if raw.len() <= 640_000 + EVENT_BYTES => (),
+        _ if raw.len() > EVENT_BYTES => return Err(NETWORK),
+        _ => (),
+    }
+    serde_json::from_str(raw).map(Some).map_err(|_| NETWORK)
+}
+
+impl RealtimeCall {
+    fn end_session(&self, result: Result<()>) -> Result<()> {
+        // An explicit hang-up may race the device or socket poll. Do not
+        // turn it into a failure or leave a late agent turn for the UI.
+        let _ = self.update_live_caption(None);
+        if let Ok(mut slot) = self.exchange.lock() {
+            *slot = AgentExchange::Listening;
+        }
+        match result {
+            Err(CANCEL) if self.cancel.load(Ordering::Acquire) => Ok(()),
+            other => other,
+        }
+    }
+
+    fn update_live_caption(&self, delta: Option<&str>) -> Result<()> {
+        let mut preview = self.partial.lock().map_err(|_| NETWORK)?;
+        if let Some(text) = delta {
+            preview.push_str(text);
+            if let Some((start, _)) = preview.char_indices().rev().nth(239) {
+                preview.drain(..start);
+            }
+        } else {
+            preview.clear();
+        }
+        Ok(())
+    }
+}
+
 fn expired(seconds: u64, silent: u64, cfg: CallSettings) -> bool {
     seconds >= cfg.minutes * 60 || silent >= cfg.idle
 }
 impl OrdinaryProfile {
     pub fn realtime_call(&self, hwnd: isize, cfg: CallSettings, c: &RealtimeCall) -> Result<()> {
+        self.call_with_devices(
+            cfg, c, || voice_foreground(hwnd, &c.cancel), capture::Mic::open, Speaker::open,
+        )
+    }
+
+    fn call_with_devices<M: VoiceInput, S: VoicePlayback>(
+        &self,
+        cfg: CallSettings,
+        c: &RealtimeCall,
+        active: impl Fn() -> bool,
+        open_mic: impl Fn() -> Result<M>,
+        open_speaker: impl FnOnce(u32) -> Result<S>,
+    ) -> Result<()> {
         if !matches!(cfg.minutes, 1 | 5 | 10)
             || !matches!(cfg.idle, 30 | 60 | 120)
             || !matches!(cfg.voice, "jade" | "rain")
         {
             return Err(CANCEL);
         }
-        let active = || voice_foreground(hwnd, &c.cancel);
         if !active() {
             return Err(CANCEL);
         }
@@ -206,9 +282,9 @@ impl OrdinaryProfile {
             .try_lock()
             .map_err(|_| "Finish your other call first.")?;
         let secret = self.voice_secret()?;
-        let mut output = Speaker::open(cfg.output)?;
+        let mut output = open_speaker(cfg.output)?;
         if c.agent.load(Ordering::Acquire){
-            return self.agent_voice(hwnd,cfg,c,&secret,&mut output);
+            return c.end_session(self.agent_voice(cfg, c, &secret, &mut output, &active, open_mic));
         }
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -219,7 +295,7 @@ impl OrdinaryProfile {
         let result = rt.block_on(async{
         let started=Instant::now();
         let connect=async{
-            let mut ws=voice_transport("wss://api.meta.ai/v1/voice/realtime").await?;
+            let mut ws=voice_transport(CALL_ENDPOINT).await?;
             if !active()||self.voice_secret()?.key!=secret.key{return Err(CANCEL);}
             ws.send(Message::text(hello(&secret,cfg))).await.map_err(|_|NETWORK)?;
             let mut ready=false;
@@ -233,9 +309,9 @@ impl OrdinaryProfile {
                 let muted=c.muted.load(Ordering::Acquire);
                 if ready{
                     if expired(started.elapsed().as_secs(),last.elapsed().as_secs(),cfg){return Ok(());}
-                    if muted{mic=None;}else if mic.is_none(){mic=Some(capture::Mic::open()?);device_tick=Instant::now();}
-                    output.reap()?;
-                    c.phase(if muted{"Muted"}else if output.queued.is_empty(){"Listening"}else{"Speaking"});
+                    if muted{if mic.take().is_some(){c.update_live_caption(None)?;}}else if mic.is_none(){mic=Some(open_mic()?);device_tick=Instant::now();}
+                    let playing=output.playing()?;
+                    c.phase(if muted{"Muted"}else if playing{"Speaking"}else{"Listening"});
                     let chunk=if let Some(input)=mic.as_mut(){
                         if device_tick.elapsed()>Duration::from_secs(3){return Err(DEVICE);}
                         input.next()?
@@ -253,32 +329,47 @@ impl OrdinaryProfile {
                 let Ok(frame)=tokio::time::timeout(Duration::from_millis(8),ws.next()).await else{continue};
                 let frame=frame.ok_or(NETWORK)?.map_err(|_|NETWORK)?;
                 let Message::Text(raw)=frame else{if matches!(frame,Message::Ping(_)|Message::Pong(_)){continue;}return Err(NETWORK);};
-                let value:Value=serde_json::from_str(&raw).map_err(|_|NETWORK)?;
+                let Some(value)=voice_event(&raw)? else {continue;};
                 let kind=value["type"].as_str().ok_or(NETWORK)?;
                 if !ready && kind!="session.created"{return Err(NETWORK);}
                 let m=&value["message"];
                 match kind{
                     "session.created" if !ready=>{ready=true;last=Instant::now();connected.set(Some(last));},
-                    "response.created"=>interrupted=false,
-                    "input_audio_buffer.speech_started"=>{interrupted=true;last=Instant::now();output.flush()?;},
+                    "response.created"=>{interrupted=false;c.update_live_caption(None)?;},
+                    "input_audio_buffer.speech_started"=>{
+                        c.update_live_caption(None)?;
+                        interrupted=true; last=Instant::now(); output.flush()?;
+                    },
+                    "conversation.item.input_audio_transcription.delta"=>{
+                        last=Instant::now();
+                        if let Some(text)=m["delta"].as_str().filter(|_| !muted) {
+                            c.update_live_caption(Some(text))?;
+                        }
+                    },
                     "response.output_audio.delta" if !interrupted=>{
                         last=Instant::now();
                         output.play(STANDARD.decode(m["delta"].as_str().ok_or(NETWORK)?).map_err(|_|NETWORK)?)?;
                     }
-                    "conversation.item.input_audio_transcription.completed"=>{last=Instant::now();if let Some(t)=m["transcript"].as_str(){c.caption("You · ",t);}},
+                    "conversation.item.input_audio_transcription.completed"=>{c.update_live_caption(None)?; last=Instant::now();if let Some(t)=m["transcript"].as_str(){c.caption("You · ",t);}},
                     "response.output_audio_transcript.done"=>if let Some(t)=m["transcript"].as_str(){c.caption("Muse · ",t);},
                     "error"|"session.closed"=>return Err(NETWORK),_=>{}
                 }
             }
         };
         let mut job=std::pin::pin!(connect);
+        let mut checked=Instant::now();
         while active() && started.elapsed()<Duration::from_secs(cfg.minutes*60){
+            if checked.elapsed()>=Duration::from_secs(2) {
+                if self.voice_secret()?.key!=secret.key {return Err(CANCEL);}
+                checked=Instant::now();
+            }
             c.seconds.store(connected.get().map_or(0, |t| t.elapsed().as_secs()),Ordering::Release);
             if let Ok(r)=tokio::time::timeout(Duration::from_millis(40),job.as_mut()).await{return r;}
-            if started.elapsed()>Duration::from_secs(12)&&c.snapshot().0.is_empty(){return Err(NETWORK);}
+            if started.elapsed()>Duration::from_secs(12)&&connected.get().is_none(){return Err(NETWORK);}
         }
         Ok(())
     });
+        let result = c.end_session(result);
         // Round up to cover a partially elapsed billed second.
         let seconds = connected.get().map_or(0, |t| {
             let elapsed = t.elapsed();

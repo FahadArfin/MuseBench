@@ -279,6 +279,24 @@ fn composer_voice_cumulative_patch() {
     assert!(p.compose(&"🎤".repeat(8000)).is_none());
 }
 
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn composer_voice_preserves_both_sides_of_a_spoken_edit() {
+    for (draft, at, spoken, result, caret) in [
+        ("Build now",6,"a chart","Build a chart now",13),
+        ("Build now",5," a chart ","Build a chart now",13),
+        ("today",0,"Ship","Ship today",4),
+        ("Send ().",6,"hello","Send (hello).",11),
+        ("Hello world",5,",","Hello, world",6),
+        ("打开文件",6,"这个","打开这个文件",12),
+        ("🎤\nText",5,"Ready?","🎤\nReady? Text",11),
+    ] {
+        let patch=DictatedRange {original:draft.into(),expected:draft.into(),range:at..at,caret:at..at};
+        assert_eq!(patch.compose(spoken),Some((result.into(),caret)));
+        assert!(patch.compose("  ").is_none());
+    }
+}
+
 #[cfg(all(test, windows))]
 mod prompt_window_tests {
     use ::core::prelude::v1::test;

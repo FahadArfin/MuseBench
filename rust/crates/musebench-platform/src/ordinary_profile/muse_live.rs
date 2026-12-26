@@ -23,6 +23,21 @@ const NETWORK: &str =
     "Voice connection interrupted. No automatic retry. Audio already sent may be billed.";
 const CANCEL: &str = "Stopped. Audio already streamed may be billed.";
 const ENDPOINT: &str = "wss://api.meta.ai/v1/asr/realtime";
+const CALL_ENDPOINT: &str = "wss://api.meta.ai/v1/voice/realtime";
+const EVENT_BYTES: usize = 128 * 1024;
+// A complete spoken turn is echoed as base64 in conversation.item.added
+// and .done before the first reply. Bound it by our longest supported call.
+const MAX_CALL_MINUTES: usize = 10;
+fn voice_socket_config(endpoint: &str) -> WebSocketConfig {
+    let limit = if endpoint == CALL_ENDPOINT {
+        MAX_CALL_MINUTES * 60 * 48_000 / 3 * 4 + EVENT_BYTES
+    } else {
+        EVENT_BYTES
+    };
+    WebSocketConfig::default()
+        .max_message_size(Some(limit))
+        .max_frame_size(Some(limit))
+}
 const MODEL: &str = "muse-voice-transcribe-1.0";
 pub(super) struct VoiceSecret {
     pub(super) key: Zeroizing<String>,
@@ -139,6 +154,8 @@ pub struct LiveVoice {
     pub paused: AtomicBool,
     pub finish: AtomicBool,
     frame: Mutex<VoiceFrame>,
+    #[cfg(test)]
+    recording_final: AtomicBool,
 }
 impl LiveVoice {
     pub fn snapshot(&self) -> VoiceFrame {
@@ -323,6 +340,22 @@ mod capture {
     }
 }
 
+// Keep device ownership at the boundary. Both live paths take the same
+// 24 kHz mono PCM16 blocks, including a partial final block on Stop.
+trait VoiceInput: Sized {
+    fn next(&mut self) -> Result<Option<Vec<u8>>>;
+    fn drain(self) -> Result<Vec<u8>>;
+}
+
+impl VoiceInput for capture::Mic {
+    fn next(&mut self) -> Result<Option<Vec<u8>>> {
+        capture::Mic::next(self)
+    }
+    fn drain(self) -> Result<Vec<u8>> {
+        capture::Mic::drain(self)
+    }
+}
+
 fn handshake(secret: &VoiceSecret) -> String {
     let mut hello = json!({"audioEncoding":"PCM_24KHZ","model":MODEL,"mode":"PUSH_TO_TALK","partialMode":"CUMULATIVE","emitAudioProgress":false});
     if !secret.keywords.is_empty() {
@@ -334,7 +367,15 @@ fn handshake(secret: &VoiceSecret) -> String {
 
 impl OrdinaryProfile {
     pub fn stream_voice(self:&std::sync::Arc<Self>, hwnd: isize, control: &LiveVoice) -> Result<String> {
-        let active = || voice_foreground(hwnd, &control.cancel);
+        self.stream_voice_from(control, || voice_foreground(hwnd, &control.cancel), capture::Mic::open)
+    }
+
+    fn stream_voice_from<M: VoiceInput>(
+        self: &std::sync::Arc<Self>,
+        control: &LiveVoice,
+        active: impl Fn() -> bool,
+        open_mic: impl Fn() -> Result<M>,
+    ) -> Result<String> {
         if !active() {
             return Err(CANCEL);
         }
@@ -350,7 +391,7 @@ impl OrdinaryProfile {
         let mut submitted_bytes = 0u64;
         let mut clip = Zeroizing::new(Vec::new());
         let result = rt.block_on(async {
-            let mut work = std::pin::pin!(self.voice_socket(&secret, control, &active, &mut submitted_bytes,&mut clip));
+            let mut work = std::pin::pin!(self.voice_socket(&secret, control, &active, &mut submitted_bytes, &mut clip, open_mic));
             let start = Instant::now();
             while active() && start.elapsed() < Duration::from_secs(630) {
                 if let Ok(result) =
@@ -375,22 +416,27 @@ impl OrdinaryProfile {
         let mut nonce=[0u8;16];
         getrandom::fill(&mut nonce).map_err(|_| STORE)?;
         let wav=super::muse_dictation::pcm_wav(&clip,24_000);
-        let response=super::work_transcription_http::submit_voice(&roots,self,&secret,&format!("voice-{:032x}",u128::from_be_bytes(nonce)),&wav,active);
+        let response=super::work_transcription_http::submit_voice(&roots,self,&secret,&format!("voice-{:032x}",u128::from_be_bytes(nonce)),&wav,&active);
         batch.settle(seconds)?;
         if !active(){return Err(CANCEL);}
         if let Ok((_,turns))=response {
             let words=turns.iter().filter_map(|t|t["text"].as_str()).map(str::trim).filter(|t|!t.is_empty()).collect::<Vec<_>>().join(" ");
-            if !words.is_empty(){return Ok(words);}
+            if !words.is_empty() {
+                #[cfg(test)]
+                control.recording_final.store(true, Ordering::Release);
+                return Ok(words);
+            }
         }
         result
     }
-    async fn voice_socket(
+    async fn voice_socket<M: VoiceInput>(
         &self,
         secret: &VoiceSecret,
         control: &LiveVoice,
         active: &dyn Fn() -> bool,
         submitted_bytes: &mut u64,
-        clip:&mut Vec<u8>,
+        clip: &mut Vec<u8>,
+        open_mic: impl Fn() -> Result<M>,
     ) -> Result<String> {
         use tokio::time::timeout;
         let mut socket = timeout(Duration::from_secs(12), async {
@@ -436,7 +482,7 @@ impl OrdinaryProfile {
                     speech.quiet = 0;
                 } else if !finish {
                     if mic.is_none() {
-                        mic = Some(capture::Mic::open()?);
+                        mic = Some(open_mic()?);
                         control.frame.lock().map_err(|_| NETWORK)?.listening = true;
                     }
                     if let Some(pcm) = mic.as_mut().ok_or(NETWORK)?.next()? {
@@ -604,9 +650,7 @@ async fn voice_transport(endpoint:&str)->Result<tokio_tungstenite::WebSocketStre
                 )
                 .await
                 .map_err(|_| NETWORK)?;
-            let config = WebSocketConfig::default()
-                .max_message_size(Some(131072))
-                .max_frame_size(Some(131072));
+            let config = voice_socket_config(endpoint);
             let (ws, _) =
                 tokio_tungstenite::client_async_with_config(endpoint, tls, Some(config))
                     .await

@@ -23,13 +23,33 @@ struct DictatedRange {
     expected:String,
     caret:std::ops::Range<usize>,
 }
+// Only join boundaries owned by the dictation. Preserve surrounding spaces,
+// punctuation and line breaks in the user's original draft verbatim.
+fn dictation_separator(left: &str, right: &str) -> &'static str {
+    let (Some(a), Some(b)) = (left.chars().next_back(), right.chars().next()) else {
+        return "";
+    };
+    let unspaced = |c| matches!(c,
+        '\u{3000}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}'
+        | '\u{ff01}'..='\u{ff60}' | '\u{20000}'..='\u{323af}');
+    if a.is_whitespace() || b.is_whitespace() || unspaced(a) || unspaced(b)
+        || "([{/‘“".contains(a) || ".,!?;:)]}’”".contains(b) || b == '\'' {
+        ""
+    } else {
+        " "
+    }
+}
 impl DictatedRange {
     fn compose(&self, words:&str)->Option<(String,usize)> {
+        let words = words.trim();
+        if words.is_empty() || self.range.start > self.range.end { return None; }
         let left=self.original.get(..self.range.start)?;
         let right=self.original.get(self.range.end..)?;
-        let space=if !left.is_empty() && !left.ends_with(char::is_whitespace) && !words.is_empty() {" "} else {""};
-        let text=format!("{left}{space}{words}{right}");
-        (text.encode_utf16().count()<=16000).then_some((text,left.len()+space.len()+words.len()))
+        let before=dictation_separator(left,words);
+        let after=dictation_separator(words,right);
+        let caret=left.len()+before.len()+words.len();
+        let text=format!("{left}{before}{words}{after}{right}");
+        (text.encode_utf16().count()<=16000).then_some((text,caret))
     }
     fn apply(&mut self,input:&Entity<TextareaState>,words:Option<&str>,w:&mut Window,cx:&mut App)->bool {
         if input.read(cx).value().as_ref()!=self.expected || input.read(cx).selected_range()!=self.caret ||
@@ -38,8 +58,11 @@ impl DictatedRange {
             let Some((text,end))=self.compose(words) else{return false};
             (text,end..end)
         } else {(self.original.clone(),self.range.clone())};
-        if text!=self.expected {
-            input.update(cx,|i,cx|{i.set_value(text.clone(),w,cx);i.set_selected_range(caret.clone(),cx);});
+        if text!=self.expected || caret!=self.caret {
+            input.update(cx,|i,cx|{
+                if text!=self.expected {i.set_value(text.clone(),w,cx);}
+                i.set_selected_range(caret.clone(),cx);
+            });
             self.expected=text;
             self.caret=caret;
         }
