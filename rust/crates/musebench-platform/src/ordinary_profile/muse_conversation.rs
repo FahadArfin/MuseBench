@@ -148,6 +148,7 @@ pub struct RealtimeCall {
     pub agent:AtomicBool,
     exchange: Mutex<AgentExchange>,
     partial:Mutex<String>,
+    levels: Mutex<[[u8; 4]; 28]>,
     pub cancel: AtomicBool,
     pub retain: AtomicBool,
     pub muted: AtomicBool,
@@ -223,7 +224,27 @@ fn voice_event(raw: &str) -> Result<Option<Value>> {
 }
 
 impl RealtimeCall {
+    pub fn levels(&self) -> [u8; 28] {
+        self.waveform().map(|frame| frame.into_iter().max().unwrap_or_default())
+    }
+
+    pub fn waveform(&self) -> [[u8; 4]; 28] {
+        if self.muted.load(Ordering::Acquire) || self.cancel.load(Ordering::Acquire) {
+            return [[0; 4]; 28];
+        }
+        self.levels.lock().map(|v| *v).unwrap_or_default()
+    }
+
+    fn meter(&self, pcm: &[u8]) {
+        if let Ok(mut levels) = self.levels.lock() {
+            for frame in pcm.chunks(3840) {
+                push_voice_level(frame, &mut levels);
+            }
+        }
+    }
+
     fn end_session(&self, result: Result<()>) -> Result<()> {
+        if let Ok(mut levels) = self.levels.lock() { levels.fill([0; 4]); }
         // An explicit hang-up may race the device or socket poll. Do not
         // turn it into a failure or leave a late agent turn for the UI.
         let _ = self.update_live_caption(None);
@@ -234,6 +255,16 @@ impl RealtimeCall {
             Err(CANCEL) if self.cancel.load(Ordering::Acquire) => Ok(()),
             other => other,
         }
+    }
+
+    // This is the current on-screen utterance, separate from the optional
+    // saved transcript. A final revision replaces its partials atomically.
+    fn replace_live_caption(&self, text: &str) -> Result<()> {
+        let start = text.char_indices().rev().nth(239).map_or(0, |(i, _)| i);
+        let mut preview = self.partial.lock().map_err(|_| NETWORK)?;
+        preview.clear();
+        preview.push_str(&text[start..]);
+        Ok(())
     }
 
     fn update_live_caption(&self, delta: Option<&str>) -> Result<()> {
@@ -301,6 +332,7 @@ impl OrdinaryProfile {
             let mut ready=false;
             let mut mic=None;
             let mut interrupted=false;
+            let mut reply_caption = false;
             let mut counter=0u64;
             let mut last=Instant::now();
             let mut device_tick=last;
@@ -320,6 +352,7 @@ impl OrdinaryProfile {
                         device_tick=Instant::now();
                         if !active(){return Err(CANCEL);}
                         if !muted && c.muted.load(Ordering::Acquire){continue;}
+                        if !playing { c.meter(&pcm); }
                         counter+=1;
                         let kind="input_audio_buffer.append";
                         let payload=json!({"event_id":format!("voice_{counter}"),"type":kind,"message":{"type":kind,"audio":STANDARD.encode(pcm)}});
@@ -335,23 +368,45 @@ impl OrdinaryProfile {
                 let m=&value["message"];
                 match kind{
                     "session.created" if !ready=>{ready=true;last=Instant::now();connected.set(Some(last));},
-                    "response.created"=>{interrupted=false;c.update_live_caption(None)?;},
+                    "response.created"=>{interrupted=false;reply_caption=false;},
                     "input_audio_buffer.speech_started"=>{
+                        reply_caption = false;
                         c.update_live_caption(None)?;
                         interrupted=true; last=Instant::now(); output.flush()?;
                     },
                     "conversation.item.input_audio_transcription.delta"=>{
                         last=Instant::now();
-                        if let Some(text)=m["delta"].as_str().filter(|_| !muted) {
+                        if let Some(text)=m["delta"].as_str().filter(|_| !muted && !reply_caption) {
                             c.update_live_caption(Some(text))?;
                         }
                     },
                     "response.output_audio.delta" if !interrupted=>{
                         last=Instant::now();
-                        output.play(STANDARD.decode(m["delta"].as_str().ok_or(NETWORK)?).map_err(|_|NETWORK)?)?;
+                        let pcm = STANDARD.decode(m["delta"].as_str().ok_or(NETWORK)?).map_err(|_|NETWORK)?;
+                        c.meter(&pcm);
+                        output.play(pcm)?;
                     }
-                    "conversation.item.input_audio_transcription.completed"=>{c.update_live_caption(None)?; last=Instant::now();if let Some(t)=m["transcript"].as_str(){c.caption("You · ",t);}},
-                    "response.output_audio_transcript.done"=>if let Some(t)=m["transcript"].as_str(){c.caption("Muse · ",t);},
+                    "conversation.item.input_audio_transcription.completed"=>{
+                        last=Instant::now();
+                        if let Some(text) = m["transcript"].as_str() {
+                            if !reply_caption && !muted { c.replace_live_caption(text)?; }
+                            c.caption("You · ",text);
+                        }
+                    },
+                    "response.output_audio_transcript.delta" if !interrupted => {
+                        if let Some(text) = m["delta"].as_str().filter(|s| !s.is_empty()) {
+                            if reply_caption { c.update_live_caption(Some(text))?; }
+                            else { c.replace_live_caption(text)?; }
+                            reply_caption = true;
+                        }
+                    },
+                    "response.output_audio_transcript.done" if !interrupted => {
+                        if let Some(text) = m["transcript"].as_str() {
+                            c.replace_live_caption(text)?;
+                            reply_caption = true;
+                            c.caption("Muse · ", text);
+                        }
+                    },
                     "error"|"session.closed"=>return Err(NETWORK),_=>{}
                 }
             }
@@ -424,5 +479,7 @@ fn only_opted_in_speech_is_eligible_for_a_draft() {
     assert!(call.last_request().is_none());
 }
 
+#[cfg(any(test, all(debug_assertions, feature = "private-window-tests")))]
+include!("muse_voice_devices_test.rs");
 #[cfg(test)]
 include!("muse_provider_live_test.rs");

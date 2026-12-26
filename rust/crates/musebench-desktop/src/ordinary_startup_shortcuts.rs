@@ -46,6 +46,8 @@ pub(super) struct WorkspaceKeyboard {
     pub(super) find: FocusHandle,
     pub(super) rename_anchor: ScrollAnchor,
     pub(super) history: FocusHandle,
+    pub(super) review_files: FocusHandle,
+    pub(super) review_tools: FocusHandle,
     pub(super) settings: FocusHandle,
     pub(super) shortcut_query: Entity<InputState>,
     shortcut_group: Option<&'static str>,
@@ -115,7 +117,7 @@ impl WorkspaceKeyboard {
                 return;
             }
             if key.key=="escape" && !key.modifiers.alt && !key.modifiers.control && !key.modifiers.shift && !key.modifiers.platform
-                && target.update(cx,|view,cx|view.dismiss_live_voice(cx)).unwrap_or(false) {
+                && target.update(cx,|view,cx|view.dismiss_live_voice(window,cx)).unwrap_or(false) {
                 window.prevent_default();
                 cx.stop_propagation();
                 return;
@@ -154,7 +156,7 @@ impl WorkspaceKeyboard {
             let cycle_chat = (key.modifiers.control && key.key == "tab") || chat_number(key).is_some();
             let recent = recent_shortcut_key(key);
             let unread = key.modifiers.control && key.modifiers.shift && key.key == "u";
-            if summary_shortcut(key) || normal || escape || travel || focus_mode || cycle_chat || recent || unread || key.key == "f6" {
+            if summary_shortcut(key) || normal || escape || travel || focus_mode || cycle_chat || recent || unread || matches!(key.key.as_str(),"f6"|"f7") {
                 let _ = target.update(cx, |view, cx| {
                     if view.workspace_shortcut(key, window, cx) {
                         window.prevent_default();
@@ -180,6 +182,8 @@ impl WorkspaceKeyboard {
             tools: cx.focus_handle(),
             find: cx.focus_handle(),
             history: cx.focus_handle(),
+            review_files: cx.focus_handle(),
+            review_tools: cx.focus_handle(),
             settings: cx.focus_handle(),
             shortcut_query,
             shortcut_group: Some("Essentials"),
@@ -402,6 +406,21 @@ impl OrdinaryStartupView {
                 return self.show_prompt_recall(window, cx),
             "escape" if self.context_review_open() => {self.clear_context_review();cx.notify();},
             _ if self.context_review_open() => return true,
+            "f7" if self.section==Section::Code && self.summary_diff_visible() && !self.summary_visible()
+                && !self.chat_tools_expanded && !self.chat_find_open() && !self.private_workspace_visible(cx)
+                && !self.chat_library.is_open() && !self.room_visible() && !self.session_browser_open()
+                && !self.composer_review_open() && !self.composer.reviewing_close()
+                && !key.modifiers.control && !key.modifiers.alt && !key.modifiers.platform =>
+                return self.step_quick_review(key.modifiers.shift,window,cx),
+            "escape" if self.section==Section::Code && (self.summary_diff_visible() || self.summary_visible())
+                && !self.chat_tools_expanded && !self.chat_find_open() && !self.private_workspace_visible(cx)
+                && !self.chat_library.is_open() && !self.room_visible() && !self.session_browser_open()
+                && !self.composer_review_open() && !self.composer.reviewing_close()
+                && !key.modifiers.control && !key.modifiers.shift && !key.modifiers.alt && !key.modifiers.platform => {
+                if self.summary_visible() { self.toggle_summary(cx); }
+                else { self.escape_quick_review(window, cx); }
+                return true;
+            }
             _ if summary_shortcut(key) => {
                 if self.section!=Section::Code || self.chat_focus_active() || self.welcome_open
                     || self.private_workspace_visible(cx) || self.chat_find_open() || self.organizing()

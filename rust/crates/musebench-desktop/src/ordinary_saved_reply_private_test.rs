@@ -136,7 +136,7 @@ impl Replies {
             5 if reply.and_then(|m| m.is_helpful()) == Some(false) => {
                 self.press("Review changes from this reply")
             }
-            6 if v.reports.has_reply_capture(&self.receipt) => self.press("Hide run changes"),
+            6 if v.reports.has_reply_capture(&self.receipt) => self.press("Back to chat"),
             7 if !v.reports.has_reply_capture(&self.receipt) => self.press("Fork from here"),
             8 => self.press("Create and open linked chat"),
             9 if selected.is_some() && selected != Some(self.task.as_str()) && !v.loading => {

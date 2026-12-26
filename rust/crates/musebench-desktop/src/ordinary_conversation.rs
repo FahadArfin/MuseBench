@@ -15,6 +15,7 @@ struct CallPane {
     ended: bool,
     retain: bool,
     notice: String,
+    reveal: VoiceReveal,
 }
 impl Drop for CallPane {
     fn drop(&mut self) {
@@ -24,7 +25,7 @@ impl Drop for CallPane {
 impl OrdinaryStartupView {
     fn start_conversation(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        self.reconcile_live_voice();
+        self.reconcile_live_voice(w, cx);
         let Ok(RawWindowHandle::Win32(native)) = w.window_handle().map(|h| h.as_raw()) else {
             return;
         };
@@ -44,13 +45,19 @@ impl OrdinaryStartupView {
         let worker = control.clone();
         let ticker = control.clone();
         let profile = self.saved.profile.clone();
-        let job = cx
-            .background_executor()
-            .spawn(async move { profile.realtime_call(hwnd, cfg, &worker) });
+        #[cfg(all(test, feature = "standalone", debug_assertions))]
+        let probe = self.composer.voice.probe_audio.clone();
+        let job = cx.background_executor().spawn(async move {
+            #[cfg(all(test, feature = "standalone", debug_assertions))]
+            if let Some(wav) = probe {
+                return profile.private_call_wav(cfg, &worker, &wav);
+            }
+            profile.realtime_call(hwnd, cfg, &worker)
+        });
         cx.spawn_in(w, async move |this, cx| {
             loop {
                 cx.background_executor()
-                    .timer(Duration::from_millis(200))
+                    .timer(Duration::from_millis(50))
                     .await;
                 if !this
                     .update_in(cx, |s, w, cx| {
@@ -59,6 +66,9 @@ impl OrdinaryStartupView {
                                 p.running && VoiceArc::ptr_eq(&ticker, &p.control)
                             });
                         if current {
+                            let call = s.composer.voice.call.as_mut().unwrap();
+                            let rolling = ticker.partial();
+                            call.reveal.advance(&rolling, !cx.theme().motion.duration_normal.is_zero());
                             #[cfg(feature="standalone")]
                             s.poll_spoken_turn(&ticker,w,cx);
                             cx.notify();
@@ -84,6 +94,12 @@ impl OrdinaryStartupView {
                 {
                     p.running = false;
                     p.ended = true;
+                    p.reveal.visible.clear();
+                    if result.is_ok() && (!p.retain || p.control.snapshot().1.is_empty()) {
+                        s.composer.voice.call = None;
+                        cx.notify();
+                        return;
+                    }
                     p.notice = match result {
                         Ok(()) => "Call ended".into(),
                         Err(e) => format!("Disconnected · {e}"),
@@ -176,49 +192,43 @@ impl OrdinaryStartupView {
             ended: false,
             retain: prefs.retain,
             notice: String::new(),
+            reveal: VoiceReveal::default(),
         });
         s.start_conversation(w, cx);
     }
     fn call_panel(&self, p: &CallPane, cx: &mut Context<Self>) -> AnyElement {
-        let cfg = p.config;
-        let (phase, words) = p.control.snapshot();
         let seconds = p.control.seconds.load(Order::Acquire);
-        let muted = p.control.muted.load(Order::Acquire);
-        let state = if !p.running { "Ended" } else if muted { "Muted" }
-            else if phase.is_empty() { "Connecting…" } else { phase };
-        let mut body = div().flex().flex_col().gap_1();
-        let mut buttons = div().flex().items_center().flex_wrap().gap_2().py_1()
-            .child(div().size(px(8.)).rounded_full().bg(if muted || !p.running {
-                cx.theme().muted_foreground
-            } else { cx.theme().primary }))
-            .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(state))
-            .child(div().text_sm().text_color(cx.theme().muted_foreground)
-                .child(format!("{:02}:{:02}", seconds / 60, seconds % 60)))
-            .child(div().flex_1());
+        let time = format!("{}:{:02}", seconds / 60, seconds % 60);
         if p.running {
-            if seconds * 5 >= cfg.minutes * 60 * 4 {
-                body = body.child("80% of your call limit reached.");
-            }
+            let muted = p.control.muted.load(Order::Acquire);
             let control = p.control.clone();
-            buttons = buttons.child(
-                Button::new("voice.mute").ghost().rounded_full()
-                    .label(if muted { "Unmute" } else { "Mute" })
-                    .on_activate(
-                        false,
-                        cx.listener(move |_, _, _, cx| {
-                            control.muted.store(!muted, Order::Release);
-                            cx.notify();
-                        }),
-                    ),
-            );
+            let label = if muted { "Unmute microphone" } else { "Mute microphone" };
+            let near_cap = seconds * 5 >= p.config.minutes * 60 * 4;
+            let warning = if near_cap { " · 80% of call limit reached" } else { "" };
+            let toggle = Button::new("voice.mute").ghost().compact().rounded_full()
+                .icon(if muted { ShellIcon::Play } else { ShellIcon::Pause })
+                .label(time).accessibility_label(label).tooltip(format!("{label}{warning}"))
+                .selected(muted)
+                .when(near_cap, |button| button.text_color(rgb(0xe6a23a)))
+                .on_activate(control.cancel.load(Order::Acquire), cx.listener(move |_, _, _, cx| {
+                    control.muted.store(!muted, Order::Release);
+                    cx.notify();
+                }));
+            return div().w_full().min_w_0().flex().items_center().gap_2()
+                .child(toggle).child(voice_waveform(p.control.waveform(), muted, cx))
+                .into_any_element();
         }
+        let (_, words) = p.control.snapshot();
+        let mut buttons = div().flex().items_center().flex_wrap().gap_2().py_1()
+            .child(div().text_sm().text_color(cx.theme().muted_foreground).child(time))
+            .child(div().flex_1());
         if p.ended && p.retain && !words.is_empty() {
             if let Some(request) = p.control.last_request().filter(|_|p.agent_attempt.is_none()) {
                 let token = p.control.clone();
                 buttons = buttons.child(Button::new("voice.review.request")
                     .label("Review last request in draft")
                     .on_activate(false, cx.listener(move |s, _, w, cx| {
-                        s.reconcile_live_voice();
+                        s.reconcile_live_voice(w, cx);
                         let max = if s.session_browser_open() { 4000 } else { 16000 };
                         let Some(call) = s.composer.voice.call.as_mut().filter(|v|
                             v.ended && v.retain && VoiceArc::ptr_eq(&v.control, &token)
@@ -253,26 +263,19 @@ impl OrdinaryStartupView {
                     ),
             );
         }
+        let token = p.control.clone();
         buttons = buttons.child(
-            Button::new("voice.exit").rounded_full()
-                .label(if p.running { "End call" } else { "Close" })
-                .on_activate(
-                    false,
-                    cx.listener(|s, _, _, cx| {
-                        if let Some(p) = s.composer.voice.call.as_mut() {
-                            if p.running {
-                                p.control.cancel.store(true, Order::Release);
-                            } else {
-                                s.composer.voice.call = None;
-                            }
-                        }
+            Button::new("voice.exit").ghost().rounded_full().icon(ShellIcon::X)
+                .accessibility_label("Dismiss voice chat").tooltip("Dismiss")
+                .on_activate(false, cx.listener(move |s, _, _, cx| {
+                    if s.composer.voice.call.as_ref().is_some_and(|p|
+                        !p.running && VoiceArc::ptr_eq(&p.control, &token)) {
+                        s.composer.voice.call = None;
                         cx.notify();
-                    }),
-                ),
+                    }
+                })),
         );
-        let partial=p.control.partial();
-        body.child(buttons)
-            .when(p.running&&!partial.is_empty(),|row|row.child(div().text_sm().text_color(cx.theme().muted_foreground).child(partial)))
+        div().flex().flex_col().gap_1().child(buttons)
             .when(!p.notice.is_empty() && p.notice != "Call ended", |row| row.child(div().text_sm().child(p.notice.clone())))
             .into_any_element()
     }
@@ -415,12 +418,17 @@ impl OrdinaryStartupView {
     #[cfg(feature="standalone")]
     pub(in crate::ordinary_startup_view) fn agent_panel(&self,cx:&mut Context<Self>)->Option<AnyElement>{
         let call=self.composer.voice.call.as_ref().filter(|p|p.agent_attempt.is_some())?;
-        Some(self.call_panel(call,cx))
+        if !call.running { return Some(self.call_panel(call,cx)); }
+        Some(div().flex().flex_col().gap_2().w_full().min_w_0()
+            .child(self.voice_caption(call, cx))
+            .child(self.call_panel(call, cx))
+            .child(div().flex().items_center().justify_end().children(self.active_mic(&call.input, cx)))
+            .into_any_element())
     }
     #[cfg(feature="standalone")]
     fn poll_spoken_turn(&mut self,c:&VoiceArc<RealtimeCall>,w:&mut Window,cx:&mut Context<Self>){
         if !c.agent.load(Order::Acquire)||c.cancel.load(Order::Acquire){return;}
-        self.reconcile_live_voice();
+        self.reconcile_live_voice(w, cx);
         let Some(p)=self.composer.voice.call.as_ref() else{return};
         if !w.is_window_active()||self.spoken_connection().is_none(){
             c.cancel.store(true,Order::Release);return;

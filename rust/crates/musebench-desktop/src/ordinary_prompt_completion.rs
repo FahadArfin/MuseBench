@@ -339,9 +339,29 @@ mod prompt_window_tests {
             assert_eq!(input.read(cx).value(), "Build a chart");
             assert!(patch.apply(&input, None, window, cx));
             assert_eq!(input.read(cx).value(), "Build");
+            assert_eq!(input.read(cx).selected_range(), 5..5);
+            assert!(patch.apply(&input, Some("a chart"), window, cx));
             input.update(cx, |i, cx| i.set_value("manual edit", window, cx));
+            assert!(!patch.apply(&input, None, window, cx));
             assert!(!patch.apply(&input, Some("late"), window, cx));
             assert_eq!(input.read(cx).value(), "manual edit");
+            let long = "x".repeat(15_996);
+            input.update(cx, |i,cx| {
+                i.set_value(long.clone(), window, cx);
+                i.set_selected_range(long.len()..long.len(), cx);
+            });
+            let mut draft = super::VoiceDraft {
+                input: input.clone(), revision:0, owner: None,
+                patch:Some(DictatedRange {
+                    original: long.clone(), expected:long.clone(),
+                    range:long.len()..long.len(), caret:long.len()..long.len(),
+                }),
+                control:Default::default(), result:None, warning:"",
+            };
+            assert_eq!(draft.revise("go", window, cx), super::TranscriptPlacement::Applied);
+            assert_eq!(draft.revise("go now", window, cx), super::TranscriptPlacement::Review);
+            assert_eq!(input.read(cx).value().as_ref(), long.as_str());
+            assert!(draft.patch.is_none() && !draft.warning.is_empty());
         })
         .unwrap();
     }

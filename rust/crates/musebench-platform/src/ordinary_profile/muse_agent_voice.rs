@@ -8,6 +8,48 @@ enum AgentExchange {
     Waiting,
     Reply(String),
 }
+
+// The session cap is absolute. A silence deadline applies only while waiting
+// for input, including time spent muted. Reconnecting after a mute must not
+// buy another idle period. Waiting for the agent and playback are not silence.
+struct AgentVoiceClock {
+    end: Instant,
+    idle: Duration,
+    silence_end: std::cell::Cell<Option<Instant>>,
+}
+impl AgentVoiceClock {
+    fn new(start: Instant, limit: u64, idle: u64) -> Self {
+        Self {
+            end: start + Duration::from_secs(limit),
+            idle: Duration::from_secs(idle),
+            silence_end: std::cell::Cell::new(None),
+        }
+    }
+
+    fn await_speech(&self, now: Instant) {
+        if self.silence_end.get().is_none() {
+            self.silence_end.set(Some(now + self.idle));
+        }
+    }
+
+    fn observe(&self, now: Instant, event: &Value) {
+        if matches!(event["type"].as_str(), Some("transcript" | "speechComplete"))
+            && event["transcript"].as_str().is_some_and(|s| !s.trim().is_empty())
+            && !self.expired(now)
+        {
+            self.silence_end.set(Some(now + self.idle));
+        }
+    }
+
+    fn responding(&self) {
+        self.silence_end.set(None);
+    }
+
+    fn expired(&self, now: Instant) -> bool {
+        now >= self.end || self.silence_end.get().is_some_and(|end| now >= end)
+    }
+}
+
 impl RealtimeCall {
     pub fn take_agent_turn(&self) -> Option<String> {
         let mut slot = self.exchange.lock().ok()?;
@@ -33,12 +75,7 @@ impl RealtimeCall {
     fn asr_event(&self, event: &Value) -> Result<Option<String>> {
         match event["type"].as_str() {
             Some("transcript") => {
-                *self.partial.lock().map_err(|_| NETWORK)? = event["transcript"]
-                    .as_str()
-                    .unwrap_or("")
-                    .chars()
-                    .take(240)
-                    .collect();
+                self.replace_live_caption(event["transcript"].as_str().unwrap_or(""))?;
             }
             Some("speechComplete") if event["turnId"].is_u64() => {
                 let text = event["transcript"].as_str().ok_or(NETWORK)?.trim();
@@ -77,13 +114,18 @@ impl OrdinaryProfile {
             }
         };
         let started = Instant::now();
+        let clock = AgentVoiceClock::new(started, limit, cfg.idle);
         let listening = std::cell::Cell::new(0u64);
         let result=runtime.block_on(async{
             let mut work=std::pin::pin!(async {
                 loop {
-                    while c.muted.load(Ordering::Acquire){c.phase("Muted");tokio::time::sleep(Duration::from_millis(50)).await;}
+                    while c.muted.load(Ordering::Acquire) {
+                        clock.await_speech(Instant::now());
+                        c.phase("Muted");
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                    }
                     c.phase("Connecting…");
-                    let listen=async {
+                    let connect=async {
                         let mut ws=voice_transport(ENDPOINT).await?;
                         let mut settings:Value=serde_json::from_str(&handshake(key)).map_err(|_|NETWORK)?;
                         settings["mode"]=json!("ENDPOINTING");
@@ -91,20 +133,33 @@ impl OrdinaryProfile {
                         ws.send(Message::text(settings.to_string())).await.map_err(|_|NETWORK)?;
                         let Some(Ok(Message::Text(raw)))=ws.next().await else{return Err(NETWORK)};
                         let ack:Value=serde_json::from_str(&raw).map_err(|_|NETWORK)?;
-                        if ack["sessionId"].as_str().is_none_or(str::is_empty){return Err(NETWORK);}
+                        if ack["sessionId"].as_str().is_none_or(str::is_empty) || ack["type"]=="error"{return Err(NETWORK);}
+                        Ok(ws)
+                    };
+                    let listen=async {
+                        let mut ws = tokio::time::timeout(Duration::from_secs(12), connect)
+                            .await.map_err(|_| NETWORK)??;
+                        if !live() { return Err(CANCEL); }
+                        if c.muted.load(Ordering::Acquire) { return Ok(None); }
                         let mut mic=open_mic()?;
+                        clock.await_speech(Instant::now());
                         c.phase("Listening");
                         loop {
                             if c.muted.load(Ordering::Acquire){return Ok(None);}
                             if let Some(pcm)=mic.next()?{
                                 if !live(){return Err(CANCEL);}
+                                if c.muted.load(Ordering::Acquire) { return Ok(None); }
+                                c.meter(&pcm);
                                 listening.set(listening.get()+pcm.len() as u64);
-                                ws.send(Message::binary(pcm)).await.map_err(|_|NETWORK)?;
+                                tokio::time::timeout(Duration::from_secs(2), ws.send(Message::binary(pcm)))
+                                    .await.map_err(|_| NETWORK)?.map_err(|_| NETWORK)?;
                             }
                             if let Ok(next)=tokio::time::timeout(Duration::from_millis(12),ws.next()).await {
                                 match next{
                                     Some(Ok(Message::Text(text)))=>{
-                                        if let Some(words)=c.asr_event(&serde_json::from_str(&text).map_err(|_|NETWORK)?)?{
+                                        let event = serde_json::from_str(&text).map_err(|_|NETWORK)?;
+                                        clock.observe(Instant::now(), &event);
+                                        if let Some(words)=c.asr_event(&event)?{
                                             drop(mic);
                                             let _=tokio::time::timeout(Duration::from_millis(300),ws.send(Message::text(r#"{"type":"endStream"}"#))).await;
                                             return Ok(Some(words));
@@ -116,11 +171,13 @@ impl OrdinaryProfile {
                             }
                         }
                     };
-                    let heard=tokio::time::timeout(Duration::from_secs(cfg.idle),listen).await;
+                    let heard=listen.await;
                     c.partial.lock().map_err(|_|NETWORK)?.clear();
-                    let Ok(words)=heard else{return Ok(())};
-                    let Some(words)=words? else{continue};
+                    let Some(words)=heard? else{continue};
+                    if !live() || clock.expired(Instant::now()) { return Ok(()); }
                     if c.muted.load(Ordering::Acquire){continue;}
+                    clock.responding();
+                    c.replace_live_caption(&words)?;
                     c.caption("You · ",&words);
                     c.phase("Working");
                     *c.exchange.lock().map_err(|_|NETWORK)?=AgentExchange::Ready(words);
@@ -132,6 +189,7 @@ impl OrdinaryProfile {
                         tokio::time::sleep(Duration::from_millis(60)).await;
                     };
                     if answer.is_empty(){return Err("Check the agent’s response in chat.");}
+                    c.replace_live_caption(&answer)?;
                     c.caption("Muse · ",&answer);
                     c.phase("Speaking");
                     let mut ws=voice_transport(CALL_ENDPOINT).await?;
@@ -151,7 +209,11 @@ impl OrdinaryProfile {
                                     ws.send(Message::text(json!({"type":msg["type"],"message":msg}).to_string())).await.map_err(|_|NETWORK)?;
                                 }
                             }
-                            Some("response.output_audio.delta")=>speaker.play(STANDARD.decode(event["message"]["delta"].as_str().ok_or(NETWORK)?).map_err(|_|NETWORK)?)?,
+                            Some("response.output_audio.delta")=>{
+                                let pcm = STANDARD.decode(event["message"]["delta"].as_str().ok_or(NETWORK)?).map_err(|_|NETWORK)?;
+                                c.meter(&pcm);
+                                speaker.play(pcm)?;
+                            }
                             Some("response.done")=>break,
                             Some("error"|"session.closed")=>return Err(NETWORK),_=>{}
                         }
@@ -160,7 +222,7 @@ impl OrdinaryProfile {
                 }
             });
             let mut checked=Instant::now();
-            while live()&&started.elapsed().as_secs()<limit {
+            while live() && !clock.expired(Instant::now()) {
                 c.seconds.store(started.elapsed().as_secs(),Ordering::Release);
                 if checked.elapsed()>=Duration::from_secs(2){
                     if self.voice_secret()?.key!=key.key{return Err(CANCEL);}
@@ -176,6 +238,47 @@ impl OrdinaryProfile {
         result
     }
 }
+#[cfg(test)]
+#[test]
+fn muse_live_agent_silence_tracks_speech_instead_of_connection_age() {
+    let start = Instant::now();
+    let at = |s| start + Duration::from_secs(s);
+    let clock = AgentVoiceClock::new(start, 300, 30);
+    clock.await_speech(at(8)); // connection setup does not cost listening time
+    assert!(!clock.expired(at(37)));
+    clock.observe(at(37), &json!({"type":"transcript","transcript":"please check"}));
+    clock.observe(at(43), &json!({"type":"transcript","transcript":"please check the list"}));
+    assert!(!clock.expired(at(65)));
+    clock.observe(at(66), &json!({"type":"transcript","transcript":" "}));
+    clock.observe(at(69), &json!({"type":"progress"}));
+    clock.await_speech(at(71)); // mute then reconnect without speaking
+    assert!(clock.expired(at(73)));
+    clock.observe(at(74), &json!({"type":"transcript","transcript":"late"}));
+    assert!(clock.expired(at(74)));
+}
+
+#[cfg(test)]
+#[test]
+fn muse_live_agent_cap_includes_mute_work_and_playback() {
+    let start = Instant::now();
+    let at = |s| start + Duration::from_secs(s);
+    let clock = AgentVoiceClock::new(start, 60, 30);
+    clock.await_speech(start);
+    clock.responding();
+    assert!(!clock.expired(at(45)));
+    clock.await_speech(at(45));
+    assert!(!clock.expired(at(59)));
+    assert!(clock.expired(at(60)));
+    clock.responding();
+    assert!(clock.expired(at(60)));
+    let muted = AgentVoiceClock::new(start, 300, 30);
+    for second in 0..30 {
+        muted.await_speech(at(second));
+        assert!(!muted.expired(at(second)));
+    }
+    assert!(muted.expired(at(30)));
+}
+
 #[cfg(test)]
 #[test]
 fn muse_live_utterances_are_final_and_single_use() {

@@ -936,7 +936,7 @@ fn window_caption(window: &Window, cx: &App) -> Div {
 
 impl OrdinaryStartupView {
     fn render_workspace(&mut self, window:&mut Window, cx:&mut Context<Self>, integrated: &mut bool) -> AnyElement {
-        self.reconcile_live_voice();
+        self.reconcile_live_voice(window, cx);
         // Overlay render paths return before the regular control frame is built.
         if self.opening || self.closing || self.feedback.is_some()
             || self.document_viewer.is_some() || self.has_full_view()
@@ -1465,12 +1465,7 @@ impl OrdinaryStartupView {
                         .child(self.saved_shelf_button(busy,cx)))
                 };
                 content=content.child(tools);
-                if compact && !self.chat_tools_expanded && self.summary_diff_visible() {
-                    content=content.child(div().id("summary.diff").min_h_0()
-                        .max_h(window.viewport_size().height*0.50).overflow_y_scroll()
-                        .rounded_xl().p_3().border_1().border_color(cx.theme().border)
-                        .child(self.saved_report_controls(cx)));
-                }
+                let reviewing=compact && !self.chat_tools_expanded && self.summary_diff_visible() && !self.chat_find_open();
                 if self.chat_find_open() {
                     content=content.child(div().id("ordinary.code.find-panel")
                         .role(Role::Group).aria_label(if self.history_tools.share_private() {"Share chat preview"} else {"Search this chat"})
@@ -1544,7 +1539,7 @@ impl OrdinaryStartupView {
                 }
                 let weak=cx.entity().downgrade();
                 let ready = self.composer.preview_ready(&self.selected);
-                let start = empty_chat && ready && !self.chat_tools_expanded && !self.chat_find_open()
+                let start = !reviewing && empty_chat && ready && !self.chat_tools_expanded && !self.chat_find_open()
                     && !self.local_cli.connected_muse() && !self.local_cli.preview_blocked()
                     && !self.composer.speech_recording() && !self.composer.reviewing_close()
                     && window.viewport_size().height >= px(520.);
@@ -1559,7 +1554,7 @@ impl OrdinaryStartupView {
                     history = history.child(div().flex_1().flex().items_end().justify_center().pb_4()
                         .child(div().text_size(px(26.)).text_center().font_weight(FontWeight::MEDIUM)
                             .child("What would you like to build?")));
-                } else if !empty_chat {
+                } else if !reviewing && !empty_chat {
                 history=history.child(div().flex().flex_1().min_h(px(64.))
                     .child(div().min_w_0().flex_1().h_full().child(
                     list(self.history_viewport.state.clone(),move|index,_,cx|{
@@ -1572,14 +1567,14 @@ impl OrdinaryStartupView {
                 if self.after.is_some(){
                     history=history.child(Button::new("ordinary.history.newer").label("Load newer messages").on_activate(busy,cx.listener(|this,_,w,cx|this.newer_saved_history(w,cx))));
                 }
-                let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if self.appearance.wide(){1080.}else{800.}))
-                    .flex().flex_col().child(history).children(self.chat_dispatch(window, cx)).children((!self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.restricted_response_preview(cx))
+                let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if reviewing || self.appearance.wide(){1080.}else{800.}))
+                    .flex().flex_col().child(if reviewing { self.quick_review_panel(cx).into_any_element() } else { history.into_any_element() }).children(self.chat_dispatch(window, cx)).children((!self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.restricted_response_preview(cx))
                     .child(self.render_composer(busy,window,cx))
                     .children(start.then(||div().flex_1().min_h_0()
                         .children(self.chat_starters(busy,workspace_width,window,cx))));
                 let docked_summary=compact && self.summary_visible() && workspace_width>=px(912.);
                 let room=workspace_width-if docked_summary{px(296.)}else{px(0.)};
-                let timeline=if focused || room<px(620.) {None} else {self.prompt_timeline(window,cx)};
+                let timeline=if reviewing || focused || room<px(620.) {None} else {self.prompt_timeline(window,cx)};
                 let inset=if timeline.is_some(){px(36.)}else if room>=px(640.){px(16.)}else{px(4.)};
                 let chat=div().min_h_0().min_w_0().flex_1().flex().relative().px(inset).justify_center()
                     .child(conversation)

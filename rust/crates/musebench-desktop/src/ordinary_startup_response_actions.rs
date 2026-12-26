@@ -574,7 +574,7 @@ impl OrdinaryStartupView {
                     "ordinary.saved.reply.{}.changes",
                     target.message
                 )))
-                .ghost().compact().icon(ShellIcon::FileDiff)
+                .ghost().compact().rounded_full().icon(ShellIcon::FileDiff).label("Review")
                 .tooltip("Review changes from this reply").accessibility_label("Review changes from this reply")
                 .on_activate(
                     self.chat_selection_busy() || self.closing,

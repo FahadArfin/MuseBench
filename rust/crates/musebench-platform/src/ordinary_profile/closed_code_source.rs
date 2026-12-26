@@ -11,7 +11,7 @@ pub(super) struct SourceCapture {
     files: Vec<File>,
     objects: Option<File>,
     file_bytes: usize,
-    inline: usize,
+    inline: InlineBudget,
     pub files_json: Value,
     pub revision: String,
     pub scripts: Value,
@@ -77,7 +77,7 @@ impl SourceCapture {
             files: Vec::new(),
             objects,
             file_bytes: 0,
-            inline: 0,
+            inline: InlineBudget::default(),
             files_json: json!({}),
             revision: String::new(),
             scripts: json!({}),
@@ -158,12 +158,12 @@ impl SourceCapture {
         Ok(source)
     }
     fn scan(&mut self, parent: File, prefix: &str, depth: usize, deadline: Instant) -> Result<()> {
-        if depth > 16 || self.listings.len() + self.files.len() >= 512 {
+        if depth > 16 || self.listings.len() + depth + self.files_json.as_object().ok_or(Unsupported)?.len() >= SOURCE_ENTRIES {
             return Err(Unsupported);
         }
         let entries = names(&parent, depth == 0, deadline)?;
-        for (name, is_dir) in &entries {
-            if Instant::now() >= deadline || self.listings.len() + self.files.len() >= 512 {
+        for (name, is_dir) in self.inline.siblings(&entries) {
+            if Instant::now() >= deadline || self.listings.len() + depth + self.files_json.as_object().ok_or(Unsupported)?.len() >= SOURCE_ENTRIES {
                 return Err(Unsupported);
             }
             let path = if prefix.is_empty() {
@@ -193,13 +193,6 @@ impl SourceCapture {
                 .filter(|s| !s.contains('\0'));
             let mut row = json!({"hash":hash,"size":bytes.len(),"binary":text.is_none()});
             if let Some(text) = text {
-                if bytes.len() > 128 * 1024 {
-                    return Err(Unsupported);
-                }
-                self.inline += bytes.len();
-                if self.inline > 1024 * 1024 {
-                    return Err(Unsupported);
-                }
                 let (object, prior) =
                     contents(self.objects.as_ref().ok_or(Unsupported)?, &hash, bytes.len()).map_err(|_| Unsupported)?;
                 if prior != bytes {
@@ -207,7 +200,7 @@ impl SourceCapture {
                 }
                 self.files.push(object);
                 row["object"] = json!(hash);
-                row["text"] = json!(text);
+                if self.inline.include(bytes.len())? { row["text"] = json!(text); }
                 if path.eq_ignore_ascii_case("package.json") {
                     self.read_scripts(text)?;
                 }

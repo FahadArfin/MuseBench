@@ -13,7 +13,7 @@ mod context;
 mod temporary_chat;
 pub use temporary_chat::TemporaryChatTarget;
 pub use context::{SavedTurnFile,StoredMessageSource};
-pub(super) use context::{IndexAction, EditLease, EditStamp, assemble_for as assemble_primary_context, draft_file_snapshot,reviewer_snapshot,PreparedContext,ReviewedCheckout};
+pub(super) use context::{IndexAction, EditLease, EditStamp, assemble_for as assemble_primary_context, draft_file_snapshot,reviewer_snapshot,PreparedContext,ReviewedCheckout,ReportCheckout};
 pub(super) fn primary_changes(roots:&OrdinarySourceRoots, workspace:&OrdinaryModelWorkspace, root:&str, before:&Value, deadline:Instant)->Result<Value>{
     context::run_change_finish(roots,workspace,root,before,deadline).map(|result|result.record)
 }

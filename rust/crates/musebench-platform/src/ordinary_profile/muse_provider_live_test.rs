@@ -128,82 +128,6 @@ fn live_muse_provider_roundtrip() {
     assert!(passed);
 }
 
-// Only accept a short PCM fixture. Do not send INFO chunks or the rest of
-// the local file if a recording has metadata following its audio data.
-fn live_test_clip(wav: &[u8]) -> &[u8] {
-    assert!(wav.starts_with(b"RIFF") && wav.get(8..12) == Some(b"WAVE"));
-    let mut cursor = 12;
-    let mut valid = false;
-    while let Some(header) = wav.get(cursor..cursor + 8) {
-        let n = u32::from_le_bytes(header[4..].try_into().unwrap()) as usize;
-        let start = cursor + 8;
-        let end = start.checked_add(n).unwrap();
-        let body = wav.get(start..end).expect("invalid test WAV chunk");
-        match &header[..4] {
-            b"fmt " => {
-                valid = body.len() >= 16
-                    && body[..4] == [1, 0, 1, 0]
-                    && body[4..8] == 24_000u32.to_le_bytes()
-                    && body[12..16] == [2, 0, 16, 0];
-            }
-            b"data" => {
-                assert!(valid && (2..=480000).contains(&n) && n % 2 == 0);
-                return body;
-            }
-            _ => (),
-        }
-        cursor = end + (n & 1);
-    }
-    panic!("no PCM test clip");
-}
-
-// Same cadence as WinMM. Only the devices and window focus are simulated.
-// The production transports, state machines, budget and key store are real.
-struct PacedPcm<'a> {
-    pcm: &'a [u8],
-    next: Instant,
-}
-impl VoiceInput for PacedPcm<'_> {
-    fn next(&mut self) -> Result<Option<Vec<u8>>> {
-        if Instant::now() < self.next {
-            return Ok(None);
-        }
-        self.next += Duration::from_millis(80);
-        let n = self.pcm.len().min(3840);
-        let mut data = vec![0; 3840];
-        data[..n].copy_from_slice(&self.pcm[..n]);
-        self.pcm = &self.pcm[n..];
-        Ok(Some(data))
-    }
-    fn drain(self) -> Result<Vec<u8>> {
-        Ok(Vec::new())
-    }
-}
-#[derive(Default)]
-struct CollectedAudio {
-    data: Vec<u8>,
-    last: Option<Instant>,
-    packets: usize,
-}
-impl VoicePlayback for &std::cell::RefCell<CollectedAudio> {
-    fn playing(&mut self) -> Result<bool> {
-        Ok(false)
-    }
-    fn play(&mut self, bytes: Vec<u8>) -> Result<()> {
-        let mut audio = self.borrow_mut();
-        if bytes.is_empty() || bytes.len() % 2 != 0 || audio.data.len() + bytes.len() > 480000 {
-            return Err(DEVICE);
-        }
-        audio.data.extend(bytes);
-        audio.last = Some(Instant::now());
-        audio.packets += 1;
-        Ok(())
-    }
-    fn flush(&mut self) -> Result<()> {
-        self.borrow_mut().data.clear();
-        Ok(())
-    }
-}
 fn test_voice_loop(profile: &std::sync::Arc<OrdinaryProfile>, mode: &str, pcm: &[u8]) {
     use std::cell::{Cell, RefCell};
     let started = Instant::now();
@@ -386,6 +310,12 @@ fn ephemeral_voice_caption_is_bounded_and_never_becomes_a_request() {
     c.update_live_caption(Some(&"あ".repeat(245))).unwrap();
     c.update_live_caption(Some("!")).unwrap();
     assert_eq!(c.partial(), format!("{}!", "あ".repeat(239)));
+    c.replace_live_caption("Make it blue").unwrap();
+    c.replace_live_caption("Four").unwrap();
+    c.update_live_caption(Some(".")).unwrap();
+    assert_eq!(c.partial(), "Four.");
+    c.replace_live_caption(&format!("{}🚀", "あ".repeat(280))).unwrap();
+    assert_eq!(c.partial(), format!("{}🚀", "あ".repeat(239)));
     assert!(c.take_agent_turn().is_none() && c.last_request().is_none());
     c.update_live_caption(None).unwrap();
     assert!(c.partial().is_empty() && c.snapshot().1.is_empty());

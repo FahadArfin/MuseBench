@@ -2,6 +2,9 @@
 use super::*;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
+#[path = "ordinary_diff_private_test.rs"]
+mod diff_proof;
+
 const REQUEST: &str = "Outline a small release plan and identify the first task.";
 const SIDE: &str = "Check the welcome screen.\nList any keyboard navigation issues.";
 const PROJECT: &str = "Visual workspace";
@@ -39,6 +42,7 @@ enum Stage {
     Finance,
     SearchResults,
     SeededChat,
+    ReviewSummary,
     Profile,
     Settings,
 }
@@ -107,6 +111,7 @@ fn ready(v: &OrdinaryStartupView, w: &Window, cx: &App, stage: Stage) -> bool {
             && w.viewport_size().width >= px(1000.),
         Stage::Finance => v.section == Section::Finance && !v.finance.is_busy()
             && w.viewport_size().width >= px(1000.),
+        Stage::ReviewSummary => v.fixture_summary_ready(),
         Stage::SeededChat => v.section == Section::Code
             && v.selected.as_ref().is_some_and(|s| s.task_id.is_some())
             && !v.navigation.reviewing_navigation(),
@@ -233,6 +238,14 @@ pub(crate) fn run_connected_hub() {
 }
 
 pub(crate) fn run() {
+    render_workspace(false)
+}
+
+pub(crate) fn run_voice() {
+    render_workspace(true)
+}
+
+fn render_workspace(live_voice: bool) {
     let cwd = std::env::current_dir().unwrap();
     let path = cwd.join("visual-profile");
     assert!(!path.exists());
@@ -255,8 +268,14 @@ pub(crate) fn run() {
         .unwrap()
     };
     let WorkspaceStart::Saved(mut saved) = prepare(intent.profile_request().mode());
-    let seeded = std::env::var_os("MUSEBENCH_VISUAL_CHAT").is_some();
-    if seeded {
+    let seeded = live_voice || std::env::var_os("MUSEBENCH_VISUAL_CHAT").is_some();
+    let diff = !live_voice && std::env::var_os("MUSEBENCH_VISUAL_DIFF").is_some();
+    if diff {
+        drop(saved);
+        diff_proof::seed(&profile, &path);
+        let WorkspaceStart::Saved(reopened) = prepare(OrdinaryProfileMode::Existing);
+        saved = reopened;
+    } else if seeded {
         use musebench_platform::ordinary_profile::{
             OrdinarySavedComposer, OrdinarySavedNavigation as Nav,
         };
@@ -309,9 +328,20 @@ pub(crate) fn run() {
             gpui_kit::open_window(options, cx, move |w, cx| {
                 cx.new(|cx| {
                     let mut view = OrdinaryStartupView::new(saved, w, cx);
-                    // This offline draft fixture must never open a live provider.
+                    // Never open a provider browser in a private window.
                     view.personal_browser.default_chat_pending = false;
                     cx.spawn_in(w, async move |this, cx| {
+                        if live_voice {
+                            wait_when(&this, cx, Stage::SeededChat).await;
+                            OrdinaryStartupView::exercise_voice_composer(&this, cx).await;
+                            this.update_in(cx, |_, w, _| w.remove_window()).unwrap();
+                            return;
+                        }
+                        if diff {
+                            diff_proof::exercise(&this, cx).await;
+                            this.update_in(cx, |_, w, _| w.remove_window()).unwrap();
+                            return;
+                        }
                         if seeded {
                             capture_when(&this, cx, "chat.jpg", Stage::SeededChat).await;
                             if std::env::var_os("MUSEBENCH_VISUAL_SEARCH").is_some() {
@@ -690,6 +720,16 @@ pub(crate) fn run() {
             })
             .unwrap();
         });
+    if live_voice {
+        assert!(profile.voice_keywords().is_err());
+        assert!(cwd.join("voice-verified.json").is_file());
+        return;
+    }
+    if diff {
+        let uncertain = std::env::var("MUSEBENCH_VISUAL_DIFF").as_deref() == Ok("uncertain");
+        assert!(cwd.join(if uncertain { "diff-after.jpg" } else { "diff-restored.jpg" }).is_file());
+        return;
+    }
     if !seeded && std::env::var_os("MUSEBENCH_VISUAL_ROOM").is_some() {
         for name in ["office.jpg","list.jpg","images.jpg","video.jpg","objects.jpg","placement.jpg"] {
             assert!(cwd.join(name).metadata().unwrap().len()>10000,"missing capture {name}");

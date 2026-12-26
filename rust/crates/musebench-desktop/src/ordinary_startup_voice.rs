@@ -14,7 +14,11 @@ include!("ordinary_live_voice.rs");
 include!("ordinary_voice_quick.rs");
 include!("ordinary_prompt_completion.rs");
 include!("ordinary_conversation.rs");
+#[cfg(all(test, feature = "standalone", debug_assertions))]
+include!("ordinary_voice_probe.rs");
 pub(super) struct VoicePane {
+    #[cfg(all(test, feature = "standalone", debug_assertions))]
+    probe_audio: Option<VoiceArc<[u8]>>,
     quick: Option<std::rc::Rc<VoiceStart>>,
     quick_error:Option<&'static str>,
     headset_ok: bool,
@@ -55,6 +59,8 @@ impl VoicePane {
             }
         });
         Self {
+            #[cfg(all(test, feature = "standalone", debug_assertions))]
+            probe_audio: None,
             quick:None,quick_error:None,headset_ok:false,awaiting_headset:None,live: None,call:None,suggestion:None,autocomplete:false,agent_calls:false,
             setup: None,
             setup_notice: String::new(),

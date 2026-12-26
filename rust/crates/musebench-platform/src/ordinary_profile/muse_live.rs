@@ -145,6 +145,7 @@ impl OrdinaryProfile {
 pub struct VoiceFrame {
     pub words: String,
     pub levels: [u8; 28],
+    pub waveform: [[u8; 4]; 28],
     pub frames: u32,
     pub listening: bool,
 }
@@ -154,13 +155,34 @@ pub struct LiveVoice {
     pub paused: AtomicBool,
     pub finish: AtomicBool,
     frame: Mutex<VoiceFrame>,
-    #[cfg(test)]
+    #[cfg(any(test, all(debug_assertions, feature = "private-window-tests")))]
     recording_final: AtomicBool,
 }
 impl LiveVoice {
     pub fn snapshot(&self) -> VoiceFrame {
         self.frame.lock().map(|f| f.clone()).unwrap_or_default()
     }
+}
+
+// Display only amplitude. Neither the meter nor the UI holds PCM buffers.
+fn push_voice_level(pcm: &[u8], history: &mut [[u8; 4]; 28]) -> f64 {
+    // Preserve 20 ms of detail per bar without retaining speech. The
+    // silence detector still sees the RMS of the entire 80 ms frame.
+    let samples = pcm.len() / 2;
+    if samples == 0 { return 0.; }
+    let mut energy = [0.; 4];
+    let mut counts = [0u32; 4];
+    for (i, sample) in pcm.chunks_exact(2).enumerate() {
+        let band = i * 4 / samples;
+        energy[band] += f64::from(i16::from_le_bytes([sample[0], sample[1]])).powi(2);
+        counts[band] += 1;
+    }
+    history.rotate_left(1);
+    history[27] = std::array::from_fn(|i| {
+        let rms = (energy[i] / counts[i].max(1) as f64).sqrt();
+        (rms.sqrt() * 1.4).min(100.) as u8
+    });
+    (energy.iter().sum::<f64>() / samples as f64).sqrt()
 }
 
 #[derive(Default)]
@@ -196,11 +218,7 @@ impl Speech {
         Ok(format!("{} {}", self.done, self.partial).trim().to_owned())
     }
     fn meter(&mut self, pcm: &[u8], frame: &mut VoiceFrame) -> bool {
-        let energy = pcm
-            .chunks_exact(2)
-            .map(|s| f64::from(i16::from_le_bytes([s[0], s[1]])).powi(2))
-            .sum::<f64>();
-        let rms = (energy / (pcm.len() / 2).max(1) as f64).sqrt();
+        let rms = push_voice_level(pcm, &mut frame.waveform);
         frame.levels.rotate_left(1);
         frame.levels[27] = (rms.sqrt() * 1.4).min(100.) as u8;
         frame.frames += 1;
@@ -422,7 +440,7 @@ impl OrdinaryProfile {
         if let Ok((_,turns))=response {
             let words=turns.iter().filter_map(|t|t["text"].as_str()).map(str::trim).filter(|t|!t.is_empty()).collect::<Vec<_>>().join(" ");
             if !words.is_empty() {
-                #[cfg(test)]
+                #[cfg(any(test, all(debug_assertions, feature = "private-window-tests")))]
                 control.recording_final.store(true, Ordering::Release);
                 return Ok(words);
             }

@@ -1,7 +1,7 @@
 // Read-only evidence for installed plugins and a single package selected
 // for review. Neither tree fingerprint grants a capability.
 use super::*;
-use std::ffi::c_void;
+use crate::windows_icu::Collator;
 
 const MAX_ENTRIES: usize = 22_000;
 const MAX_BYTES: u64 = 128 * 1024 * 1024;
@@ -94,51 +94,6 @@ pub(in crate::ordinary_profile::native) fn configuration_digest(value: &Value) -
     let mut hash = Sha256::new();
     canonical(value, &mut hash, 0)?;
     Ok(format!("{:x}", hash.finalize()))
-}
-
-// treeDigest orders siblings by localeCompare. Use the system ICU's default
-// collation and decline ambiguous ties or unavailable collation services.
-type Open = unsafe extern "C" fn(*const std::ffi::c_char, *mut i32) -> *mut c_void;
-type Close = unsafe extern "C" fn(*mut c_void);
-type Key = unsafe extern "C" fn(*const c_void, *const u16, i32, *mut u8, i32) -> i32;
-struct Collator {
-    raw: std::ptr::NonNull<c_void>,
-    close: Close,
-    sort_key: Key,
-}
-impl Drop for Collator {
-    fn drop(&mut self) {
-        // SAFETY: open returned this uniquely owned non-null ICU collator.
-        unsafe { (self.close)(self.raw.as_ptr()) }
-    }
-}
-impl Collator {
-    fn open() -> Result<Self> {
-        let symbol = |name| crate::windows_icu::symbol(name).ok_or(Unsupported);
-        // SAFETY: fixed ICU C signatures from the pinned Windows system DLL.
-        let open: Open = unsafe { std::mem::transmute(symbol(c"ucol_open")?.as_ptr()) };
-        let close: Close = unsafe { std::mem::transmute(symbol(c"ucol_close")?.as_ptr()) };
-        let sort_key: Key = unsafe { std::mem::transmute(symbol(c"ucol_getSortKey")?.as_ptr()) };
-        let mut status = 0;
-        // A null locale selects ICU's default locale.
-        let raw = unsafe { open(std::ptr::null(), &mut status) };
-        let this = Self { raw: std::ptr::NonNull::new(raw).ok_or(Unsupported)?, close, sort_key };
-        if status > 0 { return Err(Unsupported); }
-        Ok(this)
-    }
-
-    fn key(&self, name: &str) -> Result<Vec<u8>> {
-        let units: Vec<_> = name.encode_utf16().collect();
-        let length = i32::try_from(units.len()).map_err(|_| Unsupported)?;
-        let mut key = [0u8; 2048];
-        // SAFETY: UTF-16 input and output buffers remain valid for the whole call;
-        // their lengths fit the ICU signed length parameters.
-        let n = unsafe { (self.sort_key)(self.raw.as_ptr(), units.as_ptr(), length,
-            key.as_mut_ptr(), key.len() as i32) };
-        let bytes = key.get(..usize::try_from(n).map_err(|_| Unsupported)?).ok_or(Unsupported)?;
-        if bytes.last() != Some(&0) { return Err(Unsupported); }
-        Ok(bytes.to_owned())
-    }
 }
 
 fn timely(until: Instant) -> Result<()> {
@@ -338,7 +293,7 @@ impl PluginFolder {
         let mut tree = TreeLease::new(source.last().file.try_clone().map_err(|_| Stale)?)?;
         let mut hash = Sha256::new();
         let mut entries = BTreeMap::new();
-        tree.walk(0, "", &mut hash, &mut entries, &Collator::open()?, 0, until)?;
+        tree.walk(0, "", &mut hash, &mut entries, &Collator::open(None).ok_or(Unsupported)?, 0, until)?;
         // Preserve traversal order in the review. The index is assigned when
         // each file is hashed, while the map orders its keys lexically.
         let mut entries: Vec<_> = entries.into_iter().collect();
@@ -396,7 +351,7 @@ impl PluginInventory {
         tree.skill = Some(SkillInspection { member_allowed, digests: Vec::new() });
         let mut hash = Sha256::new();
         let mut entries = BTreeMap::new();
-        tree.walk(0, "", &mut hash, &mut entries, &Collator::open()?, 0, until)?;
+        tree.walk(0, "", &mut hash, &mut entries, &Collator::open(None).ok_or(Unsupported)?, 0, until)?;
         tree.verify(until)?;
         let inspection = tree.skill.as_ref().ok_or(Stale)?;
         for (name, index) in entries {
@@ -554,7 +509,7 @@ impl PluginInventory {
         let mut trees = BTreeMap::new();
         if !records.is_empty() {
             let cache = self.tree.directory(parent, "cache")?;
-            let collator = Collator::open()?;
+            let collator = Collator::open(None).ok_or(Unsupported)?;
             for (id, record) in records {
                 timely(until)?;
                 if !plugin_part(id) || record.get("id").is_some_and(|v| v.as_str() != Some(id.as_str())) {
@@ -612,7 +567,7 @@ impl TreeLease {
         let mut sorted = Vec::with_capacity(names.len());
         for (name, &directory) in &names {
             timely(until)?;
-            sorted.push((locale.key(name)?, name, directory));
+            sorted.push((locale.key(name).ok_or(Unsupported)?, name, directory));
         }
         sorted.sort_by(|a, b| a.0.cmp(&b.0));
         if sorted.windows(2).any(|rows| rows[0].0 == rows[1].0) { return Err(Unsupported); }

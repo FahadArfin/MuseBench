@@ -218,7 +218,7 @@ pub use native::closed_code_composer::{PrimaryQueueReview, PrimaryQueueTurnRevie
 #[cfg(windows)]
 pub use native::closed_code_composer::{OrdinarySavedSchedules, SavedScheduleRow, SavedScheduleChange, SavedScheduleHistory,SavedScheduleOccurrence,SavedScheduleRuntime,SavedScheduleStatus};
 #[cfg(windows)]
-pub use native::closed_code_composer::{ProjectApp, SavedProjectLauncher, SavedProjectActions, SavedActionDefinition, ProjectActionInput, ProjectActionCommands};
+pub use native::closed_code_composer::{PreparedCodeFile, ProjectApp, SavedProjectLauncher, SavedProjectActions, SavedActionDefinition, ProjectActionInput, ProjectActionCommands};
 #[cfg(windows)]
 pub use native::closed_code_composer::{ChatImageCatalog, SavedChatImage, SavedChatImages};
 #[cfg(windows)]

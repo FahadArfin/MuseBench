@@ -3,6 +3,8 @@ use gpui_kit::component::input::{Input, InputState};
 use musebench_platform::ordinary_profile::LiveVoice;
 use std::sync::{Arc as VoiceArc, atomic::Ordering as Order};
 
+include!("ordinary_voice_surface.rs");
+
 fn voice_switch(id:&'static str,label:&'static str,on:bool,cx:&App)->Button{
     let rail=div().w(px(36.)).h(px(20.)).rounded_full().p(px(2.)).flex().items_center()
         .bg(if on {cx.theme().primary} else {cx.theme().border});
@@ -77,6 +79,29 @@ struct VoiceDraft {
     control: VoiceArc<LiveVoice>,
     result: Option<Result<String, &'static str>>,
     warning: &'static str,
+}
+#[derive(Debug, PartialEq)]
+enum TranscriptPlacement {
+    Applied,
+    Changed,
+    Review,
+}
+impl VoiceDraft {
+    fn revise(&mut self, words: &str, w: &mut Window, cx: &mut App) -> TranscriptPlacement {
+        let Some(patch) = &mut self.patch else { return TranscriptPlacement::Review };
+        if patch.apply(&self.input, Some(words), w, cx) {
+            return TranscriptPlacement::Applied;
+        }
+        // An overlong update may follow a shorter preview that did fit.
+        // Recover the original selection first, then offer the complete
+        // transcript separately. An edit made by the user always wins.
+        if !patch.apply(&self.input, None, w, cx) {
+            return TranscriptPlacement::Changed;
+        }
+        self.patch = None;
+        self.warning = "Shorten the draft before inserting.";
+        TranscriptPlacement::Review
+    }
 }
 impl Drop for VoiceDraft {
     fn drop(&mut self) {
@@ -267,9 +292,23 @@ impl OrdinaryStartupView {
 
     pub(in crate::ordinary_startup_view) fn dismiss_live_voice(
         &mut self,
+        w: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.composer.voice.live.take().is_none() {
+        if let Some(mut draft) = self.composer.voice.live.take() {
+            // A hidden editor can still own the preview. Never patch a
+            // rebound composer or overwrite a manual edit or selection.
+            let saved = draft.input == self.composer.input && self.composer.preview_ready(&draft.owner);
+            #[cfg(feature = "standalone")]
+            let connected = draft.owner == self.selected && self.owns_connected_input(&draft.input);
+            #[cfg(not(feature = "standalone"))]
+            let connected = false;
+            if saved || connected {
+                if let Some(patch) = draft.patch.as_mut() {
+                    patch.apply(&draft.input, None, w, cx);
+                }
+            }
+        } else if self.composer.voice.quick.take().is_none() {
             return false;
         }
         cx.notify();
@@ -294,7 +333,7 @@ impl OrdinaryStartupView {
         (self.composer_available() && !self.composer.files.reviewing_paste())
             .then(|| (self.composer.input.clone(), 0))
     }
-    pub(in crate::ordinary_startup_view) fn reconcile_live_voice(&mut self) {
+    pub(in crate::ordinary_startup_view) fn reconcile_live_voice(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.section != Section::Appearance || self.selected_settings_category() != Some("voice")
         {
             self.composer.voice.setup = None;
@@ -309,7 +348,7 @@ impl OrdinaryStartupView {
         if self.composer.voice.live.as_ref().is_some_and(|v| {
             v.owner != self.selected || self.voice_target() != Some((v.input.clone(), v.revision))
         }) {
-            self.composer.voice.live = None;
+            self.dismiss_live_voice(w, cx);
         }
     }
     pub(in crate::ordinary_startup_view) fn live_voice_shortcut(
@@ -318,7 +357,7 @@ impl OrdinaryStartupView {
         cx: &mut Context<Self>,
     ) -> bool {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        self.reconcile_live_voice();
+        self.reconcile_live_voice(w, cx);
         if self.composer.voice.call.is_some(){return false;}
         let Some((input, revision)) = self.voice_target() else {
             return false;
@@ -353,22 +392,31 @@ impl OrdinaryStartupView {
         });
         let worker = token.clone();
         let profile = self.saved.profile.clone();
-        let work = cx
-            .background_executor()
-            .spawn(async move { profile.stream_voice(hwnd, &worker) });
+        #[cfg(all(test, feature = "standalone", debug_assertions))]
+        let probe = self.composer.voice.probe_audio.clone();
+        let work = cx.background_executor().spawn(async move {
+            #[cfg(all(test, feature = "standalone", debug_assertions))]
+            if let Some(wav) = probe {
+                return profile.private_dictate_wav(&worker, &wav);
+            }
+            profile.stream_voice(hwnd, &worker)
+        });
         let ticker = token.clone();
         cx.spawn_in(w, async move |this, cx| {
+            let mut reveal = VoiceReveal::default();
             loop {
                 cx.background_executor()
-                    .timer(std::time::Duration::from_millis(80))
+                    .timer(std::time::Duration::from_millis(50))
                     .await;
                 if !this
                     .update_in(cx, |s, w, cx| {
-                        s.reconcile_live_voice();
+                        s.reconcile_live_voice(w, cx);
                         if let Some(v)=s.composer.voice.live.as_mut().filter(|v|VoiceArc::ptr_eq(&v.control,&ticker)&&v.result.is_none()) {
-                            if let Some(patch)=v.patch.as_mut() {
+                            if v.patch.is_some() {
                                 let words=ticker.snapshot().words;
-                                if !words.is_empty() && !patch.apply(&v.input,Some(&words),w,cx) {
+                                if !words.trim().is_empty()
+                                    && reveal.advance(&words, !cx.theme().motion.duration_normal.is_zero())
+                                    && v.revise(&reveal.visible, w, cx) == TranscriptPlacement::Changed {
                                     s.composer.voice.live=None;
                                     cx.notify();
                                     return false;
@@ -390,7 +438,7 @@ impl OrdinaryStartupView {
         cx.spawn_in(w, async move |this, cx| {
             let result = work.await;
             let _ = this.update_in(cx, |s, w, cx| {
-                s.reconcile_live_voice();
+                s.reconcile_live_voice(w, cx);
                 if let Some(v) = s
                     .composer
                     .voice
@@ -398,14 +446,21 @@ impl OrdinaryStartupView {
                     .as_mut()
                     .filter(|v| VoiceArc::ptr_eq(&v.control, &token))
                 {
-                    if let Some(patch)=v.patch.as_mut() {
-                        if let Ok(words)=&result {
-                            if patch.apply(&v.input,Some(words),w,cx) {v.input.read(cx).focus_handle(cx).focus(w,cx);}
-                            s.composer.voice.live=None;
+                    if let Ok(words) = &result {
+                        let placement = v.revise(words, w, cx);
+                        if placement != TranscriptPlacement::Review {
+                            if placement == TranscriptPlacement::Applied {
+                                v.input.read(cx).focus_handle(cx).focus(w, cx);
+                            }
+                            s.composer.voice.live = None;
                             cx.notify();
                             return;
                         }
-                        patch.apply(&v.input,None,w,cx);
+                    } else {
+                        if let Some(patch) = &mut v.patch {
+                            patch.apply(&v.input, None, w, cx);
+                        }
+                        v.warning = "";
                     }
                     v.result = Some(result);
                     cx.notify();
@@ -422,6 +477,9 @@ impl OrdinaryStartupView {
         locked: bool,
         cx: &mut Context<Self>,
     ) -> Option<Button> {
+        if !self.session_browser_open() {
+            if let Some(mic) = self.active_mic(input, cx) { return Some(mic); }
+        }
         if self.composer.voice.call.is_some() || self.composer.voice.live.is_some()
             || !self.voice_target().is_some_and(|(i, _)| i == *input)
         {
@@ -465,6 +523,27 @@ impl OrdinaryStartupView {
         let paused = token.paused.load(Order::Acquire);
         let finished = token.finish.load(Order::Acquire);
         let secs = frame.frames * 80 / 1000;
+        if v.result.is_none() && !self.session_browser_open() {
+            let pause = token.clone();
+            let label = if finished { "Finishing dictation" } else if paused { "Resume dictation" }
+                else if !frame.listening { "Connecting to Muse" } else { "Pause dictation" };
+            let estimate = frame.frames as f64 * 0.08 * 0.36 / 3600.;
+            let toggle = Button::new("voice.pause").ghost().rounded_full().compact()
+                .label(format!("{}:{:02}", secs/60, secs%60))
+                .icon(if finished { ShellIcon::Check } else if paused { ShellIcon::Play } else { ShellIcon::Pause })
+                .accessibility_label(label)
+                .tooltip(format!("{label} · Preview and recording ≈ ${estimate:.4}"))
+                .selected(paused)
+                .on_activate(finished || (!frame.listening && !paused), cx.listener(move |_, _, _, cx| {
+                    pause.paused.store(!paused, Order::Release);
+                    cx.notify();
+                }));
+            return Some(div().w_full().min_w_0().flex().flex_col().gap_1()
+                .child(div().w_full().min_w_0().flex().items_center().gap_2()
+                    .child(toggle).child(voice_waveform(frame.waveform, paused, cx)))
+                .when(!v.warning.is_empty(), |row|row.child(div().text_sm().child(v.warning)))
+                .into_any_element());
+        }
         let status = match &v.result {
             Some(Ok(_)) => "Review dictation",
             Some(Err(_)) => "Muse Voice",
@@ -473,7 +552,6 @@ impl OrdinaryStartupView {
             None if frame.listening => "Listening",
             None => "Connecting…",
         };
-        let accent = cx.theme().primary;
         let mut row = div()
             .flex()
             .items_center()
@@ -490,26 +568,14 @@ impl OrdinaryStartupView {
             let pause = token.clone();
             let stop = token.clone();
             row = row
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(2.))
-                        .h(px(26.))
-                        .opacity(if paused { 0.4 } else { 1. })
-                        .children(frame.levels.into_iter().map(|n| {
-                            div()
-                                .rounded_full()
-                                .w(px(3.))
-                                .h(px(3. + n as f32 * 0.22))
-                                .bg(accent)
-                        })),
-                )
+                .child(voice_waveform(frame.waveform, paused, cx))
                 .child(div().flex_1())
                 .child(
                     Button::new("voice.pause")
-                        .ghost()
-                        .label(if paused { "Resume" } else { "Pause" })
+                        .ghost().rounded_full()
+                        .icon(if paused { ShellIcon::Play } else { ShellIcon::Pause })
+                        .accessibility_label(if paused { "Resume dictation" } else { "Pause dictation" })
+                        .tooltip(if paused { "Resume dictation" } else { "Pause dictation" })
                         .on_activate(
                             finished || (!frame.listening && !paused),
                             cx.listener(move |_, _, _, cx| {
@@ -520,8 +586,10 @@ impl OrdinaryStartupView {
                 )
                 .child(
                     Button::new("voice.finish")
-                        .primary()
-                        .label("Stop")
+                        .primary().rounded_full()
+                        .icon(ShellIcon::Check)
+                        .accessibility_label("Finish dictation and keep draft")
+                        .tooltip("Finish dictation · Alt+V")
                         .on_activate(
                             finished,
                             cx.listener(move |_, _, _, cx| {
@@ -532,14 +600,26 @@ impl OrdinaryStartupView {
                 );
         } else if let Some(Ok(words)) = &v.result {
             let insert = token.clone();
+            let copy = token.clone();
             row = row.child(div().flex_1()).child(
+                Button::new("voice.copy").ghost().rounded_full().icon(ShellIcon::Copy)
+                    .tooltip("Copy dictation").accessibility_label("Copy dictation")
+                    .on_activate(false, cx.listener(move |s, _, _, cx| {
+                        let Some(v) = s.composer.voice.live.as_ref().filter(|draft|
+                            VoiceArc::ptr_eq(&draft.control, &copy) && draft.owner == s.selected
+                        ) else { return; };
+                        if let Some(Ok(words)) = &v.result {
+                            cx.write_to_clipboard(ClipboardItem::new_string(words.clone()));
+                        }
+                    })),
+            ).child(
                 Button::new("voice.insert")
                     .primary()
                     .label("Insert")
                     .on_activate(
                         words.trim().is_empty(),
                         cx.listener(move |s, _, w, cx| {
-                            s.reconcile_live_voice();
+                            s.reconcile_live_voice(w, cx);
                             let max = if s.session_browser_open() {
                                 4000
                             } else {
@@ -583,12 +663,10 @@ impl OrdinaryStartupView {
         let discard = token.clone();
         row = row.child(
             Button::new("voice.discard")
-                .ghost()
-                .label(if v.result.is_some() {
-                    "Dismiss"
-                } else {
-                    "Cancel"
-                })
+                .ghost().rounded_full()
+                .icon(ShellIcon::X)
+                .accessibility_label(if v.result.is_some() { "Dismiss" } else { "Cancel dictation" })
+                .tooltip(if v.result.is_some() { "Dismiss" } else { "Cancel dictation" })
                 .on_activate(
                     false,
                     cx.listener(move |s, _, w, cx| {
@@ -598,10 +676,7 @@ impl OrdinaryStartupView {
                             .as_ref()
                             .is_some_and(|v| VoiceArc::ptr_eq(&v.control, &discard))
                         {
-                            if let Some(v)=s.composer.voice.live.take().as_mut(){
-                                if let Some(patch)=v.patch.as_mut(){patch.apply(&v.input,None,w,cx);}
-                            }
-                            cx.notify();
+                            s.dismiss_live_voice(w, cx);
                         }
                     }),
                 ),

@@ -571,6 +571,7 @@ impl OrdinaryStartupView {
                             this.auto_preview.observe(page.messages.iter().rev().find(|m|m.role=="assistant"));
                         }
                         this.apply_saved_history(page,older,newer,restore);
+                        if observe_tail { this.refresh_visible_summary(cx); }
                         this.notices.history_loaded(this.selected.as_ref());
                         this.status=if resume_lost {
                             "The previous reading position changed or is unavailable. Showing the current saved messages."

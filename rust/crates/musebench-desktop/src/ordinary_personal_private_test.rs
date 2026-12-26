@@ -63,6 +63,15 @@ fn private_workspace_visuals() {
 
 #[cfg(debug_assertions)]
 #[::core::prelude::v1::test]
+#[ignore = "uses separate paid Meta API credits with synthetic WAVs on an isolated Windows desktop"]
+fn private_muse_voice_composer() {
+    verify_private_desktop();
+    assert_eq!(std::env::var("MB_TEST_FEATURES").as_deref(), Ok("live-composer"));
+    crate::ordinary_startup_view::workspace_visuals::run_voice();
+}
+
+#[cfg(debug_assertions)]
+#[::core::prelude::v1::test]
 #[ignore = "runs the project hub with an inert MSP peer on a private Windows desktop"]
 fn private_connected_project_hub() {
     verify_private_desktop();

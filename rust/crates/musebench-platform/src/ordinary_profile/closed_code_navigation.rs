@@ -724,7 +724,13 @@ impl OrdinarySavedNavigation {
                 to["reviewContract"]["parentTaskId"]==from["task"]["id"] && !from["task"]["id"].is_null());
         // Work sources may have been attached since the task's original snapshot.
         // Its selection owns the private writer that publishes their content hashes.
-        let capture_source_objects = related || target_link.is_some() || prior_link.is_some() || roots.work_controller.is_some();
+        // Creating a local chat records a baseline for the selected project.
+        // New files in an existing Git checkout may not have objects yet.
+        // Selecting a chat and previewing a turn stay read-only.
+        let new_baseline = matches!(op,Operation::Create(..)) && companion.is_none()
+            && held.is_empty() && folder.is_none();
+        let capture_source_objects = new_baseline || related || target_link.is_some()
+            || prior_link.is_some() || roots.work_controller.is_some();
         let saved_source;
         let src = if let Some((source, _)) = folder {
             source

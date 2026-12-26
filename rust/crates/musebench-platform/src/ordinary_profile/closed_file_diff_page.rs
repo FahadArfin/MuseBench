@@ -104,10 +104,14 @@ impl super::reports::OrdinarySavedReports {
         let (prefix, suffix) = left.common_ends(&right);
         let mut trace = Vec::new();
         let (added, removed, approximate) = compare(&left, &right, prefix, suffix, Some(&mut trace));
-        let crlf = |text: &str| text.contains("\r\n");
+        // Show line-ending markers only if both styles actually occur.
+        // Uniform CRLF is the default for many Windows checkouts.
+        let mixed_endings = (before.contains("\r\n") || after.contains("\r\n"))
+            && [before, after].iter().any(|text|text.split_inclusive('\n')
+                .any(|line|line.ends_with('\n') && !line.ends_with("\r\n")));
         let mut body = DisplayPage {
             requested: page, rows: 0, text: String::new(), full,
-            annotate_crlf: crlf(before) || crlf(after),
+            annotate_crlf: mixed_endings,
         };
         if added == 0 && removed == 0 && !full {
             body.row("The captured text is identical.");
@@ -153,6 +157,16 @@ impl super::reports::OrdinarySavedReports {
 #[cfg(test)]
 mod diff_ending_tests {
     use super::super::reports::OrdinarySavedReports;
+
+    #[::core::prelude::v1::test]
+    fn uniform_windows_endings_do_not_obscure_the_review() {
+        let mut starts=Vec::new();
+        let (text,_,counts)=OrdinarySavedReports::diff_page_with_hunks("a\r\nb\r\n","a\r\nc\r\n",0,false,&mut starts);
+        assert!(!text.contains("⟨CRLF⟩"));
+        assert_eq!(counts.map(|(a,d,_,_)|(a,d)),Some((1,1)));
+        let (text,_,_)=OrdinarySavedReports::diff_page_with_hunks("a\r\nb\n","a\r\nc\r\n",0,false,&mut starts);
+        assert!(text.contains("⟨CRLF⟩") && text.contains("⟨LF⟩"));
+    }
 
     #[::core::prelude::v1::test]
     fn line_endings_and_missing_final_newline_are_visible_and_counted() {

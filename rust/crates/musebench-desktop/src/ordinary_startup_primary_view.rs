@@ -13,6 +13,9 @@ fn sent_followup_keeps_newer_text_and_unconfirmed_delivery() {
 }
 
 impl OrdinaryStartupView {
+    pub(in crate::ordinary_startup_view) fn owns_connected_input(&self, field: &Entity<TextareaState>) -> bool {
+        self.local_cli.live.primary.editor.as_ref().is_some_and(|editor| editor.input == *field)
+    }
     pub(in crate::ordinary_startup_view) fn connected_voice_target(&self)->Option<Entity<TextareaState>> {
         if !self.active_message_editor() || self.local_cli.live.owners.as_ref()?.owned_turn.is_some(){return None;}
         Some(self.local_cli.live.primary.editor.as_ref()?.input.clone())
@@ -33,6 +36,9 @@ impl OrdinaryStartupView {
     fn primary_draft_key(
         &mut self, field: &Entity<TextareaState>, key: &Keystroke, w: &mut Window, cx: &mut Context<Self>,
     ) -> bool {
+        if self.voice_in_progress() && (submit_key(self, key) || queue_key(key)) {
+            return true;
+        }
         if crate::ordinary_startup_view::composer::input::last_queue_key(key, field.read(cx).selected_range()) {
             return self.edit_last_connected_prompt(field, w, cx);
         }
@@ -156,21 +162,22 @@ impl OrdinaryStartupView {
             return out;
         };
         let value = e.input.read(cx).value().to_string();
-        let locked = disabled || e.keys.pending();
+        let locked = disabled || e.keys.pending() || self.voice_in_progress();
         let input = e.input.clone();
         out=self.primary_attachment_controls(out,locked,cx);
         out=self.primary_file_controls(out,locked,cx);
         out = out
             .child(
-                e.keys.container().relative().child(Textarea::new(&e.input)
+                self.voice_editor(&e.input, e.keys.container().relative().child(Textarea::new(&e.input)
                     .accessibility_id("ordinary.primary.input")
                     .aria_label("Connected chat message")
-                    .readonly(disabled).disabled(self.closing)).children(self.prompt_hint(&e.input,cx)),
+                    .readonly(disabled).disabled(self.closing)).children(self.prompt_hint(&e.input,cx)), cx),
             )
             .children(self.live_voice_panel(&e.input,cx))
             .child({
                 let mut controls=div().flex().justify_end().items_center().gap_1()
-                    .children(self.live_mic(&e.input,locked,cx));
+                    .children(self.live_mic(&e.input,locked,cx))
+                    .children(self.cancel_dictation_button(&e.input,cx));
                 if value.trim().is_empty(){
                     controls=controls.children(self.conversation_button(&e.input,locked,cx)
                         .map(|b|Self::composer_transition(b,false,cx)));

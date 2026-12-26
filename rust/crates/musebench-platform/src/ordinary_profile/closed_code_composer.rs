@@ -424,7 +424,7 @@ include!("closed_immutable_blobs.rs");
 mod draft_files { include!("closed_draft_files.rs"); }
 pub use draft_files::{DraftFilePage, DraftFileRow};
 #[path="project_apps.rs"] mod project_apps;
-pub use project_apps::{ProjectApp, SavedProjectLauncher};
+pub use project_apps::{PreparedCodeFile, ProjectApp, SavedProjectLauncher};
 #[path="closed_project_actions.rs"] mod project_actions;
 pub use project_actions::{SavedProjectActions, SavedActionDefinition, ProjectActionInput, ProjectActionCommands};
 #[path="closed_project_documents.rs"] mod project_documents;

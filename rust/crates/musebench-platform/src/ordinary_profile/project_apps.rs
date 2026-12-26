@@ -144,6 +144,60 @@ fn checked(path: &Path) -> Option<Vec<File>> {
     held.push(file);
     Some(held)
 }
+#[path="project_review_editor.rs"]
+mod review_editor;
+pub use review_editor::PreparedCodeFile;
+
+fn code_programs() -> impl Iterator<Item=PathBuf> {
+    [
+        known_folder(&FOLDERID_ProgramFiles).ok().map(|base| base.join(r"Microsoft VS Code\Code.exe")),
+        known_folder(&FOLDERID_LocalAppData).ok().map(|base| base.join(r"Programs\Microsoft VS Code\Code.exe")),
+    ].into_iter().flatten()
+}
+
+fn app_command(program: &Path) -> Option<Command> {
+    let mut command = Command::new(program);
+    let base = program.parent()?;
+    command
+        .current_dir(base)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    command.env_clear();
+    for key in [
+        "SystemRoot",
+        "SystemDrive",
+        "windir",
+        "ComSpec",
+        "PATH",
+        "PATHEXT",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "USERNAME",
+        "USERDOMAIN",
+        "COMPUTERNAME",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "ProgramData",
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramW6432",
+        "CommonProgramFiles",
+        "CommonProgramFiles(x86)",
+        "PUBLIC",
+        "OS",
+        "PROCESSOR_ARCHITECTURE",
+    ] {
+        if let Some(v) = std::env::var_os(key) {
+            command.env(key, v);
+        }
+    }
+    Some(command)
+}
+
 impl SavedProjectLauncher {
     pub fn installed_project_apps(&self, deadline: Instant) -> Vec<ProjectApp> {
         let mut apps = Vec::<ProjectApp>::new();
@@ -176,8 +230,8 @@ impl SavedProjectLauncher {
             add(App::Wsl, win.join(r"System32\wsl.exe"));
         }
         if let Some(studio)=registry::studio(){add(App::Studio,studio);}
+        for program in code_programs() { add(App::Code, program); }
         if let Ok(base) = known_folder(&FOLDERID_ProgramFiles) {
-            add(App::Code, base.join(r"Microsoft VS Code\Code.exe"));
             add(App::Bash, base.join(r"Git\git-bash.exe"));
             for year in ["18", "2022"] {
                 for edition in ["Enterprise", "Professional", "Community", "Preview"] {
@@ -192,7 +246,6 @@ impl SavedProjectLauncher {
             }
         }
         if let Ok(base) = known_folder(&FOLDERID_LocalAppData) {
-            add(App::Code, base.join(r"Programs\Microsoft VS Code\Code.exe"));
             add(App::Bash, base.join(r"Programs\Git\git-bash.exe"));
         }
         apps
@@ -208,47 +261,7 @@ impl SavedProjectLauncher {
         {
             return false;
         }
-        let mut command = Command::new(&app.program);
-        let Some(base) = app.program.parent() else {
-            return false;
-        };
-        command
-            .current_dir(base)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        command.env_clear();
-        for key in [
-            "SystemRoot",
-            "SystemDrive",
-            "windir",
-            "ComSpec",
-            "PATH",
-            "PATHEXT",
-            "TEMP",
-            "TMP",
-            "USERPROFILE",
-            "HOMEDRIVE",
-            "HOMEPATH",
-            "USERNAME",
-            "USERDOMAIN",
-            "COMPUTERNAME",
-            "APPDATA",
-            "LOCALAPPDATA",
-            "ProgramData",
-            "ProgramFiles",
-            "ProgramFiles(x86)",
-            "ProgramW6432",
-            "CommonProgramFiles",
-            "CommonProgramFiles(x86)",
-            "PUBLIC",
-            "OS",
-            "PROCESSOR_ARCHITECTURE",
-        ] {
-            if let Some(v) = std::env::var_os(key) {
-                command.env(key, v);
-            }
-        }
+        let Some(mut command) = app_command(&app.program) else { return false };
         match app.app {
             App::Explorer | App::Code => {
                 command.arg(&self.root);

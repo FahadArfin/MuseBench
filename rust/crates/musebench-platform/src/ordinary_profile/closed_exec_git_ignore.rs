@@ -248,6 +248,23 @@ fn matches_rule(pattern: &str, path: &str) -> bool {
 mod tests {
     use super::*;
     #[::core::prelude::v1::test]
+    fn report_unknown_excludes_do_not_grant_source_access() {
+        let mut inv = Inventory::default();
+        inv.git = true;
+        inv.tracked.insert("src/old.rs".into());
+        inv.parents.insert("src".into());
+        inv.rules(b"!/src/\n!/src/added.rs\n*.private\n").unwrap();
+        assert_eq!(inv.inclusion("src/old.rs", false).unwrap(), Some(true));
+        assert_eq!(inv.inclusion("src/added.rs", false).unwrap(), Some(true));
+        assert_eq!(inv.inclusion("src/key.private", false).unwrap(), Some(false));
+        assert_eq!(inv.inclusion("src/unknown.rs", false).unwrap(), None);
+        assert!(inv.include("src/unknown.rs", false).is_err());
+        assert!(inv.inclusion("src/old.rs", true).is_err());
+        assert!(inv.inclusion("src", false).is_err());
+        assert!(inv.inclusion("src/α.rs", false).is_err());
+    }
+
+    #[::core::prelude::v1::test]
     fn ignore_trailing_spaces_preserve_quoted_suffixes() {
         let mut inventory = Inventory::default();
         inventory.rules(b"  \n*.log   \n!keep.log  \n").unwrap();

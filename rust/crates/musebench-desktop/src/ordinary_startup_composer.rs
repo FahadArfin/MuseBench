@@ -754,6 +754,7 @@ impl OrdinaryStartupView {
         if self.import_review.busy() || self.imports.busy() || self.chat_library.deleting() { self.status="Finish the chat library operation before closing this window.".into(); cx.notify(); return false; }
         if self.finance.modal_active(){self.status="Finish the file selection before closing this window.".into();cx.notify();return false;}
         if self.document_viewer.is_some(){self.close_document(window,cx);}
+        self.dismiss_live_voice(window, cx);
         let speech_stopping=self.composer.voice.stop();
         let personal_closed=self.personal_browser.close(cx);
         if let Some(sites)=self.sites.as_mut().filter(|s|s.preview.active()){
@@ -857,6 +858,7 @@ impl OrdinaryStartupView {
             self.status="Waiting for the Personal browser to finish closing.".into();cx.notify();return false;
         }
         if !self.schedule_runtime_allows_close(window,cx) { return false; }
+        self.dismiss_live_voice(window, cx);
         if self.composer.voice.stop() {
             self.section=Section::Code; self.status="Stopping dictation before closing.".into(); cx.notify(); return false;
         }
@@ -1014,7 +1016,7 @@ impl OrdinaryStartupView {
         true
     }
     fn primary_composer_action(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.composer.files.reviewing_paste() { return false; }
+        if self.voice_in_progress() || self.composer.files.reviewing_paste() { return false; }
         if !self.composer_available() || self.composer.composing(window, cx) { return false; }
         if self.submit_command(window, cx) { return true; }
         let Some(owner) = self.composer.owner.as_ref().map(|o| o.view()) else { return false; };
@@ -1157,6 +1159,11 @@ impl OrdinaryStartupView {
                 || input::queue_key(key))
         {
             return false;
+        }
+        // A preview may change until recognition finishes. Never queue or
+        // dispatch that temporary value through a submit shortcut.
+        if self.voice_in_progress() && (input::submit_key(self, key) || input::queue_key(key)) {
+            return true;
         }
         if self.composer.files.reviewing_paste() && key.key == "enter" && !key.modifiers.shift {
             return true;
@@ -1435,7 +1442,7 @@ impl OrdinaryStartupView {
             .aria_label("Draft")
             .readonly(!editable || editing_busy)
             .disabled((editing_busy && !retaining) || self.composer.close_review);
-        let show_commands = editable && !self.composer.close_review && !editing_busy && !composing;
+        let show_commands = editable && !self.composer.close_review && !editing_busy && !composing && !self.voice_in_progress();
         let mut editor = self.composer.keys.container().relative().child(field).children(self.prompt_hint(&self.composer.input,cx));
         #[cfg(feature = "standalone")]
         {
@@ -1465,7 +1472,8 @@ impl OrdinaryStartupView {
         }
         #[cfg(feature = "standalone")]
         {
-            let offered = editable && !busy && !dirty && !composing
+            editor = self.voice_editor(&self.composer.input, editor, cx);
+            let offered = editable && !busy && !dirty && !composing && !self.voice_in_progress()
                 && !self.composer.close_review && self.composer_available();
             panel = panel.child(self.dropped_images_target(editor, offered, cx));
         }
@@ -1614,7 +1622,8 @@ impl OrdinaryStartupView {
         {
             self.chat_control_row(toolbar, locked || editing_busy, cx)
         } else { toolbar.child(div().flex_1()) };
-        actions=actions.children(self.live_mic(&self.composer.input,locked||editing_busy,cx));
+        actions=actions.children(self.live_mic(&self.composer.input,locked||editing_busy,cx))
+            .children(self.cancel_dictation_button(&self.composer.input,cx));
         let blank=musebench_core::composer_prediction::blank(&value);
         if blank && !has_command {
             actions=actions.children(self.conversation_button(&self.composer.input,locked||editing_busy,cx)
@@ -1625,7 +1634,7 @@ impl OrdinaryStartupView {
             return panel.child(actions).child(scroll_details(details));
         }
         if has_command {
-            if !self.composer.commands.waiting() && !self.composer.skills.open() {
+            if !self.voice_in_progress() && !self.composer.commands.waiting() && !self.composer.skills.open() {
                 actions = actions.child(Button::new("ordinary.draft.command").primary().icon(ShellIcon::Terminal)
                     .label("Use slash command")
                     .on_activate(locked || editing_busy, cx.listener(|v, _, w, cx| {

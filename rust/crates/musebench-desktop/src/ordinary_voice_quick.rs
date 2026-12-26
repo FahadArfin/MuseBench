@@ -409,7 +409,57 @@ impl OrdinaryStartupView {
     ) {
         let (input, revision) = self.voice_target().expect("seeded composer");
         match stage {
-            0 => input.update(cx, |i, cx| i.set_value("", w, cx)),
+            0 => {
+                // Exercise both cancellation cases in the real native editor
+                // without touching the microphone, a credential or the API.
+                for (manual_edit, hidden) in [(false, false), (true, false), (false, true), (true, true)] {
+                    input.update(cx, |i, cx| {
+                        i.set_value("Keep this", w, cx);
+                        i.set_selected_range(5..9, cx);
+                    });
+                    let mut patch = DictatedRange {
+                        original: "Keep this".into(),
+                        expected: "Keep this".into(),
+                        range: 5..9,
+                        caret: 5..9,
+                    };
+                    assert!(patch.apply(&input, Some("that"), w, cx));
+                    let control = VoiceArc::<LiveVoice>::default();
+                    self.composer.voice.live = Some(VoiceDraft {
+                        patch: Some(patch),
+                        input: input.clone(),
+                        revision,
+                        owner: self.selected.clone(),
+                        control: control.clone(),
+                        result: None,
+                        warning: "",
+                    });
+                    for chord in ["ctrl-enter", "alt-enter"] {
+                        assert!(self.composer_shortcut(&Keystroke::parse(chord).unwrap(), w, cx));
+                        assert!(!self.busy() && self.voice_in_progress());
+                    }
+                    assert!(!self.primary_composer_action(w, cx));
+                    if manual_edit {
+                        input.update(cx, |i, cx| i.set_value("My edit", w, cx));
+                    }
+                    if hidden {
+                        self.composer.close_review = true;
+                        self.reconcile_live_voice(w, cx);
+                        self.composer.close_review = false;
+                    } else {
+                        assert!(self.dismiss_live_voice(w, cx));
+                    }
+                    assert!(control.cancel.load(Order::Acquire));
+                    assert!(!self.voice_in_progress());
+                    if manual_edit {
+                        assert_eq!(input.read(cx).value(), "My edit");
+                    } else {
+                        assert_eq!(input.read(cx).value(), "Keep this");
+                        assert_eq!(input.read(cx).selected_range(), 5..9);
+                    }
+                }
+                input.update(cx, |i, cx| i.set_value("", w, cx))
+            }
             1 | 2 => {
                 let call = (stage == 2).then_some(false);
                 assert!(self.voice_setup_needed(&input, revision, call, cx));
@@ -419,7 +469,8 @@ impl OrdinaryStartupView {
                 assert!(self.section == Section::Code && !self.voice_in_progress());
             }
             3 => {
-                self.composer.voice.quick = None;
+                assert!(self.dismiss_live_voice(w, cx));
+                assert!(self.composer.voice.quick.is_none());
                 self.composer.access_picker = Some(self.composer.selection_scope.clone());
             }
             4 => {

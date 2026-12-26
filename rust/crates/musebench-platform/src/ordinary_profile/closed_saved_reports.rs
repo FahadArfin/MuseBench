@@ -58,6 +58,7 @@ pub enum SavedReportPage {
     Files {
         revision: String,
         items: Vec<SavedReportFile>,
+        scope_note: Option<&'static str>,
         pages: usize,
         status: String,
     },
@@ -130,19 +131,36 @@ fn file_item(saved: &Value, row: &Value) -> Result<SavedReportFile> {
     }
     let binary = row["binary"] == true || details.is_some_and(|d| d["binary"] == true)
         || ["beforeFiles", "afterFiles"].into_iter().any(|key| saved[key][path]["binary"] == true);
-    let counts = details.filter(|_| !binary).and_then(|v| v["additions"].as_u64().zip(v["deletions"].as_u64()));
+    // Legacy snapshots record two zeros when the inline text was omitted.
+    // They are placeholders, not the file's actual diff statistics.
+    let counts = details.filter(|v| !binary && v["omitted"] != true)
+        .and_then(|v| v["additions"].as_u64().zip(v["deletions"].as_u64()));
     Ok(SavedReportFile {
         path: path.into(),
         status: status.into(),
         counts,
         approximate: details.is_some_and(|v| v["approximate"] == true),
         binary,
-        review_token: details.and_then(run_file_token),
+        review_token: details.filter(|_| saved["nativeSkippedUntracked"] != true).and_then(run_file_token),
         review_block: None,
         reviewed: false,
         feedback_lines: None,
     })
 }
+// Establish the historical mark before suppressing write-only controls.
+// A stale selected file takes precedence over an unrelated Git blocker.
+fn apply_review_check(item: &mut SavedReportFile, current: Option<bool>, unverified_sibling: bool) {
+    item.review_block = match current {
+        Some(true) if unverified_sibling => Some("Read only · Couldn’t verify Git exclusions."),
+        Some(true) => None,
+        Some(false) => Some("File changed after this run. Showing saved changes."),
+        None => Some("Couldn’t verify the current file. Showing saved changes."),
+    };
+    if item.review_block.is_some() {
+        item.review_token = None;
+    }
+}
+
 fn details<'a>(saved: &'a Value, path: &str) -> Result<Option<&'a Value>> {
     let rows = saved["files"]
         .as_array()
@@ -405,6 +423,122 @@ fn comparison(
         after: right,
     })
 }
+// Preserve the on-disk run ledger and its revision. Inline size is a storage
+// decision and must not decide whether a retained file gets usable counts.
+#[derive(Default)]
+struct CountBudget {
+    files: usize,
+    bytes: usize,
+}
+impl CountBudget {
+    fn charge(&mut self, before:&Version<'_>, after:&Version<'_>)->Result<()> {
+        let size=|v:&Version<'_>| match v {
+            Version::Missing => Ok(0),
+            Version::Text{size, inline, ..} => size.or_else(||inline.map(str::len))
+                .filter(|n|*n<=super::diff_counts::DIFF_LIMIT).ok_or(Unsupported),
+            _ => Err(Unsupported),
+        };
+        let total=self.bytes+size(before)?+size(after)?;
+        if self.files>=100 || total>2*super::diff_counts::DIFF_LIMIT {return Err(Unsupported);}
+        self.files+=1;
+        self.bytes=total;
+        Ok(())
+    }
+
+    fn measure(&mut self,roots:&OrdinarySourceRoots,saved:&Value,item:&SavedReportFile,deadline:Instant)
+        ->Result<(usize,usize,bool)> {
+        if self.files>=100 || deadline.saturating_duration_since(Instant::now())<Duration::from_millis(250) {
+            return Err(Unsupported);
+        }
+        let before=version(saved,&item.path,false)?;
+        let after=version(saved,&item.path,true)?;
+        let status=match (&before,&after) {
+            (Version::Missing,Version::Missing)=>return Err(Stale),
+            (Version::Missing,_)=>"added",
+            (_,Version::Missing)=>"deleted",
+            _=>"modified",
+        };
+        if status!=item.status || before.hash()==after.hash(){return Err(Stale);}
+        self.charge(&before,&after)?;
+        let SavedReportContent::Comparison{before,after}=comparison(roots,&before,&after,deadline)? else {
+            return Err(Unsupported);
+        };
+        Ok(super::diff_counts::counts(&before,&after))
+    }
+}
+
+#[cfg(test)]
+mod count_budget_tests {
+    use super::*;
+    #[test]
+    fn review_sibling_blocks_writes_but_keeps_verified_marks() {
+        let row = json!({"path":"main.rs","status":"modified",
+            "beforeHash":"a".repeat(64),"afterHash":"b".repeat(64)});
+        let saved = json!({"files":[row]});
+        let mut item = file_item(&saved, &row).unwrap();
+        item.reviewed = true;
+        apply_review_check(&mut item, Some(true), false);
+        assert!(item.review_token.is_some() && item.review_block.is_none());
+        apply_review_check(&mut item, Some(true), true);
+        assert!(item.review_token.is_none() && item.reviewed);
+        assert!(item.review_block.unwrap().contains("Git exclusions"));
+        let mut stale = file_item(&saved, &row).unwrap();
+        apply_review_check(&mut stale, Some(false), true);
+        assert!(stale.review_token.is_none() && !stale.reviewed);
+        assert!(stale.review_block.unwrap().contains("changed after"));
+    }
+
+    #[test]
+    fn review_paths_only_validate_selected_or_marked_files_and_require_full_deletions() {
+        let mut saved=json!({"files":[{"path":"a.rs","afterHash":"a"},{"path":"b.rs","afterHash":"b"},
+            {"path":"c.rs","afterHash":null}],"reviewed":{"b.rs":"token"}});
+        let list=SavedReportRequest::Files{run:"run".into(),page:0};
+        assert_eq!(report_paths(&saved,&list).unwrap(),std::collections::BTreeSet::from(["b.rs"]));
+        saved["reviewed"]["c.rs"]=json!("token");
+        assert!(report_paths(&saved,&list).is_none());
+        let file=|name:&str|SavedReportRequest::File{run:"run".into(),revision:"rev".into(),
+            path:name.into(),page:0,view:SavedReportView::Changes};
+        assert_eq!(report_paths(&saved,&file("a.rs")).unwrap(),std::collections::BTreeSet::from(["a.rs"]));
+        assert!(report_paths(&saved,&file("c.rs")).is_none());
+    }
+    #[test]
+    fn snapshot_missing_counts_are_unknown_not_zero() {
+        let row=json!({"path":"src/main.rs","status":"modified","binary":false,"omitted":true,"additions":0,"deletions":0});
+        let saved=json!({"files":[row]});
+        assert!(file_item(&saved,&row).unwrap().counts.is_none());
+    }
+    #[test]
+    fn snapshot_counts_limit_bytes_and_file_work_independently() {
+        let large=Version::Text{hash:"a",size:Some(2*1024*1024),inline:None,object:true};
+        let small=Version::Text{hash:"b",size:None,inline:Some("b"),object:false};
+        let mut budget=CountBudget::default();
+        assert!(budget.charge(&large,&large).is_ok());
+        assert!(budget.charge(&small,&Version::Missing).is_err());
+        let mut budget=CountBudget::default();
+        assert!(budget.charge(&Version::Unretained("a"),&small).is_err());
+        for _ in 0..100 {assert!(budget.charge(&small,&Version::Missing).is_ok());}
+        assert!(budget.charge(&small,&Version::Missing).is_err());
+    }
+}
+// Limit display-only work to files that could show a review mark or
+// acquire one. A deletion still requires a complete checkout observation.
+fn report_paths<'a>(saved: &'a Value, request: &SavedReportRequest) -> Option<std::collections::BTreeSet<&'a str>> {
+    let mut paths = std::collections::BTreeSet::new();
+    for row in saved["files"].as_array()?.iter().take(100) {
+        let Some(name) = row["path"].as_str() else { continue };
+        let wanted = match request {
+            SavedReportRequest::File { path, .. } => name == path,
+            SavedReportRequest::Files { .. } => saved["reviewed"].get(name).is_some(),
+            _ => false,
+        };
+        if wanted && valid_path(name) {
+            if !row["afterHash"].is_string() { return None; }
+            paths.insert(name);
+        }
+    }
+    Some(paths)
+}
+
 impl OrdinarySavedReports {
     pub fn read(
         profile: Arc<OrdinaryProfile>,
@@ -416,8 +550,8 @@ impl OrdinarySavedReports {
         Self::read_snapshot(profile, project, task, request, false, deadline)
     }
 
-    /// Project just the file metadata in one verified snapshot. File text
-    /// remains on demand and requires the revision returned here.
+    /// Project the file metadata in one verified snapshot. Fill missing line
+    /// counts from bounded, verified content objects without returning any text.
     pub fn file_index(
         profile: Arc<OrdinaryProfile>, project: &str, task: &str, run: &str, deadline: Instant,
     ) -> Result<SavedReportPage> {
@@ -510,6 +644,7 @@ impl OrdinarySavedReports {
                 }
                 return Ok(SavedReportPage::Files {
                     revision: String::new(),
+                    scope_note: None,
                     items: vec![],
                     pages: 1,
                     status: status.into(),
@@ -520,11 +655,14 @@ impl OrdinarySavedReports {
             // Never display a persisted mark unless this checkout still has
             // the captured after-version. Historical reports remain readable
             // even when a live checkout cannot be verified.
-            let check_marks = matches!(request, SavedReportRequest::File { .. })
-                || saved["reviewed"].as_object().is_some_and(|m| !m.is_empty());
+            let scope_note = (saved["nativeSkippedUntracked"] == true)
+                .then_some("Read only · Unverified new files excluded");
+            let check_marks = scope_note.is_none() && (matches!(request, SavedReportRequest::File { .. })
+                || saved["reviewed"].as_object().is_some_and(|m| !m.is_empty()));
             let live = if check_marks {
                 let until = deadline.min(Instant::now() + Duration::from_secs(3));
-                exec_turn::ReviewedCheckout::observe(&roots, &root, until).ok()
+                let paths = report_paths(&saved, request);
+                exec_turn::ReportCheckout::observe(&roots, &root, paths.as_ref(), until).ok()
             } else { None };
             let view = match request {
                 SavedReportRequest::Files { page, .. } => {
@@ -532,9 +670,18 @@ impl OrdinarySavedReports {
                     let start = offset(*page, all.len(), limit)?;
                     let mut paths = std::collections::BTreeSet::new();
                     let mut items = Vec::new();
+                    let mut budget = CountBudget::default();
                     for row in all.iter().skip(start).take(limit) {
                         if Instant::now() >= deadline { return Err(Unsupported); }
                         let mut item = file_item(&saved, row)?;
+                        if full_index && !item.binary && item.counts.is_none() {
+                            // Optional measurements must never hide the rest of the list
+                            // when an old snapshot lacks one of its retained versions.
+                            if let Ok((plus, minus, approx)) = budget.measure(&roots, &saved, &item, deadline) {
+                                item.counts = Some((plus as u64, minus as u64));
+                                item.approximate = approx;
+                            }
+                        }
                         item.reviewed = reviewed_now(&saved, &item, live.as_ref());
                         if full_index && !paths.insert(row["path"].as_str().ok_or(Unsupported)?) {
                             return Err(Stale);
@@ -545,7 +692,12 @@ impl OrdinarySavedReports {
                         revision: revision.into(),
                         items,
                         pages: pages(all.len(), limit),
-                        status: format!("{} changed files", all.len()),
+                        scope_note,
+                        status: if scope_note.is_some() && all.is_empty() {
+                            "No verified changes".into()
+                        } else {
+                            format!("{} changed {}", all.len(), if all.len() == 1 { "file" } else { "files" })
+                        },
                     }
                 }
                 SavedReportRequest::File {
@@ -563,12 +715,9 @@ impl OrdinarySavedReports {
                     item.reviewed = reviewed_now(&saved, &item, live.as_ref());
                     if item.review_token.is_some() {
                         let row = details(&saved, path)?.ok_or(Stale)?;
-                        item.review_block = match &live {
-                            Some(source) if current_run_file(row, source) => None,
-                            Some(_) => Some("This file changed after the run. Compare the current workspace before reviewing it."),
-                            None => Some("The current project could not be verified. Reopen the file to retry."),
-                        };
-                        if item.review_block.is_some() { item.review_token = None; }
+                        apply_review_check(&mut item,
+                            live.as_ref().map(|source| source.matches(row)),
+                            live.as_ref().is_some_and(|source| source.unverified_sibling()));
                     }
                     if rows.next().is_some() {
                         return Err(Stale);
@@ -591,7 +740,7 @@ impl OrdinarySavedReports {
                         }
                         SavedReportView::After => display_version(&roots, &after, *page, deadline)?,
                     };
-                    if matches!(content, SavedReportContent::TextPage { .. }) && !item.binary {
+                    if item.review_token.is_some() && matches!(content, SavedReportContent::TextPage { .. }) && !item.binary {
                         item.feedback_lines = details(&saved, path)?
                             .and_then(|row| feedback_source(row, *view).ok())
                             .and_then(|(_, _, source)| feedback_line_numbers(source, *page));

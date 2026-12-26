@@ -17,23 +17,10 @@ fn run_file_token(row: &Value) -> Option<String> {
     Some(format!("{:x}", Sha256::digest(bytes)))
 }
 
-fn current_run_file(row: &Value, source: &exec_turn::ReviewedCheckout) -> bool {
-    let Some(path) = row["path"].as_str() else {
-        return false;
-    };
-    let Some(files) = source.files().as_object() else {
-        return false;
-    };
-    match files.get(path) {
-        Some(current) => !row["afterHash"].is_null() && current["hash"] == row["afterHash"],
-        None => row.get("afterHash").is_some_and(Value::is_null),
-    }
-}
-
 fn reviewed_now(
     saved: &Value,
     item: &SavedReportFile,
-    live: Option<&exec_turn::ReviewedCheckout>,
+    live: Option<&exec_turn::ReportCheckout>,
 ) -> bool {
     let (Some(source), Some(token)) = (live, &item.review_token) else {
         return false;
@@ -42,7 +29,7 @@ fn reviewed_now(
         && details(saved, &item.path)
             .ok()
             .flatten()
-            .is_some_and(|row| current_run_file(row, source))
+            .is_some_and(|row| source.matches(row))
 }
 
 fn feedback_source(row: &Value, side: SavedReportView) -> Result<(&'static str, &str, &str)> {
@@ -125,7 +112,7 @@ fn selected_run(
     let row = details(&saved, path)?.ok_or(Stale)?;
     if matches.next().is_some()
         || item.review_token.as_deref() != Some(token)
-        || !current_run_file(row, source)
+        || !source.matches_after(row)
     {
         return Err(Stale);
     }
@@ -199,7 +186,7 @@ impl OrdinarySavedComposer {
                         reviewed
                     } else {
                         existing.get(name).and_then(Value::as_str) == Some(key.as_str())
-                            && current_run_file(row, &source)
+                            && source.matches_after(row)
                     };
                     if keep {
                         if next.insert(name.into(), Value::String(key)).is_some() {

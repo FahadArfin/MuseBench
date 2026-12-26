@@ -63,7 +63,7 @@ fn names(parent: &File, root: bool, deadline: Instant) -> Result<BTreeMap<String
             continue;
         }
         let kind = entry.file_type().map_err(|_| Unsupported)?;
-        if names.len() >= 256
+        if names.len() >= SOURCE_ENTRIES
             || name.contains(['\\', '/', ':', '\0'])
             || !(kind.is_dir() || kind.is_file())
             || names.insert(name, kind.is_dir()).is_some()
@@ -99,4 +99,43 @@ fn held_root(roots: &OrdinarySourceRoots, workspace: &OrdinaryModelWorkspace) ->
         }
         matching.ok_or(Stale)?
     })
+}
+
+// Count source entries once. A second handle for a verified content object
+// must not make a previously captured checkout fail to reopen.
+const SOURCE_ENTRIES:usize=1024;
+
+#[derive(Default)]
+struct InlineBudget {
+    used: usize,
+    ambiguous_order: bool,
+}
+impl InlineBudget {
+    // The existing snapshot format picks small files in English, depth-first
+    // locale order. The revision itself always uses UTF-16 path order.
+    fn siblings<'a>(&mut self, entries:&'a BTreeMap<String,bool>) -> Vec<(&'a String,&'a bool)> {
+        if entries.len()<2 {return entries.iter().collect();}
+        let sorted = (|| {
+            let locale=crate::windows_icu::Collator::open(Some(c"en"))?;
+            let mut by_key=BTreeMap::new();
+            for pair in entries {
+                if by_key.insert(locale.key(pair.0)?,pair).is_some() {return None;}
+            }
+            Some(by_key.into_values().collect())
+        })();
+        sorted.unwrap_or_else(|| {
+            // Ties or no system ICU are safe only if all eligible text fits.
+            self.ambiguous_order=true;
+            entries.iter().collect()
+        })
+    }
+    fn include(&mut self, size:usize)->Result<bool> {
+        if size>128*1024 {return Ok(false);}
+        if self.used+size>1024*1024 {
+            if self.ambiguous_order {return Err(Unsupported);}
+            return Ok(false);
+        }
+        self.used+=size;
+        Ok(true)
+    }
 }
