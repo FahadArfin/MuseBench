@@ -370,13 +370,7 @@ impl OrdinaryStartupView {
                                 .rounded_full()
                                 .bg(cx.theme().border)
                                 .mb_2()
-                                .child(
-                                    div()
-                                        .h_full()
-                                        .rounded_full()
-                                        .w(relative(capture.checked as f32 / n as f32))
-                                        .bg(cx.theme().primary),
-                                ),
+                                .child(interaction_motion::review_fill(capture.checked as f32 / n as f32, cx)),
                         );
                 }
                 for index in span.clone() {

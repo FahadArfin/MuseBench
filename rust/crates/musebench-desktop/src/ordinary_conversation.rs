@@ -119,7 +119,7 @@ impl OrdinaryStartupView {
     ) -> Option<Button> {
         if self.composer.voice.live.is_some()
             || self.composer.voice.call.is_some()
-            || !self.voice_target().is_some_and(|(i, _)| i == *input)
+            || !self.show_voice_control(input, locked)
         {
             return None;
         }

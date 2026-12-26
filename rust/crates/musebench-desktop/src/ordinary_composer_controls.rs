@@ -32,10 +32,15 @@ fn effort_stops(current: &str) -> Vec<(&'static str, &'static str)> {
 
 impl OrdinaryStartupView {
     fn chat_control_row(&self, row: Div, locked: bool, cx: &mut Context<Self>) -> Div {
-        let Some(owner) = self.composer.owner.as_ref() else {
-            return row.child(div().flex_1());
+        let controls = match self.composer.owner.as_ref() {
+            Some(owner) => owner.chat_controls(),
+            None if locked && self.composer.state == State::ReadingFiles
+                && self.composer.bound == self.selected && self.summary_diff_visible() => {
+                self.composer.review_control_labels.as_ref()
+            }
+            None => return row.child(div().flex_1()),
         };
-        let Some((approval, reasoning)) = owner.chat_controls() else {
+        let Some((approval, reasoning)) = controls else {
             return row
                 .child(
                     Button::new("composer.restore-options")

@@ -23,6 +23,15 @@ pub(super) struct ReportPanel {
     editor_ticket: Option<Arc<()>>,
 }
 
+// Only the tab can change in place. A different file, source revision, or
+// recheck always drops the old page before the new read.
+fn same_file_tab(previous: Option<&Request>, next: &Request) -> bool {
+    matches!((previous, next), (
+        Some(Request::File { run, revision, path, view, .. }),
+        Request::File { run: r, revision: rev, path: p, view: tab, .. }
+    ) if (run, revision, path) == (r, rev, p) && view != tab)
+}
+
 fn report_read_current(current: Option<&Arc<()>>, expected:&Arc<()>) -> bool {
     current.is_some_and(|ticket|Arc::ptr_eq(ticket,expected))
 }
@@ -124,10 +133,23 @@ impl OrdinaryStartupView {
         self.reports.editor_ticket = None;
         self.reports.quick_files=None;
         if matches!(request, Request::Files{..}) {self.reports.quick_more=false;self.reports.quick_remaining=false;}
+        // Keep the last verified page paired with its original tab while a
+        // sibling view loads. The read ticket and existing action locks still
+        // apply. Publish the next tab and content together, or clear on error.
+        let switching_tab = self.reports.from_summary
+            && self.reports.owner.as_ref() == Some(&owner)
+            && matches!(self.reports.page, Some(Page::File { .. }))
+            && same_file_tab(self.reports.request.as_ref(), &request);
         self.reports.owner = Some(owner.clone());
-        self.reports.request = Some(request.clone());
-        self.reports.page = None;
-        self.reports.notice = "Reading the saved run…".into();
+        let next_tab = if switching_tab {
+            self.reports.notice.clear();
+            Some(request.clone())
+        } else {
+            self.reports.request = Some(request.clone());
+            self.reports.page = None;
+            self.reports.notice = "Reading the saved run…".into();
+            None
+        };
         let read_ticket=Arc::new(());
         self.reports.read_ticket=Some(read_ticket.clone());
         self.loading = true;
@@ -191,6 +213,10 @@ impl OrdinaryStartupView {
                 }
                 this.reports.read_ticket=None;
                 this.loading=false;
+                if let Some(request) = next_tab {
+                    this.reports.request = Some(request);
+                    this.reports.page = None;
+                }
                 if this.report_owner().as_ref()==Some(&owner) {
                     match result{
                         Ok((page, index, measured, selected))=>{
@@ -471,7 +497,25 @@ impl OrdinaryStartupView {
 
 #[cfg(test)]
 mod report_read_ticket_tests {
-    use super::report_read_current;
+    use super::{report_read_current, same_file_tab, version_request, View};
+
+    #[::core::prelude::v1::test]
+    fn only_same_file_tab_transitions_keep_the_verified_page() {
+        let old = version_request("r", "rev", "src/lib.rs", View::Changes, 0);
+        let tab = version_request("r", "rev", "src/lib.rs", View::After, 0);
+        assert!(same_file_tab(Some(&old), &tab));
+        assert!(!same_file_tab(None, &tab));
+        for next in [
+            old.clone(),
+            version_request("r", "rev", "src/lib.rs", View::Changes, 1),
+            version_request("r2", "rev", "src/lib.rs", View::After, 0),
+            version_request("r", "rev2", "src/lib.rs", View::After, 0),
+            version_request("r", "rev", "src/main.rs", View::After, 0),
+        ] {
+            assert!(!same_file_tab(Some(&old), &next));
+        }
+    }
+
     use std::sync::Arc;
     #[::core::prelude::v1::test]
     fn only_same_live_read_can_publish_into_review_panel() {
@@ -498,7 +542,11 @@ impl OrdinaryStartupView {
             View::Before=>{assert!(old && !new);View::After}
             View::After=>{assert!(!old && new);View::Changes}
         };
+        let previous = self.reports.request.clone();
         self.read_saved_report(version_request(run, revision, path, next, 0),w,cx);
+        assert!(self.reports.read_ticket.is_some() && self.loading);
+        assert!(self.reports.request == previous && matches!(self.reports.page, Some(Page::File { .. })));
+        assert!(self.quick_editor_target().is_none(), "editor must wait for the verified view");
     }
     pub(super) fn fixture_toggle_review_tools(&mut self,cx:&mut Context<Self>){
         self.reports.quick_more=!self.reports.quick_more;

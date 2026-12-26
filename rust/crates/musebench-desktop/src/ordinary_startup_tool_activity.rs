@@ -230,12 +230,7 @@ impl OrdinaryStartupView {
         }
         let mut line=div().w_full().min_w_0().flex().items_center().gap_1();
         if running {
-            let dot=div().size(px(8.)).rounded_full().bg(cx.theme().primary);
-            let indicator=if cx.theme().motion.duration_normal.is_zero() {dot.into_any_element()} else {
-                dot.with_animation("ordinary.chat.pulse", Animation::new(Duration::from_millis(1300)).repeat(),
-                    |el,t|el.opacity(0.65+0.35*(t*std::f32::consts::TAU).cos())).into_any_element()
-            };
-            line=line.child(indicator);
+            line=line.child(interaction_motion::working(self.motion.animate_activity, cx));
         }
         let owner=target.clone();
         let label=if running {"Working…".to_owned()} else if open {

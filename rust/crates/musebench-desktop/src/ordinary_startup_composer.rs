@@ -54,6 +54,8 @@ pub(super) struct Composer {
     voice: voice::VoicePane,
     bound: Option<Selection>,
     owner: Option<OrdinarySavedComposer>,
+    // Presentation only while verification exclusively holds the draft.
+    review_control_labels: Option<(String, String)>,
     input: Entity<TextareaState>,
     _change: Subscription,
     keys: InputKeys,
@@ -134,6 +136,7 @@ impl Composer {
             voice: voice::VoicePane::new(window,cx),
             bound: None,
             owner: None,
+            review_control_labels: None,
             input,
             _change: change,
             keys,
@@ -219,6 +222,7 @@ impl Composer {
         self.prediction.rebind();
         self.voice.reset();
         self.owner = None;
+        self.review_control_labels = None;
         self.bound = None;
     }
 }
@@ -238,6 +242,7 @@ impl OrdinaryStartupView {
             || self.composer.voice.has_input(w, cx) || self.prompt_queue.dirty(w, cx)
         { return None; }
         let owner = self.composer.owner.take()?;
+        self.composer.review_control_labels = owner.chat_controls().cloned();
         let text = self.composer.input.read(cx).value().to_string();
         self.composer.state = State::ReadingFiles;
         Some((owner, text, self.composer.mode.clone()))
@@ -249,6 +254,7 @@ impl OrdinaryStartupView {
     ) -> bool {
         if self.composer.state != State::ReadingFiles || self.composer.bound.as_ref() != Some(selected)
             || self.composer.owner.is_some() { return false; }
+        self.composer.review_control_labels = None;
         if unknown {
             self.composer.state = State::Unknown;
             self.composer.status = "Review mark could not be confirmed. Keep this draft and reopen the workspace to check the saved review.".into();
@@ -1480,9 +1486,10 @@ impl OrdinaryStartupView {
         #[cfg(not(feature = "standalone"))]
         { panel = panel.child(editor); }
         #[cfg(feature = "standalone")]
-        if editable && !self.composer.close_review {
+        if !self.composer.close_review && (editable
+            || (self.composer.state == State::ReadingFiles && self.summary_diff_visible())) {
             panel=panel.child(self.composer_selection_controls(
-                busy||editing_busy||composing||!self.composer_available()
+                !editable||busy||editing_busy||composing||!self.composer_available()
                     ||self.composer_review_open()||self.composer.files.reviewing_paste(),cx));
         }
         if show_commands {
@@ -1668,6 +1675,11 @@ impl OrdinaryStartupView {
                         ),
                 true,cx));
             }
+        }
+        // A run verification temporarily borrows the draft. Reserve the
+        // normal voice/send row so the review viewport stays the same height.
+        if self.summary_diff_visible() {
+            actions = actions.min_h(px(36.));
         }
         panel.child(actions).child(scroll_details(details))
     }

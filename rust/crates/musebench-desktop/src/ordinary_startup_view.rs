@@ -25,6 +25,8 @@ mod welcome;
 mod workspace_rail;
 #[path="ordinary_workspace_motion.rs"]
 mod workspace_motion;
+#[path = "ordinary_interaction_motion.rs"]
+mod interaction_motion;
 #[path = "ordinary_startup_control.rs"]
 mod read_control;
 #[path = "ordinary_startup_document_viewer.rs"]
@@ -1601,9 +1603,9 @@ impl OrdinaryStartupView {
             let padding = if width < px(800.) || window.viewport_size().height < px(620.) {px(4.)} else {px(28.)};
             div().size_full().flex().items_center().justify_center().p(padding)
                 .bg(cx.theme().muted.opacity(0.44))
-                .child(div().size_full().max_w(px(1120.)).max_h(px(820.)).flex()
+                .child(interaction_motion::settings(div().size_full().max_w(px(1120.)).max_h(px(820.)).flex()
                     .rounded(px(18.)).overflow_hidden().border_1().border_color(cx.theme().border)
-                    .shadow_lg().bg(cx.theme().background).child(content))
+                    .shadow_lg().bg(cx.theme().background).child(content),cx))
         } else {content};
         let root = div()
             .size_full()

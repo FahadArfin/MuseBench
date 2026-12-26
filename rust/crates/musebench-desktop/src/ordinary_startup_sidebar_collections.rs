@@ -374,8 +374,7 @@ impl OrdinaryStartupView {
             let hint=position.map_or_else(||row.title.clone(),|i|format!("{}   Ctrl+{}",row.title,i+1));
             let content = div().w_full().min_w_0().flex().items_center().gap_2()
                 .when(!show_project,|row|row.pl_1())
-                .child(div().w(px(4.)).h(px(if current {15.}else{4.})).flex_none().rounded_full()
-                    .when(current,|dot|dot.bg(cx.theme().primary)))
+                .child(interaction_motion::chat_marker(current, self.motion.marker_age, cx))
                 .children((row.pinned && !show_project).then(||Icon::new(ShellIcon::Pin)
                     .size(px(14.)).flex_none().text_color(cx.theme().muted_foreground)))
                 .child(details);

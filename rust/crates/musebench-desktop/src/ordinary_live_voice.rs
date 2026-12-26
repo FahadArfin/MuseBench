@@ -314,6 +314,16 @@ impl OrdinaryStartupView {
         cx.notify();
         true
     }
+    // Keep the disabled icons mounted during a quick file read. This only
+    // affects rendering. Activation still requires a fresh voice_target.
+    fn show_voice_control(&self, input: &Entity<TextareaState>, locked: bool) -> bool {
+        self.voice_target().is_some_and(|(target, _)| target == *input)
+            || (locked && self.loading && self.summary_diff_visible()
+                && self.composer.bound == self.selected && self.composer.input == *input
+                && !self.composer.voice.open && !self.session_browser_open()
+                && !self.composer.files.reviewing_paste())
+    }
+
     fn voice_target(&self) -> Option<(Entity<TextareaState>, u64)> {
         if self.closing
             || self.opening
@@ -481,7 +491,7 @@ impl OrdinaryStartupView {
             if let Some(mic) = self.active_mic(input, cx) { return Some(mic); }
         }
         if self.composer.voice.call.is_some() || self.composer.voice.live.is_some()
-            || !self.voice_target().is_some_and(|(i, _)| i == *input)
+            || !self.show_voice_control(input, locked)
         {
             return None;
         }

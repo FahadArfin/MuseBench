@@ -1,5 +1,22 @@
 use gpui_kit::prelude::FluentBuilder as _;
 
+// Microsoft’s unmodified blue stable icon, from the VS Code brand kit.
+// https://code.visualstudio.com/brand#icon
+fn vs_code_mark(disabled: bool) -> impl IntoElement {
+    static MARK: std::sync::OnceLock<Arc<Image>> = std::sync::OnceLock::new();
+    let icon = MARK.get_or_init(|| {
+        Arc::new(Image::from_bytes(
+            ImageFormat::Svg,
+            include_bytes!("../assets/vscode.svg").to_vec(),
+        ))
+    });
+    img(icon.clone())
+        .size(px(18.))
+        .opacity(if disabled { 0.42 } else { 1. })
+}
+
+const MARKED_REVIEWED: &str = "File marked reviewed.";
+
 pub(super) fn delta_label(added: u64, removed: u64, approximate: bool, cx: &App) -> Div {
     let dark = cx.theme().is_dark();
     let counts = div()
@@ -652,28 +669,51 @@ impl OrdinaryStartupView {
                 cx,
             ));
         }
-        if item.review_token.is_some() {
+        // Verification belongs in the existing mark slot. A temporary notice
+        // row here would shift every line while the user is reading the diff.
+        let checking = self.loading && r.notice == CHECKING_REVIEW && item.review_token.is_some();
+        if checking {
+            top = top.child(
+                div()
+                    .id("review.verifying")
+                    .role(Role::Status)
+                    .aria_label(CHECKING_REVIEW)
+                    .w(px(104.))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap_2()
+                    .text_color(muted)
+                    .child(interaction_motion::working(self.motion.animate_activity, cx))
+                    .child("Checking"),
+            );
+        } else if item.review_token.is_some() {
             let checked = b.reviewed.contains(&i);
             let mark = if checked { "Reviewed" } else { "Mark reviewed" };
-            top = top.child(
-                change_button(
-                    b,
-                    "quick.mark",
-                    mark.into(),
-                    ChangeAction::Review(i),
-                    busy || self.busy(),
-                    cx,
-                )
-                .compact()
-                .rounded_full()
-                .selected(checked)
-                .when(checked, |button| button.icon(ShellIcon::CircleCheck))
-                .tooltip(if checked {
-                    "Remove review mark"
-                } else {
-                    "Mark file as reviewed"
-                }),
-            );
+            let mark_button = change_button(
+                b,
+                "quick.mark",
+                mark.into(),
+                ChangeAction::Review(i),
+                busy || self.busy(),
+                cx,
+            )
+            .compact()
+            .rounded_full()
+            .w(px(104.))
+            .selected(checked)
+            .when(checked, |button| button.icon(ShellIcon::CircleCheck))
+            .tooltip(if checked {
+                "Remove review mark"
+            } else {
+                "Mark file as reviewed"
+            });
+            top = top.child(interaction_motion::confirm(
+                mark_button,
+                checked && r.notice == MARKED_REVIEWED,
+                cx,
+            ));
         }
         let key = b.key;
         let version = b.version;
@@ -689,20 +729,22 @@ impl OrdinaryStartupView {
         } else {
             "Open in VS Code"
         };
+        let editor_disabled = busy || opening_editor || self.quick_editor_target().is_none();
         top = top.child(
             Button::new("review.open-editor")
                 .ghost()
                 .compact()
                 .rounded_full()
-                .icon(if opening_editor {
-                    ShellIcon::Clock
-                } else {
-                    ShellIcon::CodeXml
+                .size_8()
+                .p_0()
+                .when(opening_editor, |button| button.icon(ShellIcon::Clock))
+                .when(!opening_editor, |button| {
+                    button.child(vs_code_mark(editor_disabled))
                 })
                 .accessibility_label(editor_label)
                 .tooltip(editor_label)
                 .on_activate(
-                    busy || opening_editor || self.quick_editor_target().is_none(),
+                    editor_disabled,
                     cx.listener(move |v, _, w, cx| v.open_quick_editor(key, version, w, cx)),
                 ),
         );
@@ -736,6 +778,18 @@ impl OrdinaryStartupView {
             .pb_2()
             .flex_wrap()
             .flex_none();
+        let tab_index = |mode| match mode {
+            View::Changes => 0,
+            View::Before => 1,
+            View::After => 2,
+        };
+        let mut tabs = div()
+            .relative()
+            .flex()
+            .flex_none()
+            .h_8()
+            .items_center()
+            .child(interaction_motion::review_tab(tab_index(*view), cx));
         for (mode, title) in [
             (View::Changes, "Diff"),
             (View::Before, "Before"),
@@ -749,7 +803,7 @@ impl OrdinaryStartupView {
                     .ghost()
                     .label(title)
                     .selected(true)
-                    .bg(border)
+                    .bg(transparent_black())
                     .text_color(cx.theme().foreground)
             } else {
                 self.report_action(
@@ -762,9 +816,16 @@ impl OrdinaryStartupView {
                 .ghost()
                 .text_color(muted)
             };
-            modes = modes.child(tab.compact().rounded_lg());
+            tabs = tabs.child(
+                tab.compact()
+                    .rounded_lg()
+                    .h_8()
+                    .w(px(interaction_motion::TAB_WIDTH))
+                    .p_0()
+                    .flex_none(),
+            );
         }
-        modes = modes.child(div().flex_1());
+        modes = modes.child(tabs).child(div().flex_1());
         if let Some((position, prev, next)) = at {
             let total = b.quick_count(r.quick_remaining);
             let fraction = if r.quick_remaining && b.reviewed.contains(&i) {
@@ -867,10 +928,10 @@ impl OrdinaryStartupView {
                         .accessibility_label("Recheck the current file"),
                     ),
             );
-        } else if !r.notice.is_empty()
+        } else if !checking && !r.notice.is_empty()
             && !matches!(
                 r.notice.as_str(),
-                "File marked reviewed." | "Review mark removed."
+                MARKED_REVIEWED | "Review mark removed."
             )
         {
             panel = panel.child(

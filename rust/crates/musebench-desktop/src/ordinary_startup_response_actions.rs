@@ -1,5 +1,6 @@
 use super::*;
 use gpui_kit::component::Selectable;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::assets::IconName as ShellIcon;
 use musebench_platform::ordinary_profile::{SavedAppearance, SavedCustomize, SavedReplyFeedback};
 use std::sync::{
@@ -70,8 +71,19 @@ impl Drop for Request {
         self.cancel.store(true, Ordering::Release);
     }
 }
+// Keep identifiers only. Replacing the receipt cancels its one-shot timer.
+struct CopyReceipt {
+    owner: Selection,
+    generation: String,
+    message: String,
+    revision: String,
+    quote: bool,
+    _expiry: Task<()>,
+}
+
 #[derive(Default)]
 pub(super) struct ResponseActions {
+    copied: Option<CopyReceipt>,
     expanded: Option<(Option<Selection>, String, String)>,
     request: Option<Request>,
     comparison:Option<comparison::Comparison>,
@@ -154,7 +166,54 @@ fn saved_fork_points_offer_only_a_retained_assistant_cut() {
     }
 }
 
+impl CopyReceipt {
+    fn matches(&self, owner: Option<&Selection>, generation: &str, message: &str, revision: &str, key: &str) -> bool {
+        key == if self.quote { "quote" } else { "copy" }
+            && owner == Some(&self.owner)
+            && generation == self.generation
+            && message == self.message
+            && revision == self.revision
+    }
+}
+
+#[::core::prelude::v1::test]
+fn interaction_motion_copy_feedback_belongs_to_one_action_and_saved_message() {
+    let receipt = CopyReceipt {
+        owner: Selection { project_id: "p".into(), task_id: Some("one".into()) },
+        generation: "g".into(),
+        message: "m".into(),
+        revision: "r".into(),
+        quote: true,
+        _expiry: Task::ready(()),
+    };
+    let here = Some(&receipt.owner);
+    assert!(receipt.matches(here, "g", "m", "r", "quote"));
+    assert!(!receipt.matches(here, "g", "m", "r", "copy"));
+    assert!(!receipt.matches(None, "g", "m", "r", "quote"));
+    assert!(!receipt.matches(here, "g2", "m", "r", "quote"));
+    assert!(!receipt.matches(here, "g", "m2", "r", "quote"));
+    assert!(!receipt.matches(here, "g", "m", "r2", "quote"));
+}
+
 impl ResponseActions {
+    fn confirm_copy(&mut self, quote: bool, w: &mut Window, cx: &mut Context<OrdinaryStartupView>) {
+        let Some(request) = self.request.as_ref() else { return; };
+        self.copied = Some(CopyReceipt {
+            owner: request.owner.clone(),
+            generation: request.generation.clone(),
+            message: request.message.clone(),
+            revision: request.revision.clone(),
+            quote,
+            _expiry: cx.spawn_in(w, async move |view, cx| {
+                cx.background_executor().timer(Duration::from_millis(1250)).await;
+                let _ = view.update_in(cx, |v, _, cx| {
+                    v.response_actions.copied = None;
+                    cx.notify();
+                });
+            }),
+        });
+    }
+
     pub(super) fn pending(&self) -> bool {
         self.request.as_ref().is_some_and(|r| !r.reading)
     }
@@ -163,6 +222,12 @@ impl OrdinaryStartupView {
     pub(super) fn check_response_owner(&mut self) {
         self.discard_stale_message_reader();
         self.reconcile_reply_comparison();
+        if self.response_actions.copied.as_ref().is_some_and(|receipt|
+            self.selected.as_ref() != Some(&receipt.owner)
+                || self.saved.generation != receipt.generation
+        ) {
+            self.response_actions.copied = None;
+        }
         if self.response_actions.request.as_ref().is_some_and(|r| {
             self.section != Section::Code
                 || self.opening || self.closing || self.has_full_view()
@@ -330,6 +395,7 @@ impl OrdinaryStartupView {
                         }
                         Ok(ResultValue::Text(text)) if matches!(action, Action::Copy | Action::Quote) => {
                             cx.write_to_clipboard(ClipboardItem::new_string(text));
+                            v.response_actions.confirm_copy(matches!(action, Action::Quote), w, cx);
                             v.status = if matches!(action, Action::Quote) {
                                 "Message copied as a Markdown quote."
                             } else if user {
@@ -478,7 +544,12 @@ impl OrdinaryStartupView {
                 continue;
             }
             if key == "helpful" && action.is_none() { continue; }
+            let copied = self.response_actions.copied.as_ref().is_some_and(|receipt| {
+                receipt.matches(self.selected.as_ref(), &self.saved.generation,
+                    &message.id, message.response_revision(), key)
+            });
             let icon = match key {
+                _ if copied => ShellIcon::Check,
                 "copy" => ShellIcon::Copy,
                 "quote" => ShellIcon::Quote,
                 "read" => ShellIcon::Volume2,
@@ -490,11 +561,10 @@ impl OrdinaryStartupView {
             let revision = message.response_revision().to_owned();
             let owner = self.selected.clone();
             let generation = self.saved.generation.clone();
-            row = row.child(
-                Button::new(SharedString::from(format!(
-                    "ordinary.saved.reply.{id}.{key}"
-                )))
-                .ghost().compact().icon(icon).tooltip(label).accessibility_label(label)
+            let button = Button::new(SharedString::from(format!("ordinary.saved.reply.{id}.{key}")))
+                .ghost().compact().icon(icon)
+                .tooltip(if copied { "Copied" } else { label }).accessibility_label(label)
+                .when(copied, |button| button.text_color(cx.theme().primary))
                 .selected(matches!(action, Some(Action::Like(true))) || key == "read" && reading)
                 .on_activate(
                     pending || action.is_none() || self.closing
@@ -505,8 +575,8 @@ impl OrdinaryStartupView {
                             v.response_action(&id, &revision, action, w, cx);
                         }
                     }),
-                ),
-            );
+                );
+            row = row.child(interaction_motion::confirm(button, copied, cx));
         }
         row = row.children(reader_actions);
         if user { return group.child(row); }
