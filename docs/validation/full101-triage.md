@@ -109,3 +109,29 @@ The native package validator accepted all 399 payload files after Windows blocke
 Only the returning median was under 250 ms. Both builds varied substantially between launches. Idle private memory was nearly unchanged. History results average two separate runs per debug executable in old/new/new/old order, retaining 600 of 10,000 rows with 250 page samples and 120 paced callbacks per run. Scroll intervals include pacing. They do not measure GPU frame time. Private growth is the difference between the baseline and the end of scrolling.
 
 The standalone debug desktop checks for background navigation, keyboard input, reload, and welcome all passed using disposable profiles and fixture replies.
+
+## Windows follow-up and fresh startup (9d38f785)
+
+The Rust 1.101 batch used one Cargo job at a time, with a platform test executable followed by a standalone release executable. The 13 targeted platform tests passed. No full-workspace rerun was performed.
+
+- Both packaged owner tests now exercise the real Job handoff and retain the original package handles through normal cleanup and an unjoined writer. The mismatched and rewrapped package tests also passed.
+- The suspended Node test now closes the exited child's handles before waiting up to five seconds for the active count and PID list to drain. Both the successful and rejected launch paths passed.
+- The previous repository helper case was split into historical pin and receipt checks and a package validation test with the explicit rebuilt fixture. The rebuilt package passed under its independent test pin and was rejected under production pins. The original pilot helper binary and receipt were unavailable, so original binary acceptance remains unverified. The historical positive path still requires those inputs when the rebuild fixture is absent.
+- New workspace parity and collision protection passed. The private empty SQLite stage now flushes after close before sealed readback and publication. Existing databases keep their usual synchronization. Image tampering and extra inventory entries were rejected.
+
+The Windows packager encountered a busy staging directory on final rename. The intact package was copied and the native validator verified the manifest, build identity and all 399 payload files at the destination.
+
+### Startup benchmark
+
+Alternating packaged builds with one excluded warmup per build. Time is process launch to the first visible main window on a private Windows desktop. This does not measure first interactive paint. The baseline was remeasured in the same session because system load varies.
+
+| Metric | 62fc33fc | 9d38f785 |
+| --- | ---: | ---: |
+| Fresh median, 15 pairs | 240.94 ms | 224.09 ms |
+| Fresh under 250 ms | 9/15 | 12/15 |
+| Fresh maximum | 1010.20 ms | 328.57 ms |
+| Returning median, 9 pairs | 204.51 ms | 192.87 ms |
+| Fresh working set after 2 s | 74.03 MiB | 70.03 MiB |
+| Fresh private after 2 s | 121.06 MiB | 121.07 MiB |
+
+Run benchmark-native-startup.py with both directories and --runs 15 --idle-seconds 2 for fresh profiles, then --runs 9 --idle-seconds 1 --returning for reopen. The fresh median met the 250 ms goal. The three slower launches measured 252.67, 256.81 and 328.57 ms.
