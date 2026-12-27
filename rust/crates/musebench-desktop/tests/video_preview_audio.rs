@@ -3,6 +3,8 @@
 // The video proxy imports the production export module by its crate path.
 // This harness hosts the same footage and H.264 modules at crate root.
 extern crate self as work_document_export;
+#[path = "../src/work_audio_waveform.rs"]
+mod waveform;
 #[path = "../src/work_video_matroska.rs"]
 mod matroska;
 #[path = "../src/work_video_aac.rs"]

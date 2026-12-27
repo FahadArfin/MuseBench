@@ -129,7 +129,10 @@ export function selectedGpuiShaderArtifact(text,sourceRoot){
  const selected=messages.filter(m=>m.reason==='compiler-artifact'&&m.target?.name==='gpui_windows'&&m.manifest_path&&shaderPath(m.manifest_path)===shaderPath(path.join(sourceRoot,GPUI_SHADER_VENDOR,'Cargo.toml')));
  if(selected.length!==1)throw Error('Unique selected local GPUI shader Cargo artifact required.');const value=selected[0];
  const id=value.package_id;if(typeof id!=='string'||!id.startsWith('path+file:')||!/#(?:gpui-pre-windows@)?0\.3\.11$/.test(id)||shaderPath(fileURLToPath(id.slice(5).split('#')[0]))!==shaderPath(path.join(sourceRoot,GPUI_SHADER_VENDOR))||shaderPath(value.target.src_path)!==shaderPath(path.join(sourceRoot,GPUI_SHADER_VENDOR,'src/gpui_windows.rs'))||value.profile?.test!==false||value.target.kind?.join(',')!=='lib')throw Error('Local GPUI shader package identity mismatch.');
- const libraries=value.filenames?.filter(f=>/^libgpui_windows-[0-9a-f]{16}\.rlib$/.test(path.basename(f))&&shaderPath(path.dirname(f))===shaderPath(path.join(sourceRoot,'rust/target/release/deps')));
+ const libraries=value.filenames?.filter(f=>{
+  const hash=/^libgpui_windows-([0-9a-f]{16})\.rlib$/.exec(path.basename(f))?.[1];
+  return hash&&shaderPath(path.dirname(f))===shaderPath(path.join(sourceRoot,'rust/target/release/build/gpui-pre-windows',hash,'out'));
+ });
  if(libraries?.length!==1)throw Error('Selected release GPUI shader library required.');
  return {library:libraries[0],depInfo:path.join(path.dirname(libraries[0]),path.basename(libraries[0]).replace(/^lib/,'').replace(/\.rlib$/,'.d'))};
 }
@@ -159,7 +162,7 @@ export function selectedGpuiShaderOutput(depText,library,sourceRoot){
  const relativeRenderer=path.relative(path.join(sourceRoot,'rust'),renderer).split(path.sep).join('/');
  if(!inputs.some(p=>path.isAbsolute(p)?shaderPath(p)===shaderPath(renderer):p.replaceAll('\\','/')===relativeRenderer))throw Error('Shader dep-info does not bind the selected local renderer.');
  const outputs=inputs.filter(p=>/[/\\]out[/\\]shaders_bytes\.rs$/.test(p));
- if(outputs.length!==1||!/^rust\/target\/release\/build\/gpui-pre-windows-[0-9a-f]{16}\/out\/shaders_bytes\.rs$/.test(path.relative(sourceRoot,outputs[0]).split(path.sep).join('/')))throw Error('Unique local release shader generated output required.');return outputs[0];
+ if(outputs.length!==1||!/^rust\/target\/release\/build\/gpui-pre-windows\/[0-9a-f]{16}\/out\/shaders_bytes\.rs$/.test(path.relative(sourceRoot,outputs[0]).split(path.sep).join('/')))throw Error('Unique local release shader generated output required.');return outputs[0];
 }
 function validateShaderConstants(text){
  if(typeof text!=='string'||Buffer.byteLength(text)>2*1024*1024)throw Error('Generated shader byte budget exceeded.');
