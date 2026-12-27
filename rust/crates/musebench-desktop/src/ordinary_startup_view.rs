@@ -218,15 +218,18 @@ impl WorkspaceStart {
         inputs: crate::ordinary_payload::OrdinaryPayload,
         generation: String,
     ) -> Result<Self, Box<dyn std::error::Error>> {
+        #[cfg(not(feature = "standalone"))]
         if mode == OrdinaryProfileMode::New {
-            #[cfg(feature = "standalone")]
-            OrdinaryWorker::initialize_new_workspace(profile.clone()).map_err(|_|BootstrapFailure::NewWorkspaceUnavailable)?;
-            #[cfg(not(feature = "standalone"))]
             OrdinaryWorker::initialize_new_workspace(profile.clone())?;
         }
         #[cfg(feature = "standalone")]
         let mut failure = BootstrapFailure::ReadUnavailable;
-        match OrdinaryWorker::open_bootstrap_sidebar(profile.clone(), Instant::now() + READ_BUDGET) {
+        let sidebar = match mode {
+            #[cfg(all(windows, feature = "standalone"))]
+            OrdinaryProfileMode::New => OrdinaryWorker::initialize_and_read_sidebar(profile.clone(), READ_BUDGET),
+            _ => OrdinaryWorker::open_bootstrap_sidebar(profile.clone(), Instant::now() + READ_BUDGET),
+        };
+        match sidebar {
             Ok(Some(value)) => {
                 if let Ok(sidebar) = serde_json::from_value::<Sidebar>(value) {
                     eprintln!("ordinary-native-startup: saved-workspace ready");

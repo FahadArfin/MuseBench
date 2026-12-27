@@ -217,6 +217,11 @@ impl OrdinarySourceRoots {
             "busy":false,"error":null,"projectCreationRoot":project_root,"workflows":default_workflows()?,
             "drafts":{},"memories":"","tasks":[]});
         publish_new_database(&self.handles.directories[0].file, |db| {
+            // Only this disposable, unpublished empty controller is written.
+            // Coalesce SQLite's intermediate flushes into publish_new_database's
+            // mandatory sync_all after close and before sealed readback/rename.
+            // This setting is connection-local and never applied on reopen.
+            db.execute_batch("PRAGMA synchronous=OFF;").map_err(|_| ProfileError::CreationFailed)?;
             let tx = db.transaction().map_err(|_| ProfileError::CreationFailed)?;
             create_schema(&tx).map_err(|_| ProfileError::CreationFailed)?;
             tx.execute("INSERT INTO app(id,json) VALUES(1,?1)", [app.to_string()])

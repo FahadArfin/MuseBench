@@ -681,7 +681,11 @@ impl RetainedInventory {
     }
 
     fn open_record(&self, relative: &str, expected_size: Option<u64>, buf: &mut [u8; 65_536]) -> Result<(FileRecord, File), ArtifactError> {
-        let (mut input, metadata) = self.open_child(relative, false)?;
+        let (input, metadata) = self.open_child(relative, false)?;
+        Self::hash_held(relative, input, metadata, expected_size, buf)
+    }
+
+    fn hash_held(relative: &str, mut input: File, metadata: fs::Metadata, expected_size: Option<u64>, buf: &mut [u8]) -> Result<(FileRecord, File), ArtifactError> {
         let bytes = metadata.len();
         if bytes > MAX_SAFE_INTEGER || expected_size.is_some_and(|size| size != bytes) {
             return Err(reject("payload", format!("unexpected package file size: {relative}")));
@@ -837,7 +841,7 @@ impl RetainedInventory {
         Ok(())
     }
 
-    fn verify(mut self, files: &[FileRecord]) -> Result<InventoryGuards, ArtifactError> {
+    fn check_listing(&mut self, files: &[FileRecord]) -> Result<(), ArtifactError> {
         let mut allowed = BTreeSet::new();
         for file in files {
             let mut parent = file.path.as_str();
@@ -857,7 +861,39 @@ impl RetainedInventory {
         {
             return Err(reject("inventory", "missing or unexpected payload"));
         }
-        self.retain_verified_files(files)?;
+        Ok(())
+    }
+
+    fn verify(mut self, files: &[FileRecord]) -> Result<InventoryGuards, ArtifactError> {
+        // A root-level image needs no descendant directory leases. Start its
+        // long read immediately, while this thread leases and verifies notices.
+        // Both branches must finish before any authority can escape.
+        if let Some((image, rest)) = files.split_first().filter(|(first, _)|
+            first.path == EXECUTABLE && first.bytes >= 8 * 1024 * 1024
+            && (128..512).contains(&files.len())
+            && std::thread::available_parallelism().is_ok_and(|n| n.get() > 1))
+        {
+            let (input, metadata) = self.open_child(EXECUTABLE, false)?;
+            std::thread::scope(|scope| -> Result<(), ArtifactError> {
+                let reader = std::thread::Builder::new().spawn_scoped(scope, move || {
+                    Self::hash_held(EXECUTABLE, input, metadata, Some(image.bytes), &mut vec![0; 512 * 1024])
+                }).map_err(|e| io("payload", e))?;
+                let others = self.check_listing(files).and_then(|_| self.verify_files(rest));
+                let (actual, held) = reader.join()
+                    .map_err(|_| reject("payload", "image reader stopped"))??;
+                if actual.bytes != image.bytes || actual.sha256 != image.sha256 {
+                    return Err(reject("payload", "package size/hash mismatch: MuseBenchPilot.exe"));
+                }
+                self.retain_file(EXECUTABLE, held);
+                for (record, handle) in rest.iter().zip(others?) {
+                    self.retain_file(&record.path, handle);
+                }
+                Ok(())
+            })?;
+        } else {
+            self.check_listing(files)?;
+            self.retain_verified_files(files)?;
+        }
         Ok(InventoryGuards {
             files: self.guards,
             helper_guard_index: self.helper_guard_index,
@@ -1073,6 +1109,22 @@ pub fn validate_package(
     validate_package_identity(directory, expected_manifest_sha256, &PILOT_IDENTITY)
 }
 
+// The inventory must have been verified against the on-disk payload before
+// comparing a receipt to these records. Receipt metadata alone grants no trust.
+fn pinned_helper_matches(
+    identity: &TrustedIdentity<'_>,
+    binary_sha: &str,
+    source_sha: Option<&str>,
+    receipt: &serde_json::Value,
+) -> bool {
+    binary_sha == identity.helper
+        && receipt["schemaVersion"] == 1
+        && receipt["source"] == "native/windows-job.cs"
+        && receipt["sourceSha256"] == identity.helper_source
+        && receipt["exeSha256"] == identity.helper
+        && source_sha == Some(identity.helper_source)
+}
+
 fn validate_package_identity(
     directory: &Path,
     expected_manifest_sha256: Option<&str>,
@@ -1243,11 +1295,14 @@ fn validate_package_identity(
         { return Err(reject("build", "owned measurement broker proof mismatch")); }
         true
     } else {
-        if files[HELPER].sha256 != identity.helper || helper["schemaVersion"] != 1
-            || helper["source"] != "native/windows-job.cs" || helper["sourceSha256"] != identity.helper_source
-            || helper["exeSha256"] != identity.helper
-            || sources.get("native/windows-job.cs").is_none_or(|v| v.sha256 != identity.helper_source)
-        { return Err(reject("build", "pinned native helper build identity mismatch")); }
+        if !pinned_helper_matches(
+            identity,
+            &files[HELPER].sha256,
+            sources.get("native/windows-job.cs").map(|v| v.sha256.as_str()),
+            &helper,
+        ) {
+            return Err(reject("build", "pinned native helper build identity mismatch"));
+        }
         false
     };
     if manifest.build_identity.receipt_path != BUILD_RECEIPT
@@ -1622,6 +1677,33 @@ pub(crate) mod tests {
     }
     #[test]
     #[cfg(windows)]
+    fn retained_startup_image_requires_exact_bytes_and_complete_listing() {
+        let package = Package::new();
+        let root = package.root.join("standalone");
+        let write = |name: &str, bytes: &[u8]| {
+            let mut record = package.write(&format!("standalone/{name}"), bytes);
+            record.path = name.to_owned();
+            record
+        };
+        let mut files = vec![write(EXECUTABLE, &vec![42; 8 * 1024 * 1024])];
+        for n in 0..128 {
+            files.push(write(&format!("notices/case-{n}"), b"notice"));
+        }
+        files.sort_by(|a, b| js_cmp(&a.path, &b.path));
+        assert_eq!(files[0].path, EXECUTABLE);
+        let verify = || RetainedInventory::new(&root).unwrap().verify(&files);
+        let held = verify().unwrap();
+        assert!(fs::OpenOptions::new().write(true).open(root.join(EXECUTABLE)).is_err());
+        drop(held);
+        let extra = root.join("unexpected");
+        fs::write(&extra, b"extra").unwrap();
+        assert_eq!(verify().err().unwrap().stage, "inventory");
+        fs::remove_file(extra).unwrap();
+        fs::write(root.join(EXECUTABLE), vec![43; 8 * 1024 * 1024]).unwrap();
+        assert_eq!(verify().err().unwrap().stage, "payload");
+    }
+    #[test]
+    #[cfg(windows)]
     fn retained_parallel_inventory_preserves_handle_order_and_rejects_changed_payload() {
         use std::io::{Seek, SeekFrom};
         let package=Package::new();
@@ -1927,17 +2009,21 @@ pub(crate) mod tests {
             self.refingerprint("source");
         }
         #[cfg(windows)]
-        fn validate_production_helper(&self) -> Result<ValidatedPackage, ArtifactError> {
+        fn validate_helper(&self, pin: &str) -> Result<ValidatedPackage, ArtifactError> {
             self.save();
-            // Keep the Node runtime synthetic; the helper trust anchors are the
-            // production constants, never values supplied by this package.
+            // Keep Node synthetic. The caller supplies an independent helper
+            // pin, never a value derived from the package being validated.
             let identity = TrustedIdentity {
                 node: &self.node,
                 node_license: &self.license,
-                helper: HELPER_SHA,
+                helper: pin,
                 helper_source: HELPER_SOURCE_SHA,
             };
             validate_package_identity(&self.root, None, &identity)
+        }
+        #[cfg(windows)]
+        fn validate_production_helper(&self) -> Result<ValidatedPackage, ArtifactError> {
+            self.validate_helper(HELPER_SHA)
         }
         fn replace_build(&mut self, build: Value) {
             let record = self.write(BUILD_RECEIPT, &serde_json::to_vec(&build).unwrap());
@@ -2327,12 +2413,44 @@ pub(crate) mod tests {
         (value, root)
     }
     #[test]
+    fn production_helper_pins_match_historical_inventory_and_receipt() {
+        // Fixed identities from 72caf591. Standalone builds do not ship the
+        // old pilot executable. This tests its metadata contract separately
+        // from the byte-level package check below.
+        let exe = "2b834909ca0b829cd54fa6106ecc15a2cf5a4e4195dba7d1e92bf1a834b3eb8b";
+        let src = "c19f6bf8d79477ca1c6f01c87a21fb10636e466587277b7df88b90ad83377f11";
+        let receipt = json!({
+            "schemaVersion": 1, "source": "native/windows-job.cs",
+            "exeSha256": exe, "sourceSha256": src
+        });
+        let matches = |binary, source, receipt: &Value| {
+            pinned_helper_matches(&PILOT_IDENTITY, binary, source, receipt)
+        };
+        assert!(matches(exe, Some(src), &receipt));
+        assert!(!matches(src, Some(src), &receipt));
+        assert!(!matches(exe, None, &receipt));
+        assert!(!matches(exe, Some(exe), &receipt));
+        for field in ["schemaVersion", "source", "exeSha256", "sourceSha256"] {
+            let mut changed = receipt.clone();
+            changed[field] = Value::Null;
+            assert!(!matches(exe, Some(src), &changed), "{field}");
+        }
+    }
+
+    #[test]
     #[cfg(windows)]
-    fn production_helper_pins_accept_current_repository_build() {
-        let (binary, source, receipt) = repository_helper_build();
+    fn production_helper_pins_distinguish_original_and_rebuilt_packages() {
+        let (binary, source, receipt, pin) = pinned_fixture_helper();
         let mut package = Package::new();
         package.replace_helper(&binary, &source, &receipt);
-        let proof = package.validate_production_helper().unwrap();
+        let proof = if pin == HELPER_SHA {
+            package.validate_production_helper().unwrap()
+        } else {
+            let rejection = package.validate_production_helper().unwrap_err();
+            assert_eq!(rejection.stage, "build");
+            assert_eq!(rejection.message, "pinned native helper build identity mismatch");
+            package.validate_helper(REBUILT_TEST_HELPER_SHA).unwrap()
+        };
         assert_eq!(proof.status, "candidate");
         assert!(proof.source_build_matches);
     }
@@ -2344,17 +2462,7 @@ pub(crate) mod tests {
         for change_binary in [true, false] {
             let mut package = Package::new();
             package.replace_helper(&binary, &source, &receipt);
-            let validate_fixture = |package: &Package| {
-                package.save();
-                let identity = TrustedIdentity {
-                    node: &package.node,
-                    node_license: &package.license,
-                    helper: pin,
-                    helper_source: HELPER_SOURCE_SHA,
-                };
-                validate_package_identity(&package.root, None, &identity)
-            };
-            drop(validate_fixture(&package).unwrap());
+            drop(package.validate_helper(pin).unwrap());
             if pin != HELPER_SHA {
                 assert_eq!(package.validate_production_helper().unwrap_err().message,
                     "pinned native helper build identity mismatch");
@@ -2372,7 +2480,7 @@ pub(crate) mod tests {
             // Even a fully refreshed receipt and both inventory fingerprints
             // cannot authorize new helper bytes or helper source.
             package.replace_helper(&binary, &source, &receipt);
-            assert_eq!(validate_fixture(&package).unwrap_err().message,
+            assert_eq!(package.validate_helper(pin).unwrap_err().message,
                 "pinned native helper build identity mismatch");
             let rejection = package.validate_production_helper().unwrap_err();
             assert_eq!(rejection.stage, "build");

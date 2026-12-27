@@ -118,13 +118,19 @@ pub(super) fn await_writer_release() {
         thread::sleep(Duration::from_millis(10));
     }
 }
-// Tests-first unavailable observation; final unknown-lease path must record
-// identity from the actual retained owner, never from a reopened pathname.
+// The bounded child intentionally retains the entire unjoined owner until exit.
+// Inspect its live guards, never a pathname or a pre-launch identity snapshot.
+thread_local! {
+    static UNJOINED_OWNER: Cell<Option<&'static OwnedHost>> = const { Cell::new(None) };
+}
+pub(super) fn retain_unjoined_owner(host: OwnedHost) {
+    UNJOINED_OWNER.with(|owner| owner.set(Some(Box::leak(Box::new(host)))));
+}
 fn unknown_held_package_identity() -> Option<(u32, u64)> {
-    None
+    UNJOINED_OWNER.with(|owner| owner.get()?.test_packaged_helper_identity())
 }
 fn unknown_held_package_handle() -> Option<usize> {
-    None
+    UNJOINED_OWNER.with(|owner| owner.get()?.test_packaged_helper_handle())
 }
 fn checked_held_file_identity(handle: usize) -> (u32, u64) {
     #[link(name = "kernel32")]
