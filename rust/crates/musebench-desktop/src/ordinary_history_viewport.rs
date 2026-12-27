@@ -200,8 +200,12 @@ impl HistoryViewport {
                 .splice(prefix..old_count - suffix, ids.len() - prefix - suffix);
         }
         self.ids = ids;
-        self.positions = messages.iter().map(Message::reading_position).collect();
-        self.layouts = messages.iter().map(Message::row_layout_identity).collect();
+        self.positions.clear();
+        self.positions.extend(messages.iter().map(Message::reading_position));
+        // Share scratch capacity across rows, then release it with this page update.
+        let mut bytes = Vec::new();
+        self.layouts.clear();
+        self.layouts.extend(messages.iter().map(|row| row.row_layout_identity_in(&mut bytes)));
         if follow {
             self.set_reading_pause(false);
         } else {
@@ -288,6 +292,25 @@ mod tests {
         })).expect("ordinary stored history response")
             })
             .collect()
+    }
+    #[::core::prelude::v1::test]
+    fn history_layout_scratch_preserves_identity_and_discards_prior_bytes() {
+        use sha2::{Digest, Sha256};
+        let mut messages = rows(1..3);
+        messages[0].text = "Ω\n\"".repeat(2000);
+        let mut scratch = Vec::new();
+        messages[0].row_layout_identity_in(&mut scratch).unwrap();
+        let allocated = scratch.capacity();
+        let expected = serde_json::to_vec(&serde_json::json!([
+            "message-00002", "ab".repeat(32), "user", 0, 14,
+            false, null, null, null, null, null, false, null, false, "Message 2", null
+        ])).unwrap();
+        let identity = messages[1].row_layout_identity_in(&mut scratch).unwrap();
+        assert_eq!(scratch.capacity(), allocated);
+        assert_eq!(scratch, expected);
+        assert_eq!(identity, <[u8; 32]>::from(Sha256::digest(&expected)));
+        messages[1].text.push('!');
+        assert_ne!(messages[1].row_layout_identity_in(&mut scratch), Some(identity));
     }
     #[gpui_kit::test]
     fn chat_switch_animates_once_and_obsolete_reads_cannot_land_on_return(cx: &mut TestAppContext) {

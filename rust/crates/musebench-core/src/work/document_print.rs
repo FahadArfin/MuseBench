@@ -575,10 +575,13 @@ fn render_for(
     let pages = array(&layout);
     let page = &data["page"];
     let mut style = include_str!("document_print_style.css").to_owned();
-    // Ask the print engine to preserve author-specified run colors and fills.
-    style.push_str("*{-webkit-print-color-adjust:exact;print-color-adjust:exact}");
     if presentation == Presentation::Native {
+        // Ask the print engine to preserve author-specified run colors and fills.
+        style.push_str("*{-webkit-print-color-adjust:exact;print-color-adjust:exact}");
         style.push_str("header,footer,h1,h2,h3,h4,h5,h6,li{white-space:pre-wrap;overflow-wrap:anywhere}footer{display:flow-root}");
+    } else {
+        // The legacy inline style ended at the last rule, without a file newline.
+        style.truncate(style.trim_end().len());
     }
     for name in [
         "width",
@@ -595,8 +598,13 @@ fn render_for(
             .ok_or_else(|| invalid("Invalid document language tag"))?,
         None => "und",
     };
+    let language_attr = if presentation == Presentation::Native {
+        format!(r#" lang="{language}""#)
+    } else {
+        String::new()
+    };
     let mut out = format!(
-        r#"<!doctype html><html lang="{language}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: musebench-work-asset:; style-src 'unsafe-inline'"><title>{}</title><style>{style}</style></head><body>"#,
+        r#"<!doctype html><html{language_attr}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: musebench-work-asset:; style-src 'unsafe-inline'"><title>{}</title><style>{style}</style></head><body>"#,
         escape_bounded(title, MAX_HTML.saturating_sub(style.len()))?
     );
     let header = escape(text(&page["header"]));

@@ -20,6 +20,7 @@ fn scheduled_background_chat_preserves_selection_and_original_history() {
         let run = |helper: &str, action: &str, args: &[&str]| -> Value {
             let out = Command::new("node")
                 .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+                .env("CARGO_TARGET_DIR", schedule_target())
                 .arg(format!("test/fixtures/{helper}.mjs"))
                 .args([action, &data, &projects])
                 .args(args)

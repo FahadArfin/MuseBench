@@ -3480,14 +3480,9 @@ pub(crate) mod work_task4_tests {
             while let Some(read) = endpoint.try_recv() {
                 reads.push(read);
             }
-            assert_eq!(
-                reads.len(),
-                2,
-                "ack refresh and invalidation each use ordinary source reads"
-            );
-            assert!(reads
-                .iter()
-                .all(|r| matches!(r.request, WorkRequest::LibraryRead(_))));
+            assert_eq!(reads.len(), 1, "only one page may be in flight");
+            assert!(matches!(reads[0].request, WorkRequest::LibraryRead(_)));
+            assert!(panel.deferred_page.is_some(), "current page must be queued");
             endpoint
                 .complete(reads[0].ticket.clone(), Ok(page_value()))
                 .unwrap();
@@ -3498,8 +3493,11 @@ pub(crate) mod work_task4_tests {
                 "prior read cannot replace exact current LibraryTicket"
             );
             assert_eq!(panel.measurement.as_ref().unwrap().scroll.logical_scroll_top_index(), 0, "stale source page cannot restore a selected row");
+            let current = endpoint.try_recv().expect("deferred current page");
+            assert!(matches!(current.request, WorkRequest::LibraryRead(_)));
+            assert!(endpoint.try_recv().is_none());
             endpoint
-                .complete(reads[1].ticket.clone(), Ok(page_value()))
+                .complete(current.ticket, Ok(page_value()))
                 .unwrap();
             panel.poll();
             assert_eq!(

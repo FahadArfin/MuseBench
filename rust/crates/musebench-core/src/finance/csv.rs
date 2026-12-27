@@ -263,44 +263,46 @@ fn parse_csv_impl(
         }
         Ok(lower.iter().position(|v| v == &name))
     };
-    for key in ["date", "description", "amount"] {
-        if index(key)?.is_none() {
+    let required = |key: &str| -> Result<usize, FinanceError> {
+        if let Some(position) = index(key)? {
+            Ok(position)
+        } else {
             let name = property(columns, key)
                 .filter(|v| truthy(v))
                 .map(js_string)
                 .transpose()?
                 .unwrap_or_else(|| key.to_owned());
-            return Err(FinanceError::new(format!(
+            Err(FinanceError::new(format!(
                 "CSV is missing the {name} column. Choose matching column names."
-            )));
+            )))
         }
-    }
-    let indices = [
-        index("date")?,
-        index("description")?,
-        index("amount")?,
-        index("category")?,
-        index("type")?,
-    ];
+    };
+    let date_column = required("date")?;
+    let description_column = required("description")?;
+    let amount_column = required("amount")?;
+    // Optional mappings are read after validating the amount. Cache their
+    // lookups, but propagate conversion errors in row order with row context.
+    let category_column = index("category");
+    let type_column = index("type");
     let mut rows = Vec::with_capacity(records.len());
     for (i, values) in records.iter().enumerate() {
         let result = (|| -> Result<OrdinaryCsvRow, FinanceError> {
             if values.len() != headers.len() {
                 return Err(FinanceError::new("Column count does not match the header."));
             }
-            let get = |key: usize| -> &str {
-                indices[key]
+            let optional = |position: Option<usize>| -> &str {
+                position
                     .and_then(|n| values.get(n))
                     .map(String::as_str)
                     .unwrap_or("")
             };
-            let date = finance_date(&json!(get(0).trim_matches(js_whitespace)))?;
+            let date = finance_date(&json!(values[date_column].trim_matches(js_whitespace)))?;
             let mut merchant_tail = None;
-            let merchant = short(get(1), 180, &mut merchant_tail);
+            let merchant = short(&values[description_column], 180, &mut merchant_tail);
             if merchant.is_empty() {
                 return Err(FinanceError::new("Description is empty."));
             }
-            let decimal = get(2);
+            let decimal = values[amount_column].as_str();
             let income_sign = positive == Some(&json!("income"));
             let normalized;
             let decimal_value = if matches!(format, "grouped-period" | "grouped-comma") {
@@ -315,7 +317,7 @@ fn parse_csv_impl(
                 normalized.as_str()
             } else { decimal };
             let amount = money_minor(&json!(decimal_value), currency, runtime)? * if income_sign { -1 } else { 1 };
-            let category = get(3);
+            let category = optional(category_column.clone()?);
             let mut category_tail = None;
             let category = short(
                 if category.is_empty() {
@@ -326,7 +328,9 @@ fn parse_csv_impl(
                 80,
                 &mut category_tail,
             );
-            let explicit = crate::history_find::js_lowercase(get(4).trim_matches(js_whitespace));
+            let explicit = crate::history_find::js_lowercase(
+                optional(type_column.clone()?).trim_matches(js_whitespace),
+            );
             if !explicit.is_empty()
                 && !["income", "expense", "refund", "transfer"].contains(&explicit.as_str())
             {

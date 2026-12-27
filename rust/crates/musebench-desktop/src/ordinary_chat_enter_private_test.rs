@@ -840,7 +840,7 @@ impl Journey {
 pub(in crate::ordinary_startup_view) fn run() {
     use musebench_platform::ordinary_profile::SavedOptionChange;
     let mode = match std::env::var("MB_TEST_FEATURES").as_deref() {
-        Ok("enter-saved") => Mode::Saved,
+        Ok("enter-saved" | "enter-history-benchmark") => Mode::Saved,
         Ok("enter-project") => Mode::Project,
         Ok("enter-mixed") => Mode::Mixed,
         Ok("enter-welcome") => Mode::Welcome,
@@ -978,6 +978,11 @@ pub(in crate::ordinary_startup_view) fn run() {
             fs::File::create_new(folder.join("chat-enter.auth")).unwrap();
         }
         let WorkspaceStart::Saved(saved) = prepare(OrdinaryProfileMode::Existing);
+        if std::env::var("MB_TEST_FEATURES").as_deref() == Ok("enter-history-benchmark") {
+            saved_history::benchmark::run(saved, run);
+            assert!(!folder.join("chat-enter.dispatches").exists());
+            return;
+        }
         fs::File::create_new(folder.join("chat-enter.paced")).unwrap();
         let mut journey = Journey {
             toolbar: Vec::new(),

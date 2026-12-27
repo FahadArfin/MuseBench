@@ -913,13 +913,19 @@ impl Actor {
                     refresh.state=MeasurementRefreshState::Failed;
                 }
             }
-            if !same { state.measurement_history=None; state.measurement_history_anchor=None; state.measurement_history_causal=None; }
+            // Even an unchanged revision has a new source serial. Hide the
+            // snapshot until its ACK, retaining only a compatible baseline.
+            state.measurement_history = None;
+            if !same {
+                state.measurement_history_anchor = None;
+                state.measurement_history_causal = None;
+            }
             // Only an actual source-published Code event can extend the last
             // ACKed baseline. The event is delivered before its matching Code
             // invalidation on the same owned pipe; mere numeric equality is
             // not a source or owner witness.
             if parsed["cause"]["kind"] == "code-event" {
-                let base = state.measurement_history.as_ref().or(state.measurement_history_anchor.as_ref()).or_else(||state.measurement_refresh.as_ref().map(|r|&r.baseline));
+                let base = state.measurement_history_anchor.as_ref().or_else(||state.measurement_refresh.as_ref().map(|r|&r.baseline));
                 let candidate = latest.filter(|new| new.code_revision.is_some() && base.is_some_and(|old|same_measurement_history(old,new))).cloned();
                 state.measurement_history_causal = candidate;
             }

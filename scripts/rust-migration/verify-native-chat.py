@@ -87,6 +87,7 @@ def main():
         "reload": "Recover a failed history read without resending the draft",
         "keyboard": "Ctrl+Tab while a connected response is streaming",
         "escape": "Press Escape after the first response update",
+        "history-benchmark": "Measure native scrolling and process memory with synthetic history",
     }.items():
         start.add_argument("--" + name, dest="mode", action="store_const", const=name, help=hint)
     parser.set_defaults(mode="saved")
@@ -107,6 +108,11 @@ def main():
                       MB_TEST_FEATURES=mode, RUST_MIN_STACK="67108864")
     capture(exe, run, tag, "private_chat_enter_window")
     proof = json.loads((run / "observed.json").read_text("utf-8"))
+    if args.mode == "history-benchmark":
+        if proof["retained_rows"] != 600 or proof["scroll"]["samples"] != 120:
+            raise RuntimeError("Incomplete history benchmark")
+        print(json.dumps(proof, indent=2))
+        return
     if proof["hub"] != (args.mode in ("project", "mixed")):
         raise RuntimeError("Unexpected entry point")
     verify_store(run.parent / "disposable-profile" / "source-data" / "musebench.sqlite", proof, args.mode)

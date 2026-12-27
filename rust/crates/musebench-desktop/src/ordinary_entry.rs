@@ -1,8 +1,6 @@
 #[cfg(windows)]
 fn run_ordinary_code(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
-    let exe = std::env::current_exe()?;
-    let inputs=ordinary_payload::OrdinaryPayload::for_window(&exe,args)?;
-    let result = run_ordinary_admitted(args,inputs);
+    let result = run_ordinary_admitted(args, None);
     if let Err(error) = &result { show_ordinary_start_failure(error.as_ref(),args); }
     result
 }
@@ -32,7 +30,7 @@ fn run_ordinary_chooser(args:&[String])->Result<(),Box<dyn std::error::Error>> {
     #[cfg(feature = "standalone")]
     let runtime:Option<musebench_platform::process::WorkRehomeRuntime>=None;
     let Some(selected)=ordinary_profile_chooser::choose(runtime.as_ref())? else{return Ok(());};
-    let result = run_ordinary_admitted(&selected, inputs);
+    let result = run_ordinary_admitted(&selected, Some(inputs));
     if let Err(error) = &result { show_ordinary_start_failure(error.as_ref(),&selected); }
     result
 }
@@ -62,18 +60,44 @@ fn show_ordinary_start_failure(error:&(dyn std::error::Error + 'static), selecte
 }
 include!("ordinary_launch_intent.rs");
 #[cfg(windows)]
-fn run_ordinary_admitted(args:&[String],inputs:ordinary_payload::OrdinaryPayload)->Result<(),Box<dyn std::error::Error>> {
+fn prepare_workspace(args: &[String], inputs: ordinary_payload::OrdinaryPayload)
+    -> Result<ordinary_startup_view::WorkspaceStart, Box<dyn std::error::Error>>
+{
     use musebench_platform::{ordinary_admission::OrdinaryProfileMode, ordinary_profile::OrdinaryProfile};
-    #[cfg(not(feature = "standalone"))]
-    use ordinary_code_view::OrdinaryCodeView;
-    use ordinary_startup_view::{OrdinaryStartupView, WorkspaceStart};
+    use ordinary_startup_view::WorkspaceStart;
     use std::sync::Arc;
     let intent = ordinary_launch_intent(args)?;
     let profile=Arc::new(match intent.profile_request().mode(){
         OrdinaryProfileMode::New=>OrdinaryProfile::create(intent.profile_request(),intent.scope())?,
         OrdinaryProfileMode::Existing=>OrdinaryProfile::open_existing(intent.profile_request(),intent.scope())?,
     });
-    let startup=WorkspaceStart::prepare(intent.profile_request().mode(),profile,inputs,intent.owner_generation().to_owned())?;
+    WorkspaceStart::prepare(intent.profile_request().mode(),profile,inputs,intent.owner_generation().to_owned())
+}
+
+#[cfg(windows)]
+fn run_ordinary_admitted(args: &[String], selected: Option<ordinary_payload::OrdinaryPayload>)
+    -> Result<(), Box<dyn std::error::Error>>
+{
+    #[cfg(not(feature = "standalone"))]
+    use ordinary_code_view::OrdinaryCodeView;
+    use ordinary_startup_view::{OrdinaryStartupView, WorkspaceStart};
+    // Overlap read-only validation with DirectWrite and DirectX initialization.
+    // The chooser already owns a validated package. Never open a profile or
+    // publish a window until the full inventory and every read guard are ready.
+    let args = args.to_vec();
+    let pending = match selected {
+        Some(package) => Ok(package),
+        None => {
+            let exe = std::env::current_exe()?;
+            let flags = args.clone();
+            Err(std::thread::Builder::new().name("Package verification".into()).spawn(move || {
+                ordinary_payload::OrdinaryPayload::for_window(&exe, &flags)
+                    .map_err(|error| error.to_string())
+            })?)
+        }
+    };
+    let failure = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let report = failure.clone();
     // The actor retains the original validated package, profile and worker.
     gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(move |cx| {
         gpui_kit::init(cx);
@@ -81,6 +105,21 @@ fn run_ordinary_admitted(args:&[String],inputs:ordinary_payload::OrdinaryPayload
         if let Some(palette) = settings_destination::SystemContrast::read() {
             gpui_kit::component::Theme::update(cx, |theme| palette.apply(theme));
         }
+        let ready = (|| -> Result<WorkspaceStart, Box<dyn std::error::Error>> {
+            let inputs = match pending {
+                Ok(package) => package,
+                Err(worker) => worker.join().map_err(|_| "Package verification failed")??,
+            };
+            prepare_workspace(&args, inputs)
+        })();
+        let startup = match ready {
+            Ok(startup) => startup,
+            Err(error) => {
+                *report.borrow_mut() = Some(error);
+                cx.quit();
+                return;
+            }
+        };
         cx.on_window_closed(|cx,_|if cx.windows().is_empty(){cx.quit();}).detach();
         let options=WindowOptions{titlebar:Some(TitlebarOptions{title:Some("MuseBench".into()),appears_transparent:cfg!(all(windows,feature="standalone")),..Default::default()}),window_bounds:Some(WindowBounds::Windowed(Bounds::centered(None,size(px(1200.),px(850.)),cx))),app_id:Some(PILOT_ID.into()),..Default::default()};
         let opened=match startup {
@@ -88,8 +127,11 @@ fn run_ordinary_admitted(args:&[String],inputs:ordinary_payload::OrdinaryPayload
             WorkspaceStart::Full(actor)=>gpui_kit::open_window(options,cx,|window,cx|cx.new(|cx|OrdinaryCodeView::new(actor,window,cx))).map(|_|()),
             WorkspaceStart::Saved(saved)=>gpui_kit::open_window(options,cx,|window,cx|cx.new(|cx|OrdinaryStartupView::new(saved,window,cx))).map(|_|()),
         };
-        if let Err(error)=opened {eprintln!("Ordinary Code window unavailable: {error}");cx.quit();}
+        if let Err(error) = opened {
+            *report.borrow_mut() = Some(format!("Ordinary Code window unavailable: {error}").into());
+            cx.quit();
+        }
     });
-    // The actor retains the original validated package through worker shutdown.
-    Ok(())
+    let result = failure.borrow_mut().take().map_or(Ok(()), Err);
+    result
 }

@@ -64,6 +64,10 @@ fn saved_history_rejects_same_selection_from_replaced_profile() {
 #[path = "ordinary_saved_history_navigation_test.rs"]
 mod navigation_tests;
 
+#[cfg(all(test, windows, feature = "standalone", debug_assertions))]
+#[path = "ordinary_history_benchmark_private_test.rs"]
+pub(super) mod benchmark;
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Message {
@@ -262,13 +266,24 @@ impl Message {
     // Hash only bounded presentation identity, not retained text. A dynamic
     // attachment, preview or screenshot is deliberately unprovable here.
     pub(super) fn row_layout_identity(&self) -> Option<[u8; 32]> {
+        self.row_layout_identity_in(&mut Vec::new())
+    }
+
+    pub(super) fn row_layout_identity_in(&self, bytes: &mut Vec<u8>) -> Option<[u8; 32]> {
         use sha2::{Digest, Sha256};
         if self.screenshot.is_some() || !self.attachments.is_empty() || !self.preview_links.is_empty() { return None; }
-        let state = serde_json::json!([self.id, self.revision, self.role, self.offset, self.text_length,
-            self.capture_truncated, self.omitted_size, self.matched, self.helpful, self.at, self.turn_id,
-            self.auto_preview_ready, self.source, self.unverified_attachments, self.text, self.display_text]);
-        let bytes = serde_json::to_vec(&state).ok()?;
-        Some(Sha256::digest(bytes).into())
+        // A borrowed tuple serializes as the same JSON array without allocating
+        // an intermediate Value and copying every retained string into it.
+        bytes.clear();
+        // Keep JSON map ordering for the rare oversized-message placeholder.
+        let omitted = self.omitted_size.map(serde_json::to_value).transpose().ok()?;
+        serde_json::to_writer(&mut *bytes, &(
+            &self.id, &self.revision, &self.role, self.offset, self.text_length,
+            self.capture_truncated, omitted, &self.matched, self.helpful, &self.at,
+            &self.turn_id, self.auto_preview_ready, self.source, self.unverified_attachments,
+            &self.text, &self.display_text,
+        )).ok()?;
+        Some(Sha256::digest(bytes.as_slice()).into())
     }
 
     pub(super) fn reading_position(&self) -> Option<ReadingPosition> {

@@ -319,6 +319,11 @@ fn project_text_copy_creates_only_a_fresh_purpose_bound_text_file() {
         let held=files.retain(owner,purpose,path,true).unwrap();
         grants.issue(owner,purpose,held,30_000).unwrap().id
     };
+    let cancelled=issue(&mut grants,path.clone());
+    let mut pending=files.consume_file(&mut grants,owner,&cancelled,purpose).unwrap();
+    pending.write_all(b"partial").unwrap();
+    drop(pending);
+    assert!(!path.try_exists().unwrap());
     let id=issue(&mut grants,path.clone());
     let mut file=files.consume_file(&mut grants,owner,&id,purpose).unwrap();
     file.write_all(b"draft\n").unwrap();
@@ -327,7 +332,8 @@ fn project_text_copy_creates_only_a_fresh_purpose_bound_text_file() {
     let mut actual=Vec::new();
     file.read_to_end(&mut actual).unwrap();
     assert_eq!(actual,b"draft\n");
-    drop(file);
+    commit_terminal_output(file).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(),b"draft\n");
     assert!(files.consume_file(&mut grants,owner,&id,purpose).is_err());
     assert!(files.retain(owner,purpose,path.clone(),true).is_err());
     let conflict=dir.join("conflict.txt");

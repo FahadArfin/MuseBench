@@ -197,6 +197,19 @@ impl<'de> Deserialize<'de> for CompiledResources {
 }
 
 #[cfg(any(windows, test))]
+fn verification_readers(files: usize, available: usize) -> usize {
+    // Standalone packages have a large executable and several hundred
+    // notices. Let a second reader verify those while the first hashes
+    // the executable. Keep small inventories on the calling thread.
+    let limit = match files {
+        0..128 => 1,
+        128..512 => 2,
+        _ => 4,
+    };
+    available.clamp(1, limit)
+}
+
+#[cfg(any(windows, test))]
 fn verification_work_order(files: &[FileRecord]) -> Vec<usize> {
     let mut order: Vec<_> = (0..files.len()).collect();
     // Start large payloads first; subsequent work is claimed by the next free
@@ -727,8 +740,11 @@ impl RetainedInventory {
     }
 
     fn retain_verified_files(&mut self, files: &[FileRecord]) -> Result<(), ArtifactError> {
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(4));
-        let verified = if files.len() < 512 || threads == 1 {
+        let threads = verification_readers(
+            files.len(),
+            std::thread::available_parallelism().map_or(1, usize::from),
+        );
+        let verified = if threads == 1 {
             self.verify_files(files)?
         } else {
             use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1584,6 +1600,14 @@ pub(crate) mod tests {
         for file in &mut files {file.bytes=0;}
         assert_eq!(verification_work_order(&files),(0..files.len()).collect::<Vec<_>>());
         assert!(verification_work_order(&[]).is_empty());
+    }
+    #[test]
+    fn standalone_inventory_overlaps_executable_and_notice_verification() {
+        assert_eq!(verification_readers(127, 8), 1);
+        assert_eq!(verification_readers(128, 8), 2);
+        assert_eq!(verification_readers(399, 1), 1);
+        assert_eq!(verification_readers(399, 8), 2);
+        assert_eq!(verification_readers(512, 8), 4);
     }
     #[test]
     fn validation_results_restore_original_owned_values_and_reject_gaps_or_duplicates() {
