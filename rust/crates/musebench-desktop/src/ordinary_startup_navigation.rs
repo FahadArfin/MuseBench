@@ -189,6 +189,7 @@ pub(super) struct Navigation {
     pub(super) linked: chat_relations::LinkedChat,
     pub writing: bool,
     pub(super) switching_chat: bool,
+    pub(super) sidebar_switch: Option<sidebar_collections::SidebarSwitch>,
     pub(super) creating_chat: bool,
     unknown: bool,
     failed_commits: Vec<FailedCommit>,
@@ -315,6 +316,7 @@ impl Navigation {
             linked: Default::default(),
             writing: false,
             switching_chat: false,
+            sidebar_switch: None,
             creating_chat: false,
             unknown: false,
             failed_commits: Vec::new(),
@@ -471,6 +473,11 @@ impl OrdinaryStartupView {
         self.navigation.writing = true;
         self.navigation.switching_chat = switching || matches!(&action, Action::SearchOpen(_));
         self.navigation.creating_chat = creating_chat;
+        self.navigation.sidebar_switch = match &action {
+            Action::Listed(row) if self.section == Section::Code =>
+                Some(sidebar_collections::SidebarSwitch::new(row)),
+            _ => None,
+        };
         if self.navigation.switching_chat {
             self.summary = None;
             self.chat_tools_expanded = false;
@@ -621,6 +628,7 @@ impl OrdinaryStartupView {
                 }
                 this.loading=false;this.navigation.writing=false;
                 this.navigation.switching_chat=false;
+                if result.is_err() { this.navigation.sidebar_switch = None; }
                 this.navigation.creating_chat=false;
                 let result = match (&action, result) {
                     (Action::RetryBrowse(target), Ok(sidebar)) if !retry_browse_confirmed(target, sidebar.active.as_ref()) => Err(ColdComposerError::Unknown),

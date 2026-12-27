@@ -1,7 +1,7 @@
 use gpui_kit::prelude::FluentBuilder;
 use super::*;
 use gpui_kit::component::Icon;
-use musebench_platform::ordinary_profile::{SidebarCollection, SidebarSection};
+use musebench_platform::ordinary_profile::{SidebarChat, SidebarCollection, SidebarSection};
 
 #[path = "ordinary_startup_sidebar_traversal.rs"]
 mod traversal;
@@ -42,7 +42,43 @@ impl Collections {
     fn shows(&self, section: &SidebarSection) -> bool { self.get(section).is_some() }
 }
 
+// A click during a read replaces the previous intent. Never race two saved
+// selections, and never replay a row from a replaced sidebar page.
+pub(super) struct SidebarSwitch {
+    destination: Selection,
+    pending: Option<(Arc<SidebarSection>, SidebarChat)>,
+}
+
+impl SidebarSwitch {
+    pub(super) fn new(row: &SidebarChat) -> Self {
+        Self {
+            destination: Selection { project_id: row.project_id.clone(), task_id: Some(row.id.clone()) },
+            pending: None,
+        }
+    }
+
+    fn request(&mut self, token: &Arc<SidebarSection>, row: &SidebarChat) {
+        let same = self.destination.project_id == row.project_id
+            && self.destination.task_id.as_ref() == Some(&row.id);
+        self.pending = (!same).then(|| (token.clone(), row.clone()));
+    }
+}
+
 impl OrdinaryStartupView {
+    pub(super) fn finish_sidebar_switch(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.navigation.sidebar_switch.is_none() || self.navigation.switching_chat
+            || self.opening_chat_editor() { return; }
+        let Some(SidebarSwitch { destination, pending: Some((token, row)) }) =
+            self.navigation.sidebar_switch.take() else { return; };
+        if self.section == Section::Code && !self.closing && !self.welcome_open
+            && self.selected.as_ref() == Some(&destination) && self.saved.sidebar.active == self.selected
+            && self.composer.preview_ready(&self.selected) && self.saved.sidebar.collections.current(&token)
+            && self.section_rows(&token).iter().any(|r| r.id == row.id && r.project_id == row.project_id)
+        {
+            self.navigate_saved(navigation::Action::Listed(row), w, cx);
+        }
+    }
+
     pub(super) fn section_rows(&self, section: &SidebarSection) -> &[musebench_platform::ordinary_profile::SidebarChat] {
         if matches!(section, SidebarSection::Chats(id) if self.projects_collapsed || !self.project_is_expanded(id)) {
             return &[];
@@ -383,19 +419,36 @@ impl OrdinaryStartupView {
                     .accessibility_label(label).tooltip(hint).child(content)
                     .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                     .on_activate(
-                        busy,
+                        busy && self.navigation.sidebar_switch.is_none(),
                         cx.listener(move |this, _, w, cx| {
-                            let state = &this.saved.sidebar.collections;
-                            if state.current(&visible) {
-                                this.navigate_saved(
-                                    navigation::Action::Listed(entry.clone()),
-                                    w,
-                                    cx,
-                                );
+                            if !this.saved.sidebar.collections.current(&visible) { return; }
+                            if let Some(switch) = &mut this.navigation.sidebar_switch {
+                                switch.request(&visible, &entry);
+                                return;
                             }
+                            if current && this.composer.preview_ready(&this.selected)
+                                && !this.has_full_view() && !this.chat_find_open()
+                                && this.can_toggle_chat_focus() && !this.chat_focus_navigation_open()
+                                && !this.summary_diff_visible() && !this.at_search_hit
+                                && this.selected.as_ref().is_some_and(|s| s.project_id == entry.project_id
+                                    && s.task_id.as_ref() == Some(&entry.id))
+                            {
+                                return;
+                            }
+                            this.navigate_saved(navigation::Action::Listed(entry.clone()), w, cx);
                         }),
                     );
-            let anchor = div().id(SharedString::from(format!(
+            let anchor = div();
+            #[cfg(all(test, feature = "standalone", debug_assertions))]
+            let anchor = {
+                let id = row.id.clone();
+                anchor.on_children_prepainted(move |bounds, _, _| {
+                    if let Some(b) = bounds.first() {
+                        super::local_cli::private_window::chat_enter::record_row(&id, b.center());
+                    }
+                })
+            };
+            let anchor = anchor.id(SharedString::from(format!(
                 "ordinary.sidebar.anchor.{section:?}.{}.{}", row.project_id, row.id
             )));
             let anchor = match focus {

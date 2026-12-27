@@ -1035,6 +1035,7 @@ impl OrdinaryStartupView {
         if self.section == Section::Code && !self.workspace_read_pending() {
             self.ensure_composer(window, cx);
         }
+        self.finish_sidebar_switch(window, cx);
         let busy = self.busy();
         if !busy { self.remember_workspace_visit(); }
         let selection_busy=self.chat_selection_busy();

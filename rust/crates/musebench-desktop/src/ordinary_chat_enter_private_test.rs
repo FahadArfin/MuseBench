@@ -68,6 +68,18 @@ pub(in crate::ordinary_startup_view) fn holding_capture() -> bool {
 
 type Target = Option<gpui::Point<gpui::Pixels>>;
 thread_local! {
+    static ROWS: std::cell::RefCell<std::collections::HashMap<String, gpui::Point<gpui::Pixels>>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+pub(in crate::ordinary_startup_view) fn record_row(id: &str, point: gpui::Point<gpui::Pixels>) {
+    ROWS.with(|rows| rows.borrow_mut().insert(id.to_owned(), point));
+}
+
+fn click_row(id: &str, w: &mut Window, cx: &mut App) -> Result<(), String> {
+    click(ROWS.with(|rows| rows.borrow().get(id).copied()), w, cx)
+}
+thread_local! {
     static CANCEL: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
     static SETUP: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
     static IMPORT: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
@@ -303,14 +315,17 @@ impl Journey {
                 self.toolbar = TOOLBAR.take();
                 if self.toolbar.len() < 6 { return Err("Incomplete chat toolbar".into()); }
                 HOLD.set(true);
-                view.navigate_saved(navigation::Action::Task(self.other.project_id.clone(),
-                    self.other.task_id.clone().unwrap()), w, cx);
+                click_row(self.other.task_id.as_deref().unwrap(), w, cx)?;
                 self.step = Step::Returning;
             }
             Step::Returning if HOLD.get() => {
                 if !view.navigation.switching_chat || !view.steady_chat() { return Err("Lost switch".into()); }
                 if !self.shot.take(w, "chat-switch.jpg")? { return Ok(false); }
                 if self.toolbar != TOOLBAR.take() { return Err("Toolbar moved during navigation".into()); }
+                for _ in 0..12 {
+                    click_row(self.task.as_deref().unwrap(), w, cx)?;
+                    click_row(self.other.task_id.as_deref().unwrap(), w, cx)?;
+                }
                 EDITOR.set(true);
                 HOLD.set(false);
             }
@@ -320,11 +335,19 @@ impl Journey {
                 if self.toolbar != opening {
                     return Err(format!("Toolbar changed while opening: {:?} -> {:?}", self.toolbar, opening));
                 }
+                if view.selected.as_ref() != Some(&self.other) { return Err("Wrong first chat".into()); }
+                for _ in 0..12 {
+                    click_row(self.other.task_id.as_deref().unwrap(), w, cx)?;
+                    click_row(self.task.as_deref().unwrap(), w, cx)?;
+                }
                 EDITOR.set(false);
             }
             Step::Returning if !view.busy() && view.composer.preview_ready(&view.selected) => {
-                if view.selected.as_ref() != Some(&self.other) { return Err("Wrong chat".into()); }
-                view.navigate_saved(navigation::Action::Task(self.project.clone(), self.task.clone().unwrap()), w, cx);
+                if view.navigation.sidebar_switch.is_some() { return Ok(false); }
+                if view.selected.as_ref().and_then(|s| s.task_id.as_ref()) != self.task.as_ref() {
+                    return Err("Rapid clicks lost the final selection".into());
+                }
+                for _ in 0..8 { click_row(self.task.as_deref().unwrap(), w, cx)?; }
                 self.step = Step::Preference;
             }
             Step::Preference if view.section == Section::Code && !view.busy()
