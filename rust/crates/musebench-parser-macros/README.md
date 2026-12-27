@@ -21,6 +21,6 @@ running the tests. Cargo writes its reduced lock alongside the fixture.
 
 ```powershell
 Copy-Item rust/Cargo.lock test/fixtures/rust-parser-compat/Cargo.lock
-cargo +1.98.1 test --offline --manifest-path test/fixtures/rust-parser-compat/Cargo.toml
-cargo +1.98.1 tree --offline --locked --manifest-path rust/Cargo.toml --target all -i mac
+cargo +1.101.0 test --offline --manifest-path test/fixtures/rust-parser-compat/Cargo.toml
+cargo +1.101.0 tree --offline --locked --manifest-path rust/Cargo.toml --target all -i mac
 ```

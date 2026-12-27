@@ -41,10 +41,10 @@ export async function captureBuild({sourceRoot=PROJECT,output,standalone=false}=
   try{const result=await exec(binary,args,{cwd:rust,env:executionEnvironment,windowsHide:true,maxBuffer:64*1024*1024,encoding:'utf8'});await writeFile(path.join(output,label+'.stdout.log'),result.stdout,{flag:'wx'});await writeFile(path.join(output,label+'.stderr.log'),result.stderr,{flag:'wx'});return {stdout:result.stdout,exitCode:0};}
   catch(error){await writeFile(path.join(output,label+'.stdout.log'),String(error.stdout??''),{flag:'wx'});await writeFile(path.join(output,label+'.stderr.log'),String(error.stderr??''),{flag:'wx'});await writeFile(path.join(output,label+'.failure.json'),json({exitCode:error.code??null,signal:error.signal??null}),{flag:'wx'});throw Error(label+' failed; no build receipt.');}
  };
- const compilerPath=(await command(rustup,['which','--toolchain','1.98.1','rustc'],'rustup-which-rustc')).stdout.trim(),plan=planPinnedCargoBuild({compilerPath,environment:executionEnvironment});executionEnvironment=plan.environment;
+ const compilerPath=(await command(rustup,['which','--toolchain','1.101.0','rustc'],'rustup-which-rustc')).stdout.trim(),plan=planPinnedCargoBuild({compilerPath,environment:executionEnvironment});executionEnvironment=plan.environment;
  const compilerRecord=await fileRecord(compilerPath,'rustc.exe');
- const version=(await command(cargo,['+1.98.1','-V'],'cargo-version')).stdout.trim(),compiler=(await command(compilerPath,['-Vv'],'effective-rustc-version')).stdout.trim();
- if(!version.startsWith('cargo 1.98.1 ')||!compiler.startsWith('rustc 1.98.1 '))throw Error('Pinned Rust toolchain identity required.');
+ const version=(await command(cargo,['+1.101.0','-V'],'cargo-version')).stdout.trim(),compiler=(await command(compilerPath,['-Vv'],'effective-rustc-version')).stdout.trim();
+ if(!version.startsWith('cargo 1.101.0 ')||!compiler.startsWith('rustc 1.101.0 '))throw Error('Pinned Rust toolchain identity required.');
  const metadataArgs=standalone?[...plan.metadataArgs,'--features','musebench-desktop/standalone']:plan.metadataArgs,metadata=(await command(cargo,metadataArgs,'cargo-metadata')).stdout,parsed=JSON.parse(metadata);
  if(path.resolve(parsed.workspace_root)!==rust||path.resolve(parsed.target_directory)!==path.join(rust,'target')||!parsed.resolve?.nodes?.length||!parsed.packages?.length)throw Error('Complete locked all-target Cargo metadata and existing target required.');
  const metadataFile=path.join(output,'cargo-metadata.json');await writeFile(metadataFile,metadata,{flag:'wx'});

@@ -6,35 +6,17 @@ const PHASES: usize = 256;
 pub(super) struct Filter {
     rate: usize,
     radius: usize,
-    taps: Vec<Vec<f32>>,
+    taps: Vec<std::sync::OnceLock<Vec<f32>>>,
     samples: Vec<f32>,
     start: usize,
 }
 
 impl Filter {
     pub(super) fn new(rate: u32) -> Self {
-        use std::f64::consts::PI;
         let cutoff = 0.97 * OUTPUT_RATE as f64 / f64::from(rate);
         let radius = (16. / cutoff).ceil() as usize;
-        let taps = (0..=PHASES)
-            .map(|phase| {
-                let fraction = phase as f64 / PHASES as f64;
-                let mut weights: Vec<f32> = (0..2 * radius)
-                    .map(|i| {
-                        let x = i as f64 + 1. - radius as f64 - fraction;
-                        let angle = PI * x * cutoff;
-                        let sinc = if angle == 0. { 1. } else { angle.sin() / angle };
-                        let window = PI * x / radius as f64;
-                        (sinc * (0.42 + 0.5 * window.cos() + 0.08 * (2. * window).cos())) as f32
-                    })
-                    .collect();
-                let sum: f32 = weights.iter().sum();
-                for tap in &mut weights {
-                    *tap /= sum;
-                }
-                weights
-            })
-            .collect();
+        // A 48 kHz source uses only phase zero. Build other kernels on demand.
+        let taps = (0..=PHASES).map(|_| std::sync::OnceLock::new()).collect();
         Self {
             rate: rate as usize,
             radius,
@@ -64,7 +46,26 @@ impl Filter {
                 return;
             }
             let phase = ((clock % OUTPUT_RATE) * PHASES + OUTPUT_RATE / 2) / OUTPUT_RATE;
-            let weights = &self.taps[phase];
+            let weights = self.taps[phase].get_or_init(|| {
+                use std::f64::consts::PI;
+                let cutoff = 0.97 * OUTPUT_RATE as f64 / self.rate as f64;
+                let radius = self.radius;
+                let fraction = phase as f64 / PHASES as f64;
+                let mut weights: Vec<f32> = (0..2 * radius)
+                    .map(|i| {
+                        let x = i as f64 + 1. - radius as f64 - fraction;
+                        let angle = PI * x * cutoff;
+                        let sinc = if angle == 0. { 1. } else { angle.sin() / angle };
+                        let window = PI * x / radius as f64;
+                        (sinc * (0.42 + 0.5 * window.cos() + 0.08 * (2. * window).cos())) as f32
+                    })
+                    .collect();
+                let sum: f32 = weights.iter().sum();
+                for tap in &mut weights {
+                    *tap /= sum;
+                }
+                weights
+            });
             let first = center as isize + 1 - self.radius as isize;
             let value = if first >= 0 && center + self.radius < len {
                 let i = first as usize - self.start;
@@ -97,6 +98,19 @@ impl Filter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn integer_ratio_builds_one_kernel() {
+        let mut filter = Filter::new(48000);
+        for _ in 0..4800 {
+            filter.push(1.0);
+        }
+        let mut output = Vec::new();
+        filter.drain(&mut output, true);
+        assert_eq!(output.len(), 800);
+        assert_eq!(filter.taps.iter().filter(|t| t.get().is_some()).count(), 1);
+        assert!(output.iter().all(|x| (x - 1.0).abs() < 1e-5));
+    }
 
     fn resample(input: &[f32], rate: u32, block: usize) -> Vec<f32> {
         let mut filter = Filter::new(rate);

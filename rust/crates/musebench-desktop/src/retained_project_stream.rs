@@ -93,7 +93,7 @@ impl ISequentialStream_Impl for PreviewBody_Impl {
             }
             let _ = self
                 .consumed
-                .fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+                .try_update(Ordering::AcqRel, Ordering::Acquire, |old| {
                     (from <= old && old < through).then_some(through)
                 });
         }

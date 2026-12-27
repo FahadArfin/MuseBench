@@ -15,7 +15,7 @@ const MAX_CONSOLE_CLEANUPS: usize = 8;
 static CONSOLE_CLEANUPS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 struct CleanupPermit<'a>(&'a std::sync::atomic::AtomicUsize);
 fn reserve_cleanup(counter: &std::sync::atomic::AtomicUsize) -> Option<CleanupPermit<'_>> {
-    counter.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n|
+    counter.try_update(Ordering::AcqRel, Ordering::Acquire, |n|
         (n < MAX_CONSOLE_CLEANUPS).then_some(n + 1)).ok()?;
     Some(CleanupPermit(counter))
 }

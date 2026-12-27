@@ -295,17 +295,17 @@ else if(mode==='--unknown'){
  console.log(JSON.stringify({schemaVersion:1,status:'fixture-snapshot-checks-passed',nativeCompilationRerun:false,profileSnapshot:snapshotChecks()},null,2));
 }else if(mode==='--fixture-only'){
  const cargo=process.env.CARGO??path.join(os.homedir(),'.cargo','bin','cargo.exe');
- const result=spawnSync(cargo,['+1.98.1','test','--locked','-p','musebench-platform','--test','storage_compat','--test','storage_lease','--test','storage_profile','--','--nocapture'],{cwd:path.join(rootDir,'rust'),encoding:'utf8',maxBuffer:1024*1024});
+ const result=spawnSync(cargo,['+1.101.0','test','--locked','-p','musebench-platform','--test','storage_compat','--test','storage_lease','--test','storage_profile','--','--nocapture'],{cwd:path.join(rootDir,'rust'),encoding:'utf8',maxBuffer:1024*1024});
  if(result.status!==0){process.stderr.write(result.stderr??'');process.stderr.write(result.stdout??'');process.exitCode=1;}
  else {
-  const build=spawnSync(cargo,['+1.98.1','build','--locked','-p','musebench-platform','--example','storage_profile_fixture'],{cwd:path.join(rootDir,'rust'),encoding:'utf8',maxBuffer:1024*1024});
+  const build=spawnSync(cargo,['+1.101.0','build','--locked','-p','musebench-platform','--example','storage_profile_fixture'],{cwd:path.join(rootDir,'rust'),encoding:'utf8',maxBuffer:1024*1024});
   assert.equal(build.status,0,build.stderr);
   const snapshots=snapshotChecks();
   const sources=['src/controller/storage-service.mjs','src/controller/code-drafts.mjs','src/controller/chat-history.mjs','src/controller/output-artifacts.mjs','src/controller/activity-inbox.mjs','rust/Cargo.lock','rust/crates/musebench-platform/src/storage/sqlite.rs','rust/crates/musebench-platform/src/storage/inventory.rs','rust/crates/musebench-platform/src/storage/snapshot.rs','rust/crates/musebench-platform/tests/storage_compat.rs', 'scripts/rust-migration/storage-compatibility.mjs'];
   const report={schemaVersion:1,status:'fixture-only-compatible',scope:'controller draft CAS only',node:process.version,platform:process.platform,arch:process.arch,sqliteNode:new DatabaseSync(':memory:').prepare('SELECT sqlite_version() AS v').get().v,rusqlite:'0.41.1',features:['bundled','backup'],requirements:['online backup with committed WAL','sparse rowids','AUTOINCREMENT','delete triggers','savepoints','ON CONFLICT DO UPDATE','bound raw TEXT CAS','i64/BLOB/NULL/finite real preservation'],retainedNodeOperations:['all non-draft controller writes','controller initialization','legacy draft import','all unported stores'],pendingStores:STORE_REGISTRY.filter(s=>s.storeId!=='controller').map(s=>s.storeId),sources:Object.fromEntries(sources.map(s=>[s,hash(readFileSync(path.join(rootDir,s)))])),checks:result.stdout.trim().split(/\r?\n/).filter(s=>s.startsWith('test result:'))};
   report.sqliteNative=result.stdout.match(/STORAGE_NATIVE_SQLITE=([0-9.]+)/)?.[1];assert.ok(report.sqliteNative,'actual native SQLite version required');
   report.nativeTestExecutableSha256=result.stdout.match(/STORAGE_NATIVE_TEST_SHA256=([a-f0-9]{64})/)?.[1];assert.ok(report.nativeTestExecutableSha256);
-  report.nodeExecutableSha256=hash(readFileSync(process.execPath));report.rustToolchain='1.98.1';
+  report.nodeExecutableSha256=hash(readFileSync(process.execPath));report.rustToolchain='1.101.0';
   report.profileSnapshot=snapshots;
   assert.ok(Buffer.byteLength(JSON.stringify(report))<16384);console.log(JSON.stringify(report,null,2));
  }

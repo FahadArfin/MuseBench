@@ -28,7 +28,7 @@ impl DropWindowProof {
             windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(window, None)
                 != GetCurrentThreadId()
         } { return None; }
-        let id = NEXT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1)).ok()?;
+        let id = NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1)).ok()?;
         let name: Vec<u16> = format!("MuseBench.Drop.{}.{}", std::process::id(), id)
             .encode_utf16().chain(Some(0)).collect();
         // The value is an opaque sentinel, never a pointer to allocated data.

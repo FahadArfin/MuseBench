@@ -277,7 +277,7 @@ export function planPinnedCargoBuild({compilerPath,environment=process.env}={}){
  if(typeof compilerPath!=='string'||!path.isAbsolute(compilerPath)||path.resolve(compilerPath)!==compilerPath||path.basename(compilerPath).toLowerCase()!=='rustc.exe')throw Error('Absolute direct Rust compiler executable required.');
  const env=Object.fromEntries(Object.entries(environment).filter(([name])=>!compilerSelectionKeys.includes(name.toUpperCase())));
  Object.assign(env,{RUSTC:compilerPath,CARGO_BUILD_RUSTC:compilerPath,RUSTC_WRAPPER:'',RUSTC_WORKSPACE_WRAPPER:'',CARGO_BUILD_RUSTC_WRAPPER:'',CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER:''});
- const prefix=['+1.98.1','--config','build.rustc='+JSON.stringify(compilerPath)];
+ const prefix=['+1.101.0','--config','build.rustc='+JSON.stringify(compilerPath)];
  return {compilerPath,environment:env,metadataArgs:[...prefix,'metadata','--locked','--offline','--format-version','1'],buildArgs:[...prefix,'build','--locked','--offline','--release','-p','musebench-desktop','--message-format=json-render-diagnostics'],selection:'direct-queried-hashed-RUSTC-and-CARGO_BUILD_RUSTC-plus-CLI-config; configuration-wrappers-disabled'};
 }
 

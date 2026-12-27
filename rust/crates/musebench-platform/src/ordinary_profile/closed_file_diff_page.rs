@@ -28,7 +28,9 @@ impl DisplayPage {
         let mut text = source.strip_suffix("\r\n").or_else(|| source.strip_suffix('\n')).unwrap_or(source);
         let mut continued = false;
         loop {
-            let split = if text.len() <= SEGMENT { text.len() } else {
+            let split = if text.len() <= SEGMENT { text.len() }
+            else if text.as_bytes()[..SEGMENT].is_ascii() { SEGMENT }
+            else {
                 text.char_indices().nth(SEGMENT).map_or(text.len(), |(at, _)| at)
             };
             let (part, rest) = text.split_at(split);
@@ -157,6 +159,20 @@ impl super::reports::OrdinarySavedReports {
 #[cfg(test)]
 mod diff_ending_tests {
     use super::super::reports::OrdinarySavedReports;
+
+    #[test]
+    fn segment_counts_characters_across_ascii_and_unicode_boundaries() {
+        for n in [super::SEGMENT - 1, super::SEGMENT] {
+            let mut page = super::DisplayPage {
+                requested: 0, rows: 0, text: String::new(), full: true, annotate_crlf: false,
+            };
+            let line = format!("{}🧭tail\n", "x".repeat(n));
+            page.line(None, Some(0), &line);
+            assert_eq!(page.rows, 2);
+            let tail = if n == super::SEGMENT { "🧭tail" } else { "tail" };
+            assert!(page.text.ends_with(&format!("↳ {tail}")));
+        }
+    }
 
     #[::core::prelude::v1::test]
     fn uniform_windows_endings_do_not_obscure_the_review() {

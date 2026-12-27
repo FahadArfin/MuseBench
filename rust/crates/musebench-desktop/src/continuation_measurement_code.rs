@@ -763,7 +763,7 @@ impl CodeInputClock {
     /// Test time advances the same real monotonic origin; it cannot reset it.
     #[cfg(test)]
     pub(crate) fn advance_for_test(&self, delta_ms: u64) {
-        let _ = self.1.fetch_update(
+        let _ = self.1.try_update(
             std::sync::atomic::Ordering::SeqCst,
             std::sync::atomic::Ordering::SeqCst,
             |offset| Some(offset.saturating_add(delta_ms)),

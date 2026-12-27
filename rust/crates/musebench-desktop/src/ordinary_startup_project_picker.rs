@@ -11,7 +11,7 @@ enum Failed { Message(String), Unconfirmed }
 
 // Runtime serials must never wrap and reuse an earlier identifier.
 fn next_picker_serial(next: &AtomicU64) -> Option<u64> {
-    next.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1)).ok()
+    next.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1)).ok()
 }
 
 fn directory_read_failure(current: bool, grant_current: bool) -> Failed {

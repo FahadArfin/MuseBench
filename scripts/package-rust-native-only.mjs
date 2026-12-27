@@ -223,7 +223,8 @@ export async function packageNativeOnly({ sourceRoot = ROOT, destination, buildR
     await assertCleanContinuationSource(sourceRoot, gitHead);
     // The just-exited Windows validator or a scanner can briefly keep the PE
     // mapped. Retry only this final same-volume move, preserving the exact stage.
-    const renameDeadline = Date.now() + 5000;
+    const renameDeadline = Date.now() + (process.platform === 'win32' ? 30000 : 5000);
+    let retryDelay = 150;
     for (;;) {
         await assert.rejects(lstat(destination), { code: 'ENOENT' });
         try {
@@ -234,7 +235,8 @@ export async function packageNativeOnly({ sourceRoot = ROOT, destination, buildR
             // still mapped. The destination must still be absent on each retry.
             const transient = error.code === 'EBUSY' || (process.platform === 'win32' && error.code === 'EPERM');
             if (!transient || Date.now() >= renameDeadline) throw error;
-            await new Promise(resolve => setTimeout(resolve, 150));
+            await new Promise(resolve => setTimeout(resolve, retryDelay));
+            retryDelay = Math.min(1000, retryDelay * 2);
         }
     }
     return { directory: destination, sourceCommit: gitHead, manifestSha256: manifestRecord.sha256, executableSha256: build.executable.sha256, executableFlavor:build.executableFlavor, standaloneGraph:build.standaloneGraph,

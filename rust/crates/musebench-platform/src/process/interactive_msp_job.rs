@@ -457,7 +457,7 @@ impl InteractiveMspSession {
             Ok(outcome) => outcome,
             Err(_)
                 if dispatch
-                    .fetch_update(Ordering::AcqRel, Ordering::Acquire, |phase|matches!(phase,0|3).then_some(2))
+                    .try_update(Ordering::AcqRel, Ordering::Acquire, |phase|matches!(phase,0|3).then_some(2))
                     .is_ok() =>
             {
                 Err(ProcessError::Rejected)

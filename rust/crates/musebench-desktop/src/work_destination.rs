@@ -102,7 +102,7 @@ fn constructor_inner(profile: Arc<PilotProfile>, generation: String, bundle_dir:
             Tab::Export
         } else { tab };
         let serial = NEXT_VIEW
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| "view-identity-exhausted")?;
         // Opaque native identity never reuses an item's ID or a retired view.
         let view_id = format!(

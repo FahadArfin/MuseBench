@@ -120,6 +120,9 @@ impl ReplyText {
         let rest = &self.body[self.shown..];
         let step = if target >= remaining {
             remaining
+        } else if rest.as_bytes()[target - 1].is_ascii() && rest.as_bytes()[target].is_ascii() {
+            // Two adjacent ASCII bytes always break, except inside CRLF.
+            target + usize::from(&rest.as_bytes()[target - 1..=target] == b"\r\n")
         } else {
             rest.grapheme_indices(true)
                 .find(|(i, _)| *i >= target)
@@ -290,6 +293,16 @@ impl OrdinaryStartupView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[::core::prelude::v1::test]
+    fn reply_stream_keeps_crlf_and_combining_marks_together() {
+        for (suffix, expected) in [("\r\n", "\r\n"), ("a\u{301}", "a\u{301}"), ("ab", "a")] {
+            let mut text = ReplyText::default();
+            text.append(&format!("1234567{suffix} tail"));
+            text.advance(Instant::now(), true);
+            assert_eq!(text.visible(), format!("1234567{expected}"));
+        }
+    }
 
     #[::core::prelude::v1::test]
     fn reply_stream_respects_graphemes_bursts_and_completion() {

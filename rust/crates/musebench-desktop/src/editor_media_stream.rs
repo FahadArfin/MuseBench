@@ -92,7 +92,7 @@ impl ISequentialStream_Impl for MediaStream_Impl {
         }
         if self
             .used
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
                 used.checked_add(wanted).filter(|n| *n <= BUDGET)
             })
             .is_err()
