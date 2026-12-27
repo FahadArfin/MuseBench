@@ -94,6 +94,15 @@ fn review_rows<'a>(
         .filter(move |i| hidden.is_none_or(|marks| !marks.contains(i)))
 }
 
+// The optional continuation is independent of the F7 order. Follow the
+// visible sequence, then offer the closest skipped file before the anchor.
+fn outstanding_file(order: &[usize], current: usize, reviewed: &BTreeSet<usize>) -> Option<usize> {
+    let at = order.iter().position(|&index| index == current)?;
+    review_rows(&order[at + 1..], Some(reviewed))
+        .next()
+        .or_else(|| review_rows(&order[..at], Some(reviewed)).next_back())
+}
+
 // Locate the current file before filtering. Marking it reviewed should keep
 // the diff on screen, with its neighbors and list page still well defined.
 fn review_position(
@@ -513,9 +522,10 @@ impl OrdinaryStartupView {
             .accessibility_label("Back to chat")
             .on_activate(
                 busy,
-                cx.listener(move |v, _, _, cx| {
+                cx.listener(move |v, _, w, cx| {
                     if v.report_owner() == close_owner {
                         v.close_quick_review(cx);
+                        v.keyboard.history.focus(w, cx);
                     }
                 }),
             );
@@ -546,7 +556,7 @@ impl OrdinaryStartupView {
             .flex_col()
             .border_1()
             .border_color(border)
-            .rounded_xl()
+            .rounded(px(16.))
             .text_size(px(13.));
         let r = &self.reports;
         let listing = r.listing.as_ref().or(r.page.as_ref());
@@ -1004,13 +1014,13 @@ impl OrdinaryStartupView {
             .flex()
             .items_center()
             .flex_none()
+            .h(px(40.))
             .border_t_1()
             .border_color(border)
             .text_color(muted)
             .text_xs()
             .gap_1()
             .px_3()
-            .py_2()
             .child(div().flex_1().min_w_0().truncate().child(path.clone()));
         if pages > 1 {
             let turn = |n,
@@ -1051,6 +1061,50 @@ impl OrdinaryStartupView {
                     page + 1 >= pages,
                     cx,
                 ));
+        } else if b.reviewed.contains(&i) && !r.quick_more && item.review_block.is_none() {
+            // Leave a marked diff in place. Offer the nearest outstanding file
+            // in this view without changing the order of F7 / Shift+F7.
+            if let Some(target) = outstanding_file(&b.matched, i, &b.reviewed) {
+                let hint = format!("Review {}", b.index.files[target].path);
+                footer = footer.child(
+                    change_button(
+                        b,
+                        "quick.pending",
+                        "Next unreviewed".into(),
+                        ChangeAction::Open(target),
+                        busy || self.busy(),
+                        cx,
+                    )
+                    .compact()
+                    .rounded_full()
+                    .icon(ShellIcon::FileDiff)
+                    .tooltip(hint.clone())
+                    .accessibility_label(hint),
+                );
+            } else if b.reviewed.len() == b.index.files.len() {
+                footer = footer.child(
+                    Button::new("quick.done")
+                        .compact()
+                        .rounded_full()
+                        .icon(ShellIcon::CircleCheck)
+                        .label("Done")
+                        .tooltip("All files reviewed · Back to chat")
+                        .accessibility_label("All files reviewed. Back to chat")
+                        .on_activate(
+                            busy || self.busy(),
+                            cx.listener(move |v, _, w, cx| {
+                                if v.summary_diff_visible() && v.current_changes_mut(key)
+                                    .is_some_and(|cur| cur.version == version)
+                                {
+                                    v.close_quick_review(cx);
+                                    v.keyboard.history.focus(w, cx);
+                                }
+                            }),
+                        ),
+                );
+            }
+        } else if !b.reviewed.is_empty() {
+            footer = footer.child(format!("{} of {} reviewed", b.reviewed.len(), b.index.files.len()));
         }
         div()
             .flex_1()
@@ -1086,7 +1140,17 @@ impl OrdinaryStartupView {
 
 #[cfg(test)]
 mod quick_review_tests {
-    use super::{review_position, review_rows, BTreeSet};
+    use super::{outstanding_file, review_position, review_rows, BTreeSet};
+    #[::core::prelude::v1::test]
+    fn continuation_follows_visible_order_and_returns_to_skipped_files() {
+        let order = [7, 2, 6, 3, 5];
+        let mut reviewed = BTreeSet::from([6, 3]);
+        assert_eq!(outstanding_file(&order, 6, &reviewed), Some(5));
+        reviewed.insert(5);
+        assert_eq!(outstanding_file(&order, 5, &reviewed), Some(2));
+        assert_eq!(outstanding_file(&order, 4, &reviewed), None);
+        assert_eq!(outstanding_file(&order, 6, &BTreeSet::from(order)), None);
+    }
     #[::core::prelude::v1::test]
     fn previous_next_preserve_the_displayed_file_order_without_wraparound() {
         let files = [8, 2, 0];

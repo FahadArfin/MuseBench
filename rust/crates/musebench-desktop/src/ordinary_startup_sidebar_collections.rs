@@ -298,10 +298,11 @@ impl OrdinaryStartupView {
             .aria_label(label)
             .child(
                 Button::new(SharedString::from(format!("ordinary.project.expand.{id}")))
-                    .ghost().w(px(24.)).h(px(28.)).px(px(0.))
+                    .ghost().w(px(26.)).h(px(28.)).rounded(px(9.)).px(px(0.))
+                    .toggled(open)
                     .accessibility_label(format!("{} chats in {}", if open { "Collapse" } else { "Expand" }, project.name))
                     .child(Icon::new(if open { ShellIcon::FolderOpen } else { ShellIcon::Folder })
-                        .size(px(14.)).text_color(cx.theme().muted_foreground))
+                        .size(px(16.)).text_color(if open { cx.theme().foreground } else { cx.theme().muted_foreground }))
                     .on_activate(
                         false,
                         cx.listener(move |this, _, w, cx| {
@@ -331,7 +332,8 @@ impl OrdinaryStartupView {
             let active = self.saved.sidebar.collections.shows(&section);
             let destination = section.clone();
             let content = workspace_rail::section_label(name, active, cx);
-            let toggle = Button::new(id).ghost().w_full().h(px(30.)).px_2()
+            let toggle = Button::new(id).ghost().w_full().h(px(30.)).px_2().rounded(px(10.))
+                    .toggled(active)
                     .accessibility_label(format!("{} {name}", if active { "Collapse" } else { "Expand" }))
                     .child(content)
                     .on_activate(
@@ -374,12 +376,20 @@ impl OrdinaryStartupView {
             return output;
         };
         let token = data.token.clone();
-        if data.pending {
-            return output;
-        }
+        let show_project = !matches!(section, SidebarSection::Chats(_));
+        let row_height = if show_project { 44. } else { 32. };
         let Some(page) = &data.page else {
-            return output.child(div().px_2().text_xs().text_color(cx.theme().muted_foreground)
-                .child("Chat list unavailable. Reopen this section to retry."));
+            if data.pending { return output; }
+            return output.child(
+                Button::new(SharedString::from(format!("ordinary.sidebar.retry.{section:?}")))
+                    .ghost().h(px(30.)).rounded(px(10.)).text_xs()
+                    .label("Retry chats").accessibility_label("Retry loading chats")
+                    .on_activate(busy, cx.listener(move |this, _, w, cx| {
+                        if this.saved.sidebar.collections.current(&token) {
+                            this.browse_collection((*token).clone(), None, w, cx);
+                        }
+                    })),
+            );
         };
         if page.rows.is_empty() { return output; }
         let start = self.keyboard.chat_starts.get(section).copied();
@@ -388,18 +398,29 @@ impl OrdinaryStartupView {
                 .selected
                 .as_ref()
                 .is_some_and(|s| s.project_id == row.project_id && s.task_id.as_ref() == Some(&row.id));
-            let visible = token.clone();
-            let entry = row.clone();
-            let show_project = !matches!(page.section, SidebarSection::Chats(_));
-            let label = if current { format!("{} (selected)", row.title) } else { row.title.clone() };
             let mut details = div().flex_1().min_w_0().flex().flex_col()
                 .child(div().text_size(px(13.)).overflow_hidden().whitespace_nowrap().text_ellipsis()
-                    .when(current, |title| title.text_color(cx.theme().primary).font_weight(FontWeight::MEDIUM))
+                    .when(current, |title| title.text_color(cx.theme().foreground).font_weight(FontWeight::SEMIBOLD))
                     .child(row.title.clone()));
             if show_project {
                 details = details.child(div().text_xs().text_color(cx.theme().muted_foreground)
                     .overflow_hidden().whitespace_nowrap().text_ellipsis().child(row.project_name.clone()));
             }
+            let content = workspace_rail::chat_line(current, self.motion.marker_age, cx)
+                .when(!show_project,|row|row.pl_1())
+                .children((row.pinned && !show_project).then(||Icon::new(ShellIcon::Pin)
+                    .size(px(14.)).flex_none().text_color(cx.theme().muted_foreground)))
+                .child(details);
+            // Preserve the previous page's layout during paging without
+            // providing stale activation, focus, shortcut or drag targets.
+            if data.pending {
+                output = output.child(div().flex().w_full().items_center().h(px(row_height)).px_3()
+                    .text_color(cx.theme().muted_foreground).child(content));
+                continue;
+            }
+            let visible = token.clone();
+            let entry = row.clone();
+            let label = if current { format!("{} (selected)", row.title) } else { row.title.clone() };
             let focus = start.and_then(|base| {
                 let i = base + offset;
                 self.keyboard.chat_rows.get(i).filter(|r|
@@ -408,14 +429,8 @@ impl OrdinaryStartupView {
             });
             let position = focus.map(|(i, _)| i).filter(|i| *i < 9);
             let hint=position.map_or_else(||row.title.clone(),|i|format!("{}   Ctrl+{}",row.title,i+1));
-            let content = div().w_full().min_w_0().flex().items_center().gap_2()
-                .when(!show_project,|row|row.pl_1())
-                .child(interaction_motion::chat_marker(current, self.motion.marker_age, cx))
-                .children((row.pinned && !show_project).then(||Icon::new(ShellIcon::Pin)
-                    .size(px(14.)).flex_none().text_color(cx.theme().muted_foreground)))
-                .child(details);
             let button = Button::new(SharedString::from(format!("ordinary.sidebar.collection.chat.{section:?}.{}",row.id)))
-                    .ghost().w_full().h(px(if show_project { 42. } else { 32. })).rounded(px(16.)).px_3()
+                    .ghost().w_full().h(px(row_height)).rounded(px(16.)).px_3()
                     .accessibility_label(label).tooltip(hint).child(content)
                     .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                     .on_activate(
@@ -466,6 +481,9 @@ impl OrdinaryStartupView {
                 group,
                 cx,
             ));
+        }
+        if data.pending {
+            return output.children((page.start > 0 || page.more()).then(|| div().h(px(26.))));
         }
         let mut actions = div().flex().items_center().gap_1();
         for (forward, show, label) in [

@@ -623,11 +623,58 @@ impl OrdinaryStartupView {
         self.local_cli.live.room_open && self.room_available()
     }
     pub(in crate::ordinary_startup_view) fn room_view(&self,cx:&mut Context<Self>)->Div{
-        let panel=div().id("agent.room.scroll").size_full().overflow_y_scroll().flex().flex_col().gap_3()
-            .child(Button::new("close.agent.room").label("Back to chat").on_activate(false,cx.listener(|v,_,_,cx|{
+        let panel=div().id("agent.room.scroll").size_full().overflow_y_scroll().flex().flex_col().gap_2().px_3().pb_4()
+            .child(div().flex().flex_shrink_0().items_center().child(Button::new("close.agent.room").ghost().compact().icon(ShellIcon::ArrowLeft).label("Back to chat").on_activate(false,cx.listener(|v,_,_,cx|{
                 v.local_cli.live.room_open=false;cx.notify();
-            })));
+            }))));
         self.child_panel(panel,self.room_available(),true,cx).size_full()
+    }
+    fn agent_actions(&self, index: usize, room: bool, busy: bool, inventory_visible: bool, cx: &mut Context<Self>) -> Div {
+        let live = &self.local_cli.live;
+        let target = &live.children[index];
+        let id = target.item_id.clone();
+        let rev = target.revision;
+        let mut row = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_1();
+        if !room {
+            row = row.child(format!(
+                "{} · {} · {} · revision {rev}",
+                target.role, id, target.status
+            ));
+        }
+        if target.workflow_ended {
+            row = row.child("Workflow ended · read only");
+        }
+        if target.child_session.is_some() {
+            let item = id.clone();
+            let expected_target = self.cli_target();
+            let expected_peer = live.owners.as_ref().map(|owner| owner.peer.clone());
+            row = row.child(
+                Button::new(SharedString::from(format!(
+                    "ordinary.saved.cli.inspect-{index}"
+                )))
+                .compact().rounded_full().icon(ShellIcon::MessageSquare).label("View chat")
+                .on_activate(
+                    busy || !inventory_visible,
+                    cx.listener(move |this, _, window, cx| {
+                        if !window.is_window_active() || !window.is_visible()
+                            || expected_target.is_none() || this.cli_target() != expected_target
+                            || !this.local_cli.live.owners.as_ref().is_some_and(|owner|
+                                expected_peer.as_ref().is_some_and(|peer| Arc::ptr_eq(&owner.peer, peer)))
+                        { return; }
+                        if let Some(child)=this.local_cli.live.children.iter().find(|t|t.item_id==item && t.revision==rev){
+                            this.local_cli.live.office_selection=Some((child.parent_session.clone(),item.clone()));
+                            this.local_cli.live.history_page=0;
+                        } else { return; }
+                        this.read_connected(ReadRequest::Inspection(item.clone(), rev, None), cx)
+                    }),
+                ),
+            );
+        }
+        self.child_control_buttons(row, target, index, busy, cx)
     }
     fn child_panel(&self,mut panel:Stateful<Div>,inventory_visible:bool,expanded:bool,cx:&mut Context<Self>)->Div{
         let live=&self.local_cli.live;
@@ -647,60 +694,14 @@ impl OrdinaryStartupView {
                 selected_desk = Some(selected);
             }
         }
-        for (seat,&index) in floor.into_iter().flat_map(|f|f.indices.iter()).enumerate() {
-            let target=&live.children[index];
-            let id = target.item_id.clone();
-            let rev = target.revision;
-            let mut row = div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_2()
-                .child(format!(
-                    "{} · {} · {} · revision {rev}",
-                    target.role, id, target.status
-                ));
-            if target.workflow_ended {
-                row = row.child("Workflow ended · read only");
-            }
-            if target.child_session.is_some() {
-                let item = id.clone();
-                let expected_target = self.cli_target();
-                let expected_peer = live.owners.as_ref().map(|owner| owner.peer.clone());
-                row = row.child(
-                    Button::new(SharedString::from(format!(
-                        "ordinary.saved.cli.inspect-{index}"
-                    )))
-                    .label("View chat")
-                    .on_activate(
-                        busy || !inventory_visible,
-                        cx.listener(move |this, _, window, cx| {
-                            if !window.is_window_active() || !window.is_visible()
-                                || expected_target.is_none() || this.cli_target() != expected_target
-                                || !this.local_cli.live.owners.as_ref().is_some_and(|owner|
-                                    expected_peer.as_ref().is_some_and(|peer| Arc::ptr_eq(&owner.peer, peer)))
-                            { return; }
-                            if let Some(child)=this.local_cli.live.children.iter().find(|t|t.item_id==item && t.revision==rev){
-                                this.local_cli.live.office_selection=Some((child.parent_session.clone(),item.clone()));
-                            }
-                            this.read_connected(ReadRequest::Inspection(item.clone(), rev, None), cx)
-                        }),
-                    ),
-                );
-            }
-            row = self.child_control_buttons(row, target, index, busy, cx);
-            if selected_desk==Some(index) {
-                panel=panel.child(div().flex().flex_col().gap_2().rounded_lg()
-                    .border_1().border_color(cx.theme().border).p_3()
-                    .child(div().text_sm().text_color(cx.theme().muted_foreground)
-                        .child(format!("Desk {:02}   /   Agent details",seat+1)))
-                    .child(child_overview::assignment(target,cx))
-                    .child(row));
-            } else if selected_desk.is_none() || target.role!="subagent" {
-                panel=panel.child(row);
+        for &index in floor.into_iter().flat_map(|f|f.indices.iter()) {
+            if selected_desk == Some(index) {
+                panel = panel.child(child_overview::assignment(&live.children[index], cx));
+            } else if selected_desk.is_none() || live.children[index].role != "subagent" {
+                panel = panel.child(self.agent_actions(index, false, busy, inventory_visible, cx));
             }
         }
-        if current > 0 {
+        if !expanded && current > 0 {
             panel = panel.child(
                 Button::new("ordinary.saved.cli.previous-children")
                     .label("Previous child items")
@@ -715,7 +716,7 @@ impl OrdinaryStartupView {
                     ),
             );
         }
-        if current+1 < floors.len() {
+        if !expanded && current+1 < floors.len() {
             panel = panel.child(
                 Button::new("ordinary.saved.cli.next-children")
                     .label("More child items")
@@ -730,6 +731,47 @@ impl OrdinaryStartupView {
                     ),
             );
         }
+        if live.child_text.is_some() {
+            panel = panel.child(self.child_message_editor(busy, cx));
+        }
+        if let Some((item, rev, action)) = &live.read_review {
+            let reviewed = (item.clone(), *rev, action.clone());
+            if let Some(body) = action.body() {
+                panel = panel.child(format!("Message · {body}"));
+            }
+            if let Some((id, number)) = action.workflow_attempt() {
+                panel = panel.child(format!("Workflow child {id} · attempt {number}"));
+            }
+            panel = panel
+                .child(div().child(format!(
+                    "Confirm {} for {item} · revision {rev}?",
+                    child_controls::action_label(action.action())
+                )))
+                .child(div().flex().flex_shrink_0().items_center().gap_2().child(
+                    Button::new("ordinary.saved.cli.confirm-result")
+                        .rounded_full().label("Confirm")
+                        .on_activate(
+                            busy,
+                            cx.listener(move |this, _, _, cx| {
+                                // Never confirm a newer review through an older button.
+                                if this.local_cli.live.read_review.as_ref() == Some(&reviewed) {
+                                    this.request_child_result(cx);
+                                }
+                            }),
+                        ),
+                )
+                .child(
+                    Button::new("ordinary.saved.cli.cancel-result")
+                        .label("Cancel")
+                        .on_activate(
+                            busy,
+                            cx.listener(|this, _, _, cx| {
+                                this.local_cli.live.read_review = None;
+                                cx.notify();
+                            }),
+                        ),
+                ));
+        }
         if let Some((_, _, details)) = live.inspection.as_ref().filter(|(id, rev, details)|
             inventory_visible && floor.is_some_and(|f| f.indices.iter().any(|&j|live.children[j].item_id==*id && selected_desk.is_none_or(|s|s==j))) && live.children.iter().any(|child| child.item_id == *id
                 && child.revision == *rev && child.child_session.as_deref() == Some(details.session_id.as_str()))) {
@@ -737,12 +779,12 @@ impl OrdinaryStartupView {
                 .id("ordinary.saved.cli.child-inspection")
                 .flex()
                 .flex_col()
-                .gap_1()
-                .child(format!(
-                    "Session {} · {}",
-                    details.session_id,
-                    details.status.as_deref().unwrap_or("status unavailable")
-                ));
+                .flex_shrink_0().rounded_xl().border_1().border_color(cx.theme().border)
+                .p_3().gap_2()
+                .child(div().flex().items_center().gap_2()
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Agent chat"))
+                    .child(div().text_sm().text_color(cx.theme().muted_foreground)
+                        .child(details.status.clone().unwrap_or_default())));
             let mut activity = Vec::new();
             if let Some(running) = details.model_turn_running {
                 activity.push(if running { "Model turn running" } else { "No model turn running" }.to_owned());
@@ -782,11 +824,11 @@ impl OrdinaryStartupView {
                 ));
                 for entry in details.items.iter().skip(live.history_page * 8).take(8) {
                     let label = entry.tool.as_deref().unwrap_or(&entry.kind);
-                    info = info.child(format!(
-                        "{label} · {}{}",
-                        entry.text,
-                        if entry.shortened { "…" } else { "" }
-                    ));
+                    info = info.child(div().flex().flex_col().gap_1().py_2()
+                        .border_t_1().border_color(cx.theme().border)
+                        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD)
+                            .text_color(cx.theme().muted_foreground).child(label.to_owned()))
+                        .child(format!("{}{}", entry.text, if entry.shortened { "…" } else { "" })));
                 }
                 if details.omitted > 0 {
                     info = info.child(format!(
@@ -823,47 +865,6 @@ impl OrdinaryStartupView {
                 }
             }
             panel = panel.child(info);
-        }
-        if live.child_text.is_some() {
-            panel = panel.child(self.child_message_editor(busy, cx));
-        }
-        if let Some((item, rev, action)) = &live.read_review {
-            let reviewed = (item.clone(), *rev, action.clone());
-            if let Some(body) = action.body() {
-                panel = panel.child(format!("Message · {body}"));
-            }
-            if let Some((id, number)) = action.workflow_attempt() {
-                panel = panel.child(format!("Workflow child {id} · attempt {number}"));
-            }
-            panel = panel
-                .child(div().child(format!(
-                    "Send {} for {item}, revision {rev}, to the connected Muse session?",
-                    action.action().as_str()
-                )))
-                .child(
-                    Button::new("ordinary.saved.cli.confirm-result")
-                        .label("Confirm child request")
-                        .on_activate(
-                            busy,
-                            cx.listener(move |this, _, _, cx| {
-                                // Never confirm a newer review through an older button.
-                                if this.local_cli.live.read_review.as_ref() == Some(&reviewed) {
-                                    this.request_child_result(cx);
-                                }
-                            }),
-                        ),
-                )
-                .child(
-                    Button::new("ordinary.saved.cli.cancel-result")
-                        .label("Cancel")
-                        .on_activate(
-                            busy,
-                            cx.listener(|this, _, _, cx| {
-                                this.local_cli.live.read_review = None;
-                                cx.notify();
-                            }),
-                        ),
-                );
         }
         div().child(panel)
     }

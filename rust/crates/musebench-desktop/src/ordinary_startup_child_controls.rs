@@ -6,6 +6,21 @@ use gpui_kit::component::{
 
 const WORKFLOW_PAGE_SIZE: usize = 6;
 
+pub(super) fn action_label(action: InteractiveChildAction) -> &'static str {
+    use InteractiveChildAction::*;
+    match action {
+        SendMessage => "Steer",
+        FollowupTask => "Follow up",
+        ReadResult => "View result",
+        Interrupt => "Interrupt",
+        Stop => "Stop",
+        Close => "Close agent",
+        Reopen => "Reopen",
+        Retry => "Retry",
+        Skip => "Skip",
+    }
+}
+
 /// A page follows its first observed attempt across roster reorderings.
 #[derive(Clone, Debug)]
 pub(super) struct WorkflowPage {
@@ -171,25 +186,32 @@ impl OrdinaryStartupView {
     ) -> Div {
         let live = &self.local_cli.live;
         let editing = live.child_text.is_some() || live.read_review.is_some();
-        for (action, label) in [
-            (InteractiveChildAction::ReadResult, "Read child result…"),
-            (InteractiveChildAction::Interrupt, "Interrupt child…"),
-            (InteractiveChildAction::Stop, "Stop child…"),
-            (InteractiveChildAction::Close, "Close child…"),
-            (InteractiveChildAction::SendMessage, "Message child…"),
-            (InteractiveChildAction::FollowupTask, "Send follow-up task…"),
-            (InteractiveChildAction::Reopen, "Reopen child…"),
+        for action in [
+            InteractiveChildAction::SendMessage,
+            InteractiveChildAction::ReadResult,
+            InteractiveChildAction::FollowupTask,
+            InteractiveChildAction::Reopen,
+            InteractiveChildAction::Interrupt,
+            InteractiveChildAction::Stop,
+            InteractiveChildAction::Close,
         ] {
+            let label = action_label(action);
             if !target.allows(action) {
                 continue;
             }
             let reviewed = target.clone();
+            let button = Button::new(SharedString::from(format!(
+                "ordinary.saved.cli.{}-{index}", action.as_str()
+            ))).compact().rounded_full();
+            let button = if matches!(action, InteractiveChildAction::SendMessage | InteractiveChildAction::FollowupTask) {
+                button.primary().tooltip(if action == InteractiveChildAction::SendMessage {
+                    "Send guidance to this running agent"
+                } else { "Give this agent a follow-up task" })
+            } else {
+                button.ghost()
+            };
             row = row.child(
-                Button::new(SharedString::from(format!(
-                    "ordinary.saved.cli.{}-{index}",
-                    action.as_str()
-                )))
-                .label(label)
+                button.accessibility_label(format!("{label} · {}", target.item_id)).label(label)
                 .on_activate(
                     busy || editing || !live.authorized_child(target, action),
                     cx.listener(move |this, _, w, cx| {
@@ -318,15 +340,15 @@ impl OrdinaryStartupView {
         div()
             .flex()
             .flex_col()
-            .gap_2()
+            .flex_shrink_0().gap_2().rounded_xl().border_1().border_color(cx.theme().border).p_3()
             .child(format!(
                 "{label} for {} · revision {}",
                 draft.target.item_id, draft.target.revision
             ))
             .child(Textarea::new(&draft.input).aria_label(label).disabled(busy))
-            .child(
+            .child(div().flex().items_center().gap_2().child(
                 Button::new("ordinary.saved.cli.child.message.review")
-                    .label("Review message")
+                    .primary().rounded_full().label("Review message")
                     .on_activate(
                         busy || !ready,
                         cx.listener(|this, _, w, cx| {
@@ -350,7 +372,7 @@ impl OrdinaryStartupView {
             )
             .child(
                 Button::new("ordinary.saved.cli.child.message.cancel")
-                    .label("Discard child message")
+                    .ghost().rounded_full().label("Discard")
                     .on_activate(
                         busy,
                         cx.listener(|this, _, _, cx| {
@@ -358,7 +380,7 @@ impl OrdinaryStartupView {
                             cx.notify();
                         }),
                     ),
-            )
+            ))
     }
 }
 

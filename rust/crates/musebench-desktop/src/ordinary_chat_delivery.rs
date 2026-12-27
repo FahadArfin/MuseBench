@@ -308,7 +308,7 @@ impl OrdinaryStartupView {
         &self,
         w: &Window,
         cx: &mut Context<Self>,
-    ) -> Option<Div> {
+    ) -> Option<(&'static str, Div)> {
         let cli = &self.local_cli;
         let delivery = cli.turn.delivery.as_ref()?;
         if cli.owner != self.selected || self.section != Section::Code {
@@ -338,34 +338,13 @@ impl OrdinaryStartupView {
         };
         let token = cli.turn.review_token.clone();
         let owner = cli.owner.clone();
-        let mut bar = div()
-            .flex_none()
-            .w_full()
-            .flex()
-            .items_center()
-            .gap_2()
-            .px_3()
-            .py_2()
-            .rounded(px(22.))
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().muted)
-            .child(
-                div()
-                    .id("chat.delivery.status")
-                    .role(Role::Status)
-                    .aria_label(status)
-                    .flex_1()
-                    .min_w_0()
-                    .pl_2()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(status),
-            );
+        // The composer keeps its ordinary layout and places this action in
+        // the same trailing slot as Send. Never reuse the previous turn token.
+        let mut bar = div().flex_none().size(px(36.)).flex().items_center().justify_center();
         if delivery.phase == DeliveryPhase::Committing || stopping {
             bar = bar.child(
                 div()
-                    .size(px(34.))
+                    .size(px(36.))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -380,7 +359,7 @@ impl OrdinaryStartupView {
             bar = bar.child(
                 Button::new("chat.delivery.stop")
                     .primary()
-                    .size(px(34.))
+                    .size(px(36.))
                     .rounded_full()
                     .tooltip(format!("{label} · Esc"))
                     .accessibility_label(label)
@@ -405,7 +384,7 @@ impl OrdinaryStartupView {
         }
         #[cfg(all(test, feature = "standalone", debug_assertions))]
         let bar = bar.on_children_prepainted(super::private_window::chat_enter::remember_stop);
-        Some(bar)
+        Some((status, bar))
     }
 
     pub(in crate::ordinary_startup_view) fn inline_send_feedback(

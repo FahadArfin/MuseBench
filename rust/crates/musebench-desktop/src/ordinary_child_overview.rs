@@ -109,8 +109,12 @@ impl ObservedHistory {
     fn recent(&self, target: &ChildReadTarget) -> Vec<String> {
         self.rows.get(&key(target)).filter(|row| row.session == target.child_session)
             .map(|row| row.snapshots.iter().rev().take(4).rev().map(|s| {
-                let time = s.observed_epoch_seconds.map_or_else(|| "local observation time unavailable".into(), |t| format!("observed locally at Unix time {t}s"));
-                format!("{} · revision {} · {time}", s.state, s.revision)
+                let time = s.observed_epoch_seconds
+                    .and_then(|t| i64::try_from(t).ok())
+                    .and_then(|t| chrono::DateTime::<chrono::Utc>::from_timestamp(t, 0))
+                    .map(|t| t.with_timezone(&chrono::Local).format("%H:%M:%S").to_string())
+                    .unwrap_or_else(|| "—".into());
+                format!("{time}   {}  ·  v{}", s.state, s.revision)
             }).collect()).unwrap_or_default()
     }
 }
@@ -191,59 +195,89 @@ pub(super) fn overview(
     if count == 0 {
         return None;
     }
-    let mut panel = div()
-        .flex()
-        .flex_wrap()
-        .gap_2()
-        .items_center()
-        .child(format!("{count} agents"))
-        .child(
-            Button::new("ordinary.agent.layout")
-                .label(if live.office {
-                    "List view"
-                } else {
-                    "Office view"
-                })
-                .on_activate(
-                    false,
-                    cx.listener(|s, _, _, cx| {
-                        let l = &mut s.local_cli.live;
-                        l.office = !l.office;
+    let mut modes = div().flex().items_center().gap_1().rounded_full().p_1().bg(cx.theme().secondary);
+    for (office, name, icon) in [(true, "Office", ShellIcon::Monitor), (false, "List", ShellIcon::List)] {
+        modes = modes.child(
+            Button::new(("ordinary.agent.layout", office as usize))
+                .ghost().compact().rounded_full().icon(icon).label(name)
+                .selected(live.office == office).toggled(live.office == office)
+                .on_activate(false, cx.listener(move |s, _, _, cx| {
+                    if s.local_cli.live.office != office {
+                        s.local_cli.live.office = office;
                         cx.notify();
-                    }),
-                ),
-        );
-    if live.office {
-        panel = panel.child(
-            Button::new("room.zoom")
-                .label(["100%", "125%", "150%"][live.zoom])
-                .tooltip("Change office zoom")
-                .on_activate(
-                    false,
-                    cx.listener(|s, _, _, cx| {
-                        let l = &mut s.local_cli.live;
-                        l.zoom = (l.zoom + 1) % 3;
-                        cx.notify();
-                    }),
-                ),
+                    }
+                })),
         );
     }
+    let mut panel = div().flex().flex_shrink_0().flex_wrap().gap_2().items_center()
+        .child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).child("Agent room"))
+        .child(div().text_color(cx.theme().muted_foreground).text_sm().child(format!("{count}")))
+        .child(div().flex_1());
+    for (kind, label) in [
+        (Group::Active, "Active"),
+        (Group::Results, "Results"),
+        (Group::Failed, "Failed"),
+    ] {
+        let count = live.children.iter().filter(|t| group(t) == Some(kind)).count();
+        let matches = pages.iter().enumerate().filter_map(|(i, p)| {
+            p.indices.iter().any(|&j| group(&live.children[j]) == Some(kind)).then_some(i)
+        });
+        if let Some(next) = next_page(matches, current) {
+            let first = pages[next].indices.iter().copied()
+                .find(|&j| group(&live.children[j]) == Some(kind))?;
+            let id = key(&live.children[first]);
+            panel = panel.child(
+                Button::new(SharedString::from(format!("agent.filter.{label}")))
+                    .ghost().compact().rounded_full()
+                    .tooltip("Jump to the next matching floor")
+                    .label(format!("{count} {label}"))
+                    .on_activate(false, cx.listener(move |v, _, _, cx| {
+                        let l = &mut v.local_cli.live;
+                        if let Some(page) = floors(l).iter().position(|floor|
+                            floor.indices.iter().any(|&i| key(&l.children[i]) == id
+                                && group(&l.children[i]) == Some(kind))) {
+                            l.page = page;
+                            l.office_selection = Some(id.clone());
+                            l.inspection = None;
+                            l.history_page = 0;
+                            cx.notify();
+                        }
+                    })),
+            );
+        }
+    }
+    panel = panel.child(modes);
+    if live.office {
+        panel = panel.child(
+            Button::new("room.zoom").ghost().compact().rounded_full()
+                .label(["100%", "125%", "150%"][live.zoom])
+                .tooltip("Change office zoom")
+                .on_activate(false, cx.listener(|s, _, _, cx| {
+                    let l = &mut s.local_cli.live;
+                    l.zoom = (l.zoom + 1) % 3;
+                    cx.notify();
+                })),
+        );
+    }
+    if pages.len() == 1 { return Some(panel); }
+    let mut tabs = div().id("agent.floors").flex().gap_2().overflow_x_scroll().w_full();
     for (i, f) in pages.iter().enumerate() {
         let (name, color) = DEPTS
             .get(f.dept)
             .copied()
             .unwrap_or(("Workflows", 0xa7aabe));
         let first = key(&live.children[f.indices[0]]);
-        panel = panel.child(
+        tabs = tabs.child(
             div()
-                .flex()
+                .flex().flex_shrink_0()
                 .items_center()
                 .gap_1()
                 .child(div().rounded_full().size(px(8.)).bg(rgb(color)))
                 .child(
                     Button::new(SharedString::from(format!("agent.floor.{i}")))
+                        .ghost().compact().rounded_full()
                         .label(format!("{:02}  {name} · {}", i + 1, f.indices.len()))
-                        .toggled(i == current)
+                        .selected(i == current).toggled(i == current)
                         .on_activate(
                             false,
                             cx.listener(move |v, _, _, cx| {
@@ -254,6 +288,7 @@ pub(super) fn overview(
                                     l.page = n;
                                     l.office_selection = Some(first.clone());
                                     l.inspection = None;
+                                    l.history_page = 0;
                                     cx.notify();
                                 }
                             }),
@@ -261,47 +296,7 @@ pub(super) fn overview(
                 ),
         );
     }
-    for (kind, label) in [
-        (Group::Active, "Active"),
-        (Group::Results, "Results"),
-        (Group::Failed, "Failed"),
-    ] {
-        let count = live
-            .children
-            .iter()
-            .filter(|t| group(t) == Some(kind))
-            .count();
-        let matches = pages.iter().enumerate().filter_map(|(i, p)| {
-            p.indices
-                .iter()
-                .any(|&j| group(&live.children[j]) == Some(kind))
-                .then_some(i)
-        });
-        if let Some(next) = next_page(matches, current) {
-            let first = pages[next]
-                .indices
-                .iter()
-                .copied()
-                .find(|&j| group(&live.children[j]) == Some(kind))?;
-            let id = key(&live.children[first]);
-            panel = panel.child(
-                Button::new(SharedString::from(format!("agent.filter.{label}")))
-                    .ghost()
-                    .label(format!("{label} {count}"))
-                    .on_activate(
-                        false,
-                        cx.listener(move |v, _, _, cx| {
-                            let l = &mut v.local_cli.live;
-                            l.page = next;
-                            l.office_selection = Some(id.clone());
-                            l.inspection = None;
-                            cx.notify();
-                        }),
-                    ),
-            );
-        }
-    }
-    Some(panel)
+    Some(div().flex().flex_col().flex_shrink_0().gap_1().child(panel).child(tabs))
 }
 pub(super) fn assignment(target: &ChildReadTarget, cx: &mut Context<OrdinaryStartupView>) -> Div {
     let mut panel = div()
@@ -309,12 +304,14 @@ pub(super) fn assignment(target: &ChildReadTarget, cx: &mut Context<OrdinaryStar
         .flex_wrap()
         .gap_1()
         .items_center()
-        .child("Move to");
+        .flex_shrink_0()
+        .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Move desk"));
     for (i, (name, _)) in DEPTS.iter().enumerate() {
         let id = key(target);
         panel = panel.child(
             Button::new(SharedString::from(format!("agent.move.{i}")))
-                .ghost()
+                .ghost().compact().rounded_full()
+                .tooltip("Group this agent locally")
                 .label(*name)
                 .on_activate(
                     false,
@@ -405,6 +402,11 @@ fn color(state: &str) -> u32 {
 fn dot(state: &str) -> Div {
     div().size(px(8.)).rounded_full().bg(rgb(color(state)))
 }
+fn status_chip(state: &str) -> Div {
+    div().flex().flex_shrink_0().items_center().gap_1().rounded_full()
+        .px_2().py_1().text_size(px(12.)).bg(rgba((color(state) << 8) | 0x18))
+        .text_color(rgb(color(state))).child(dot(state)).child(state.to_owned())
+}
 fn dashboard(
     members: &[Member],
     selected: usize,
@@ -412,6 +414,8 @@ fn dashboard(
     dept: usize,
     page: usize,
     zoom: usize,
+    animate: bool,
+    actions: Option<Div>,
     cx: &mut Context<OrdinaryStartupView>,
 ) -> Div {
     use std::sync::OnceLock;
@@ -447,6 +451,9 @@ fn dashboard(
         });
         let active = seat == selected;
         let label = format!("Desk {:02}", seat + 1);
+        let nameplate = if m.id.1.chars().count() <= 10 && !m.id.1.trim().is_empty() {
+            m.id.1.clone()
+        } else { label.clone() };
         let station = div()
             .absolute()
             .left(relative(x - 0.08))
@@ -459,7 +466,7 @@ fn dashboard(
                 1.
             })
             .child(worker(seat));
-        let station = if state == "Working" && !cx.theme().motion.duration_normal.is_zero() {
+        let station = if office && state == "Working" && animate {
             station
                 .with_animation(
                     SharedString::from(format!("typing-{seat}")),
@@ -470,7 +477,7 @@ fn dashboard(
         } else {
             station.into_any_element()
         };
-        map = map.child(station);
+        if office { map = map.child(station); }
         let keyboard = m.id.clone();
         let target = div()
             .id(("desk", seat))
@@ -503,6 +510,8 @@ fn dashboard(
                     .top(relative(y - 0.19))
                     .w(relative(0.16))
                     .h(relative(0.25))
+                    .rounded_lg()
+                    .hover(|s| s.bg(rgba(0xffffff12)))
                     .flex()
                     .items_end()
                     .justify_center()
@@ -515,11 +524,11 @@ fn dashboard(
                             .px_2()
                             .py_1()
                             .text_size(px(11.))
-                            .bg(rgb(if active { 0x5256a9 } else { 0x191830 }))
+                            .bg(rgb(if active { 0x343161 } else { 0x141527 }))
                             .border_1()
                             .border_color(rgb(if active { tint } else { 0x413c62 }))
                             .child(dot(state))
-                            .child(label),
+                            .child(div().min_w_0().truncate().child(nameplate)),
                     ),
             );
         } else {
@@ -529,86 +538,53 @@ fn dashboard(
                     .items_center()
                     .gap_3()
                     .px_3()
-                    .py_1()
-                    .rounded_lg()
+                    .py_2()
+                    .rounded_xl()
                     .border_1()
                     .border_color(rgb(if active { tint } else { 0x33324c }))
                     .bg(rgb(if active { 0x333050 } else { 0x222137 }))
                     .hover(|s| s.bg(rgb(0x373452)))
-                    .child(div().size(px(48.)).child(worker(seat)))
+                    .child(div().size(px(44.)).flex_shrink_0().child(worker(seat)))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .overflow_hidden()
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child(label))
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_color(rgb(0xb6b3d1))
-                                    .child(m.id.1.clone()),
-                            ),
+                            .child(div().font_weight(FontWeight::SEMIBOLD).truncate().child(m.id.1.clone()))
+                            .child(div().text_size(px(12.)).truncate().text_color(rgb(0xb6b3d1))
+                                .child(m.history.last().cloned().unwrap_or_else(|| format!("{label}    ·    v{}", m.revision)))),
                     )
-                    .child(dot(state))
-                    .child(state.to_owned()),
+                    .child(status_chip(state)) ,
             );
         }
     }
     let m = &members[selected];
-    let mut details = div()
-        .flex()
-        .flex_col()
-        .w(px(230.))
-        .p_4()
-        .gap_3()
-        .rounded_xl()
-        .bg(rgb(0x212035))
-        .child(
-            div()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(17.))
-                .child("Agent details"),
-        )
-        .child(div().size(px(104.)).child(worker(selected)))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(format!("Desk {:02}", selected + 1))
-                .child(dot(&m.state))
-                .child(
-                    div()
-                        .text_color(rgb(color(&m.state)))
-                        .child(m.state.clone()),
-                ),
-        )
-        .child(
-            div()
-                .text_color(rgb(tint))
-                .child(format!("{name}   /   Revision {}", m.revision)),
-        )
-        .child(div().truncate().child(m.id.1.clone()))
-        .child(div().w_full().h(px(1.)).bg(rgb(0x393750)))
-        .child(
-            div()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child("Recent activity"),
-        );
+    let mut details = div().flex().flex_col().min_w_0().w(px(254.)).p_3().gap_2()
+        .rounded_xl().bg(rgb(0x1e2033)).border_1().border_color(rgb(0x303349))
+        .child(div().flex().items_center().gap_2()
+            .child(div().size(px(52.)).flex_shrink_0().rounded_lg().bg(rgb(0x2b2d47)).child(worker(selected)))
+            .child(div().flex_1().min_w_0().flex().flex_col().gap_1()
+                .child(div().truncate().font_weight(FontWeight::SEMIBOLD).text_size(px(16.)).child(m.id.1.clone()))
+                .child(div().flex().gap_2().items_center()
+                    .child(status_chip(&m.state))
+                    .child(div().text_color(rgb(0xc0c5e1)).text_size(px(12.)).child(format!("Desk {:02}", selected+1))))))
+        .children(actions)
+        .child(div().w_full().h(px(1.)).bg(rgb(0x353853)))
+        .child(div().font_weight(FontWeight::SEMIBOLD).child("Activity"));
     if !m.observed_history.is_empty() {
-        details = details.child(div().font_weight(FontWeight::SEMIBOLD).child("Locally observed state"));
+        details = details.child(div().text_size(px(12.)).text_color(rgb(0xacb6d8)).child("Observed locally"));
         for text in &m.observed_history {
-            details = details.child(div().text_color(rgb(0xb6b3d1)).child(text.clone()));
+            details = details.child(div().text_size(px(12.)).text_color(rgb(0xd0d6f0)).child(text.clone()));
         }
     }
     for text in &m.inspection_details {
         details = details.child(div().text_color(rgb(0xb6b3d1)).child(text.clone()));
     }
-    if m.history.is_empty() && m.inspection_details.is_empty() {
+    if m.history.is_empty() && m.inspection_details.is_empty() && m.observed_history.is_empty() {
         details = details.child(
             div()
                 .text_color(rgb(0xb6b3d1))
-                .child("Use View chat below to inspect available history."),
+                .child("No activity recorded yet."),
         );
     }
     for text in &m.history {
@@ -621,32 +597,16 @@ fn dashboard(
         .gap_3()
         .rounded_xl()
         .p_3()
-        .bg(rgb(0x151426))
+        .bg(rgb(0x121423))
         .text_color(rgb(0xf4f3ff))
         .text_size(px(14.))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .child(
-                    div()
-                        .text_size(px(22.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("Agent room"),
-                )
-                .child(
-                    div()
-                        .text_color(rgb(tint))
-                        .child(format!("Floor {:02}   /   {name}", page + 1)),
-                )
-                .child(div().flex_1())
-                .child(format!(
-                    "{} agents     ·     {} working",
-                    members.len(),
-                    members.iter().filter(|m| m.state == "Working").count()
-                )),
-        )
+        .child(div().flex().items_center().flex_wrap().gap_2()
+            .child(div().size(px(8.)).rounded_full().bg(rgb(tint)))
+            .child(div().text_color(rgb(tint)).font_weight(FontWeight::SEMIBOLD)
+                .child(format!("Floor {:02}   /   {name}", page + 1)))
+            .child(div().flex_1())
+            .child(div().text_size(px(12.)).text_color(rgb(0xc0c5e1))
+                .child(format!("{} working   ·   {} of 8 desks", members.iter().filter(|m| m.state == "Working").count(), members.len()))))
         .child(
             div()
                 .flex()
@@ -691,18 +651,18 @@ pub(super) fn floor(
                 .map(|(_, _, data)| {
                     let mut details = Vec::new();
                     if let Some(model) = &data.model {
-                        details.push(format!("Model: {model}"));
+                        details.push(format!("{model}"));
                     }
                     if let Some(provider) = &data.provider {
-                        details.push(format!("Provider: {provider}"));
+                        details.push(format!("{provider}"));
                     }
                     if let Some([prompt, output, total]) = data.tokens {
-                        details.push(format!("Tokens at inspection: {total} ({prompt} input, {output} output)"));
+                        details.push(format!("{total} tokens · {prompt} in / {output} out"));
                     }
                     if !data.available {
                         details.push(data.reason.clone().unwrap_or_else(|| "Activity unavailable.".into()));
                     } else if data.omitted > 0 {
-                        details.push(format!("{} earlier activity items omitted from this bounded snapshot.", data.omitted));
+                        details.push(format!("{} older items omitted", data.omitted));
                     }
                     let history = data.items.iter().rev().take(2).rev().map(|item| {
                         activity_summary(item.tool.as_deref().unwrap_or(&item.kind), &item.text, item.shortened)
@@ -728,6 +688,8 @@ pub(super) fn floor(
             floor.dept,
             live.page,
             live.zoom,
+            view.motion.animate_activity,
+            Some(view.agent_actions(floor.indices[selected], true, view.local_cli.running, view.agent_inventory_visible(), cx)),
             cx,
         ),
         floor.indices[selected],
@@ -741,12 +703,12 @@ impl OrdinaryStartupView {
         cx: &mut Context<Self>,
     ) -> Div {
         let members = [
-            "Working", "idle", "Working", "Done", "Working", "Stopped", "Working", "Waiting",
+            "Working", "Idle", "Working", "Done", "Working", "Stopped", "Working", "Waiting",
         ]
         .iter()
         .enumerate()
         .map(|(i, state)| Member {
-            id: ("fixture".into(), format!("studio-review-{:02}", i + 1)),
+            id: ("fixture".into(), ["Layout", "Icons", "Motion", "Copy", "Contrast", "Spacing", "Input", "Review"][i].into()),
             state: state.to_string(),
             revision: 4,
             inspection_details: Vec::new(),
@@ -779,7 +741,7 @@ impl OrdinaryStartupView {
                             ),
                     ),
             )
-            .child(dashboard(&members, 2, office, 6, 0, 0, cx))
+            .child(dashboard(&members, 2, office, 6, 0, 0, self.motion.animate_activity, None, cx))
     }
 }
 #[cfg(test)]

@@ -174,30 +174,44 @@ impl OrdinaryStartupView {
             NativeBillingMode::Account => "Current method: Muse Code account",
             NativeBillingMode::Api => "Current method: API billing",
         });
-        if self.settings_routes.account.payer_cli().is_none() {
-            panel = panel.child(
-                Button::new("ordinary.billing.find-installed")
-                    .label("Find installed Muse Code")
-                    .on_activate(
-                        disabled,
-                        cx.listener(|v, _, w, cx| v.discover_billing_cli(w, cx)),
-                    ),
-            );
-        } else {
-            panel = panel.child(
-                Button::new("ordinary.billing.login.start")
-                    .label("Sign in to Muse Code")
-                    .on_activate(
-                        disabled,
-                        cx.listener(|v, _, _, cx| v.begin_code_sign_in(false, cx)),
-                    ),
-            );
+        let account_blocked = self.settings_routes.account.sign_in_blocked();
+        panel = panel.child(
+            Button::new("ordinary.billing.login.start")
+                .rounded_full()
+                .label("Sign in to Muse Code")
+                .on_activate(
+                    disabled || account_blocked,
+                    cx.listener(|v, _, w, cx| {
+                        if v.settings_routes.account.sign_in_blocked() {
+                            return;
+                        }
+                        v.begin_code_sign_in(false, cx);
+                        if v.settings_routes.payer.onboarding.is_some()
+                            && v.settings_routes.account.payer_cli().is_none()
+                        {
+                            v.discover_billing_cli(w, cx);
+                        }
+                    }),
+                ),
+        );
+        if self.settings_routes.account.payer_cli().is_some() {
             panel = panel.child(
                 Button::new("ordinary.billing.payer.account")
                     .label("Use signed-in account")
                     .on_activate(
-                        disabled,
+                        disabled || account_blocked,
                         cx.listener(|v, _, w, cx| v.change_payer(Action::Account, w, cx)),
+                    ),
+            );
+        } else if !account_blocked {
+            panel = panel.child(
+                Button::new("ordinary.billing.find-installed")
+                    .ghost()
+                    .rounded_full()
+                    .label("Find installed Muse Code")
+                    .on_activate(
+                        disabled,
+                        cx.listener(|v, _, w, cx| v.discover_billing_cli(w, cx)),
                     ),
             );
         }
@@ -290,7 +304,9 @@ impl OrdinaryStartupView {
             return;
         };
         let cli = self.settings_routes.account.payer_cli();
-        if matches!(action, Action::Account | Action::Login) && cli.is_none() {
+        if matches!(action, Action::Account | Action::Login)
+            && (cli.is_none() || self.settings_routes.account.sign_in_blocked())
+        {
             self.settings_routes.payer.notice = "Verify Muse Code again to continue.".into();
             cx.notify();
             return;

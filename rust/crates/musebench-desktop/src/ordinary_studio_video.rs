@@ -23,6 +23,9 @@ fn duration(shots: &[(usize, u32)]) -> u32 {
 }
 
 impl State {
+    pub(super) fn can_append(&self, count: usize) -> bool {
+        count < 12 && !self.pending && !self.saving
+    }
     pub(super) fn select(&mut self, i: usize) {
         self.selected = i;
         self.output = None;
@@ -49,11 +52,18 @@ fn frames(i: usize) -> Result<Vec<::image::Frame>, String> {
 }
 struct Film;
 impl Asset for Film {
-    type Source = usize;
+    type Source = (usize, bool);
     type Output = Option<Arc<RenderImage>>;
-    fn load(i:usize, _: &mut App) -> impl std::future::Future<Output=Self::Output> + Send + 'static {
+    fn load((i, playing):Self::Source, _: &mut App) -> impl std::future::Future<Output=Self::Output> + Send + 'static {
         async move {
-        let mut data = frames(i).ok()?;
+        let mut data = if playing {
+            frames(i).ok()?
+        } else {
+            // Posters decode one frame only. Repeated timeline shots share it.
+            use ::image::{AnimationDecoder, codecs::webp::WebPDecoder};
+            let decoder = WebPDecoder::new(std::io::Cursor::new(CLIPS[i])).ok()?;
+            vec![decoder.into_frames().next()?.ok()?]
+        };
         for f in &mut data {
             for pixel in f.buffer_mut().chunks_exact_mut(4) { pixel.swap(0,2); }
         }
@@ -61,10 +71,10 @@ impl Asset for Film {
         }
     }
 }
-pub(super) fn preview(i:usize,w:&mut Window,cx:&mut Context<OrdinaryStartupView>) -> Div {
-    let loaded = w.use_asset::<Film>(&i,cx).flatten();
+pub(super) fn preview(i:usize,playing:bool,w:&mut Window,cx:&mut Context<OrdinaryStartupView>) -> Div {
+    let loaded = w.use_asset::<Film>(&(i,playing),cx).flatten();
     div().size_full().children(loaded.map(|image|
-        img(image).id(("studio.film",i)).size_full().object_fit(ObjectFit::Cover)))
+        img(image).id(("studio.film",i * 2 + playing as usize)).size_full().object_fit(ObjectFit::Cover)))
 }
 
 fn validate(shots: &[(usize, u32)]) -> Result<(), &'static str> {
@@ -93,19 +103,29 @@ fn render_mp4(shots: &[(usize, u32)]) -> Result<Vec<u8>, String> {
     encoder.finish(deadline, &|| true)
 }
 
-pub(super) fn render(v: &OrdinaryStartupView, cx: &mut Context<OrdinaryStartupView>) -> Div {
+pub(super) fn render(v: &OrdinaryStartupView, w: &mut Window, cx: &mut Context<OrdinaryStartupView>) -> Div {
     let shots = &v.studio.shots;
     let i = v.studio.video.selected.min(shots.len()-1);
     let (shot, secs) = shots[i];
-    let mut body = div().flex().flex_col().gap_1();
+    let mut body = div().flex().flex_col().gap_1().rounded(px(16.)).p_2().bg(cx.theme().muted);
     let mut controls = div().flex().flex_wrap().items_center().gap_1();
-    for (n, &(clip, _)) in shots.iter().enumerate() {
-        if shots.len() == 1 { break; }
-        controls = controls.child(Button::new(("studio.clip",n)).compact().ghost()
-            .label((n+1).to_string()).selected(n==i).tooltip(CARDS[1][clip].0)
+    let mut strip = div().flex().flex_wrap().items_center().gap_1();
+    for (n, &(clip, length)) in shots.iter().enumerate() {
+        let poster = w.use_asset::<Film>(&(clip,false),cx).flatten();
+        let label = format!("Shot {} · {} · {length}s",n+1,CARDS[1][clip].0);
+        let border = if n == i { cx.theme().primary } else { cx.theme().border };
+        let frame = div().relative().w(px(48.)).h(px(36.)).rounded(px(9.)).overflow_hidden()
+            .border_2().border_color(border)
+            .children(poster.map(|image| img(image).size_full().object_fit(ObjectFit::Cover)))
+            .child(div().absolute().bottom(px(1.)).right(px(1.)).px_1().rounded(px(6.))
+                .text_size(px(10.)).bg(rgba(0x0a101ccc)).text_color(rgb(0xffffff)).child(format!("{length}s")));
+        strip = strip.child(Button::new(("studio.clip",n)).ghost().rounded(px(9.))
+            .w(px(48.)).h(px(36.)).p_0().child(frame)
+            .accessibility_label(label.clone()).tooltip(label)
             .on_activate(false,cx.listener(move |v,_,_,cx| {v.studio.video.selected=n;cx.notify();})));
     }
-    controls = controls.child(div().text_sm().child(CARDS[1][shot].0));
+    body = body.child(strip);
+    controls = controls.child(div().text_sm().font_weight(FontWeight::MEDIUM).child(CARDS[1][shot].0));
     for (k, (label, hint)) in [(format!("{secs}s"),"Loop duration"),("←".into(),"Earlier"),("→".into(),"Later"),("×".into(),"Remove")].into_iter().enumerate() {
         if shots.len() == 1 && matches!(k,1|2) { continue; }
         controls = controls.child(Button::new(("studio.shot", k)).ghost().compact()
@@ -127,11 +147,12 @@ pub(super) fn render(v: &OrdinaryStartupView, cx: &mut Context<OrdinaryStartupVi
               })));
     }
     controls = controls.child(div().flex_1());
-    if shots.len() > 1 { controls = controls.child(div().text_xs().child(format!("{}s",duration(shots)))); }
+    if shots.len() > 1 { controls = controls.child(div().text_xs().text_color(cx.theme().muted_foreground).child(format!("{}/12 · {}s",shots.len(),duration(shots)))); }
     let can_save = v.studio.video.output.is_some() && v.studio.video.rendered_shots == *shots;
     if !can_save {
     controls = controls.child(
         Button::new("studio.video.render")
+            .rounded_full().tooltip("Render a silent MP4 from these clips")
             .label(if v.studio.video.pending {
                 "Rendering…"
             } else {

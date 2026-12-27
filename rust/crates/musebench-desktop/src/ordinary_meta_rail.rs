@@ -235,7 +235,7 @@ impl OrdinaryStartupView {
             );
         }
         let s = pane.snapshot()?;
-        let mut bar = div().w_full().flex().flex_col().gap_1();
+        let mut bar = div().w_full().flex().flex_col().gap(px(2.));
         let action = |id: &'static str,
                       title: &'static str,
                       icon,
@@ -244,8 +244,8 @@ impl OrdinaryStartupView {
             let handle = s.page.handle.clone();
             let b = Button::new(id)
                 .ghost()
-                .rounded_lg()
-                .h(px(32.))
+                .rounded(px(11.))
+                .h(px(34.))
                 .accessibility_label(title)
                 .on_activate(
                     busy,
@@ -255,7 +255,7 @@ impl OrdinaryStartupView {
                     }),
                 );
             if path == "search" {
-                b.icon(icon).tooltip("Search Meta AI")
+                b.w(px(34.)).rounded(px(17.)).icon(icon).tooltip("Search Meta AI")
             } else {
                 b.w_full()
                     .px_2()
@@ -285,6 +285,7 @@ impl OrdinaryStartupView {
                 .child(
                     Button::new("meta.original")
                         .ghost()
+                        .w(px(34.)).h(px(34.)).rounded(px(17.))
                         .icon(ShellIcon::PanelLeft)
                         .tooltip("Show Meta’s original sidebar")
                         .accessibility_label("Show Meta’s original sidebar")
@@ -345,9 +346,11 @@ impl OrdinaryStartupView {
                 })
                 .ghost()
                 .w_full()
+                .h(px(30.))
+                .rounded(px(10.))
                 .px_2()
                 .mt_2()
-                .accessibility_label(label)
+                .accessibility_label(format!("{} {label}", if closed { "Expand" } else { "Collapse" }))
                 .toggled(!closed)
                 .child(workspace_rail::section_label(label, !closed, cx))
                 .on_activate(
@@ -375,22 +378,23 @@ impl OrdinaryStartupView {
                     .group(group.clone())
                     .flex()
                     .items_center()
-                    .rounded_lg()
-                    .when(active, |el| el.bg(cx.theme().muted))
+                    .rounded(px(16.))
                     .child(
                         div().flex_1().min_w_0().child(
                             Button::new(group.clone())
                                 .ghost()
                                 .w_full()
                                 .h(px(32.))
+                                .rounded(px(16.))
                                 .px_2()
-                                .accessibility_label(title.clone())
+                                .accessibility_label(if active { format!("{title} (selected)") } else { title.clone() })
                                 .tooltip(title.clone())
                                 .child(
-                                    div()
-                                        .w_full()
-                                        .flex()
-                                        .child(div().min_w_0().truncate().child(title)),
+                                    workspace_rail::chat_line(active, None, cx)
+                                        .child(div().min_w_0().flex_1().truncate().text_size(px(13.))
+                                            .when(active, |text| text.text_color(cx.theme().foreground)
+                                                .font_weight(FontWeight::SEMIBOLD))
+                                            .child(title)),
                                 )
                                 .on_activate(
                                     busy,
@@ -411,8 +415,8 @@ impl OrdinaryStartupView {
                     };
                     row = row.child(
                         div()
-                            .when(!pinned, |el| {
-                                el.opacity(0.).group_hover(group, |e| e.opacity(1.))
+                            .when(!pinned && !active, |el| {
+                                el.opacity(0.62).group_hover(group, |e| e.opacity(1.))
                             })
                             .child(
                                 Button::new(SharedString::from(format!("meta-pin-{id}")))

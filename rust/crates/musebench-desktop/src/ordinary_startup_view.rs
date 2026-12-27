@@ -1584,8 +1584,7 @@ impl OrdinaryStartupView {
                 }
                 if start {
                     history = history.child(div().flex_1().flex().items_end().justify_center().pb_4()
-                        .child(div().text_size(px(26.)).text_center().font_weight(FontWeight::MEDIUM)
-                            .child("What would you like to build?")));
+                        .child(Self::welcome_title(window.is_window_active() && !switching_chat, cx)));
                 } else if !reviewing && !empty_chat {
                 history=history.child(div().flex().flex_1().min_h(px(64.))
                     .child(div().min_w_0().flex_1().h_full().child(

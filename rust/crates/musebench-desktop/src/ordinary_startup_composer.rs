@@ -60,7 +60,23 @@ struct FirstSend {
 
 const DRAFT_HINT: &str = "Ask Muse or type / for commands…";
 
+// Keep follow-ups separate while the verified editor is borrowed by a turn.
+struct NextDraft {
+    owner: Selection,
+    input: Entity<TextareaState>,
+    keys: InputKeys,
+    toolbar: Option<ToolbarPreview>,
+}
+
+fn combined_followup(original: &str, followup: &str) -> Option<String> {
+    if followup.is_empty() || followup.contains('\0') { return None; }
+    let separator = if original.is_empty() { "" } else { "\n\n" };
+    let units = original.encode_utf16().chain(separator.encode_utf16()).chain(followup.encode_utf16());
+    (units.take(16_001).count() <= 16_000).then(|| format!("{original}{separator}{followup}"))
+}
+
 pub(super) struct Composer {
+    next_draft: Option<NextDraft>,
     opening_toolbar: Option<ToolbarPreview>,
     first_send: Option<FirstSend>,
     files: draft_files::Files,
@@ -123,8 +139,12 @@ impl Composer {
         !self.input.read(cx).value().trim().is_empty() || self.blocks_mobile_send(window, cx)
     }
     pub(super) fn blocks_mobile_send(&self, window: &mut Window, cx: &mut Context<OrdinaryStartupView>) -> bool {
-        self.close_review || self.skills.open() || self.needs_review(window, cx)
+        self.next_draft_pending(window, cx) || self.close_review || self.skills.open() || self.needs_review(window, cx)
             || self.voice.has_input(window, cx) || self.media.editing() || self.media.drop_pending()
+    }
+    fn next_draft_pending(&self, w: &mut Window, cx: &mut Context<OrdinaryStartupView>) -> bool {
+        self.next_draft.as_ref().is_some_and(|d|
+            !d.input.read(cx).value().is_empty() || d.keys.composing(&d.input, w, cx))
     }
     pub(super) fn reviewing_close(&self)->bool{self.close_review}
     pub(super) fn new(window: &mut Window, cx: &mut Context<OrdinaryStartupView>) -> Self {
@@ -162,6 +182,7 @@ impl Composer {
             voice: voice::VoicePane::new(window,cx),
             bound: None,
             opening_toolbar: None,
+            next_draft: None,
             first_send: None,
             owner: None,
             review_control_labels: None,
@@ -706,6 +727,7 @@ impl OrdinaryStartupView {
         cx:&mut Context<Self>,
         _preview_owner:Option<&Selection>,
     )->bool {
+        if self.next_draft_pending_navigation(window, cx) { return false; }
         if self.project_text_edit_blocks_close(cx) {return false;}
         if self.composer.files.failed_paste() {
             self.section = Section::Code;
@@ -793,6 +815,7 @@ impl OrdinaryStartupView {
     }
     #[cfg(feature="standalone")]
     pub(super) fn ready_to_hide_window(&mut self,window:&mut Window,cx:&mut Context<Self>)->bool {
+        if self.next_draft_pending_navigation(window, cx) { return false; }
         if self.project_text_edit_blocks_close(cx) {return false;}
         if self.spaces.as_ref().is_some_and(|spaces|spaces.recovery_busy()) {
             self.status="Wait for private Spaces draft recovery before hiding MuseBench.".into();
@@ -862,6 +885,7 @@ impl OrdinaryStartupView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if self.next_draft_pending_navigation(window, cx) { return false; }
         if self.project_text_edit_blocks_close(cx) {return false;}
         if self.review_disconnected_close(cx) { return false; }
         if self.composer.files.failed_paste() {
@@ -1384,6 +1408,99 @@ impl OrdinaryStartupView {
         cx.notify();
     }
 
+    fn next_draft_pending_navigation(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.composer.next_draft_pending(w, cx) { return false; }
+        self.section = Section::Code;
+        self.status = "Keep or clear your follow-up before leaving this chat.".into();
+        cx.notify();
+        true
+    }
+
+    fn reply_composer(
+        &mut self, owner: Selection, status: &'static str, action: Div,
+        w: &mut Window, cx: &mut Context<Self>,
+    ) -> Div {
+        if self.composer.next_draft.as_ref().is_some_and(|d| d.owner != owner) {
+            if self.composer.next_draft_pending(w, cx) {
+                // Never expose another chat's scratch editor in a late frame.
+                return div().flex().items_center().min_h(px(122.)).child(div().flex_1().child(status)).child(action);
+            }
+            self.composer.next_draft = None;
+        }
+        if self.composer.next_draft.is_none() {
+            let focused = self.composer.input.read(cx).focus_handle(cx).is_focused(w);
+            let input = cx.new(|cx| TextareaState::new(w, cx).auto_grow(2, 6)
+                .placeholder("Draft a follow-up…"));
+            let keys = InputKeys::new(&input, w, cx, |_, _, _, _, _| false);
+            let toolbar = self.composer.saved_chat_controls()
+                .or(self.composer.review_control_labels.as_ref())
+                .map(|(approval, effort)| ToolbarPreview::new(approval, effort, self.composer_restricted(), false))
+                .or(self.composer.opening_toolbar);
+            if focused && w.is_window_active() && !self.composer.composing(w, cx) {
+                input.read(cx).focus_handle(cx).focus(w, cx);
+            }
+            self.composer.next_draft = Some(NextDraft { owner, input, keys, toolbar });
+        }
+        let draft = self.composer.next_draft.as_ref().expect("follow-up editor initialized");
+        let focused = draft.input.read(cx).focus_handle(cx).is_focused(w);
+        let editor = draft.keys.container().child(Textarea::new(&draft.input)
+            .appearance(false).bordered(false)
+            .accessibility_id("ordinary.followup.input").aria_label("Draft a follow-up"));
+        let mut row = div().flex().items_center().gap_1().min_h(px(36.)).child(
+            Button::new("ordinary.composer.tools").ghost().rounded(px(16.))
+                .icon(ShellIcon::Plus).disabled(true),
+        );
+        let label = div().id("chat.delivery.status").role(Role::Status).aria_label(status)
+            .flex_1().min_w_0().pl_2().text_sm().truncate()
+            .text_color(cx.theme().muted_foreground).child(status);
+        if let Some(preview) = draft.toolbar {
+            let [(_, access), (_, effort)] = preview.buttons(true, cx);
+            row = row.child(access.disabled(true)).child(label).child(effort.disabled(true));
+        } else {
+            row = row.child(label);
+        }
+        let mic = self.live_mic(&self.composer.input, true, cx).unwrap_or_else(||
+            Button::new("ordinary.followup.mic").ghost().rounded_full().w(px(36.)).h(px(36.)).p_0()
+                .icon(ShellIcon::Mic).accessibility_label("Dictation available after reply").disabled(true));
+        let edge = if focused { cx.theme().primary.opacity(0.64) } else { cx.theme().border };
+        div().flex_shrink_0().flex().flex_col().min_h(px(122.)).rounded(px(20.))
+            .border_1().border_color(edge).bg(cx.theme().muted).px_3().pt_3().pb_2().gap_1()
+            .child(editor).child(div().flex_1()).child(row.child(mic).child(action))
+    }
+
+    // Restore only into the same verified chat. If a cancellation or failed
+    // send kept the original text, merging must be a deliberate user action.
+    fn restore_next_draft(&mut self, explicit: bool, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(draft) = self.composer.next_draft.as_ref() else { return };
+        if self.selected.as_ref() != Some(&draft.owner) || self.saved.sidebar.active != self.selected
+            || draft.keys.composing(&draft.input, w, cx) || self.composer.composing(w, cx)
+            || self.navigation.switching_chat || self.workspace_read_pending()
+            || self.busy() || !self.composer_available() || self.voice_in_progress()
+            || self.composer.files.reviewing_paste() || self.composer.skills.open()
+            || self.composer.commands.waiting() || self.composer.first_send.is_some()
+        { return; }
+        let focused = draft.input.read(cx).focus_handle(cx).is_focused(w);
+        let text = draft.input.read(cx).value();
+        if !text.is_empty() {
+            let original = self.composer.input.read(cx).value();
+            if !explicit && (!original.is_empty() || self.composer.mode != "chat"
+                || self.composer.owner.as_ref().is_some_and(|o| o.view().attachments)
+                || self.pending_project_request(cx).is_some()) { return; }
+            let Some(combined) = combined_followup(&original, &text) else { return };
+            self.composer.input.update(cx, |input, cx| {
+                input.replace_all(combined.clone(), w, cx);
+                let end = input.value().len();
+                input.set_selected_range(end..end, cx);
+            });
+            if self.composer.input.read(cx).value().as_ref() != combined.as_str() { return; }
+        }
+        self.composer.next_draft = None;
+        if (focused || explicit) && w.is_window_active() {
+            self.composer.input.read(cx).focus_handle(cx).focus(w, cx);
+        }
+        cx.notify();
+    }
+
     fn opening_composer(&self, panel: Div, cx: &mut Context<Self>) -> Div {
         let mut row = div().flex().items_center().gap_1().h(px(36.)).child(
             Button::new("ordinary.composer.tools").ghost().rounded(px(16.))
@@ -1410,14 +1527,19 @@ impl OrdinaryStartupView {
         #[cfg(all(test, feature = "standalone", debug_assertions))]
         let row = row.on_children_prepainted(super::local_cli::private_window::chat_enter::record_toolbar);
         panel.h(px(122.)).rounded(px(20.)).border_1().border_color(cx.theme().border)
-            .bg(cx.theme().muted).p_3()
+            .bg(cx.theme().muted).px_3().pt_3().pb_2()
             .child(div().flex_1().pl(px(11.)).pr_2().pt_2().text_sm().text_color(cx.theme().muted_foreground)
                 .overflow_hidden().whitespace_nowrap().child(DRAFT_HINT))
             .child(row)
     }
 
     pub(super) fn render_composer(&mut self, busy: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        if let Some(progress) = self.inline_progress_composer(window, cx) { return progress; }
+        if let Some((status, action)) = self.inline_progress_composer(window, cx) {
+            if let Some(owner) = self.selected.clone() {
+                return self.reply_composer(owner, status, action, window, cx);
+            }
+        }
+        self.restore_next_draft(false, window, cx);
         let composing = self.composer.composing(window, cx);
         let focused = self.composer.input.read(cx).focus_handle(cx).is_focused(window);
         let saving_control = self.composer.saving_control_for(&self.selected);
@@ -1445,6 +1567,33 @@ impl OrdinaryStartupView {
         }
         if matches!(self.composer.state, State::Empty | State::Loading) {
             return panel;
+        }
+        if let Some(draft) = self.composer.next_draft.as_ref().filter(|d|
+            Some(&d.owner) == self.selected.as_ref() && !d.input.read(cx).value().is_empty()) {
+            let input = draft.input.clone();
+            let clear = input.clone();
+            let can_keep = self.composer_available() && !busy && !composing && !draft.keys.pending()
+                && combined_followup(&self.composer.input.read(cx).value(), &input.read(cx).value()).is_some();
+            panel = panel.child(div().rounded(px(16.)).bg(cx.theme().background).p_2()
+                .child(draft.keys.container().child(Textarea::new(&input).appearance(false).bordered(false)
+                    .accessibility_id("ordinary.followup.held").aria_label("Unsent follow-up")))
+                .child(div().flex().items_center().gap_1()
+                    .child(div().flex_1().text_sm().text_color(cx.theme().muted_foreground).child("Unsent follow-up"))
+                    .child(Button::new("ordinary.followup.keep").ghost().compact().label("Add to draft")
+                        .on_activate(!can_keep, cx.listener(move |v, _, w, cx| {
+                            if v.composer.next_draft.as_ref().is_some_and(|d| d.input == input) {
+                                v.restore_next_draft(true, w, cx);
+                            }
+                        })))
+                    .child(Button::new("ordinary.followup.clear").ghost().compact().label("Discard")
+                        .on_activate(draft.keys.pending(), cx.listener(move |v, _, w, cx| {
+                            if v.composer.next_draft.as_ref().is_some_and(|d|
+                                d.input == clear && v.selected.as_ref() == Some(&d.owner)
+                                && !d.keys.composing(&d.input, w, cx)) {
+                                v.composer.next_draft = None;
+                                cx.notify();
+                            }
+                        })))));
         }
         if self.composer.state == State::Unsupported {
             if self.saved.inputs.worker().is_none() {
@@ -1510,7 +1659,7 @@ impl OrdinaryStartupView {
         let value = self.composer.input.read(cx).value();
         let dirty = self.composer.changed_mode() || value.as_ref() != self.composer.baseline.as_str();
         let edge = if focused { cx.theme().primary.opacity(0.64) } else { cx.theme().border };
-        panel = panel.rounded(px(20.)).border_1().border_color(edge)
+        panel = panel.min_h(px(122.)).rounded(px(20.)).border_1().border_color(edge)
             .bg(cx.theme().muted).px_3().pt_3().pb_2().gap_1();
         let locked = busy || self.composer.busy() || composing || !editable || self.composer.close_review;
         if let Some(request) = self.pending_project_request(cx) {
@@ -1742,8 +1891,9 @@ impl OrdinaryStartupView {
                 v.composer.tools_open = !tools_open;
                 cx.notify();
             }));
-        let mut toolbar = div().flex().flex_wrap().items_center().gap_1().child(toggle);
+        let mut toolbar = div().flex().flex_wrap().items_center().min_h(px(36.)).gap_1().child(toggle);
         if tools_open {
+            actions=actions.child(self.project_preview_shortcut(locked||editing_busy,cx));
             actions=actions.child(Button::new("composer.more-tools").ghost().compact()
                 .icon(ShellIcon::SlidersHorizontal).tooltip("Chat tools").accessibility_label("Chat tools")
                 .on_activate(locked||editing_busy,cx.listener(|v,_,_,cx|{
@@ -1842,6 +1992,16 @@ impl OrdinaryStartupView {
 #[cfg(all(test, feature = "standalone"))]
 mod unsupported_recovery_tests {
     use super::*;
+    #[::core::prelude::v1::test]
+    fn followup_preserves_failed_prompt_and_obeys_draft_budget() {
+        assert_eq!(combined_followup("", "try again").as_deref(), Some("try again"));
+        assert_eq!(combined_followup("first", "second").as_deref(), Some("first\n\nsecond"));
+        assert_eq!(combined_followup("", "bad\0text"), None);
+        let full = "🧭".repeat(8_000);
+        assert!(combined_followup("", &full).is_some());
+        assert!(combined_followup("a", &full).is_none());
+    }
+
     #[::core::prelude::v1::test]
     fn retry_request_rejects_late_or_replaced_owner() {
         let first = std::rc::Rc::new(());

@@ -268,6 +268,7 @@ mod tests {
 /// Local, ephemeral viewer state. Imported bytes remain in memory until replaced.
 #[derive(Default)]
 pub(super) struct MeshViewer {
+    example: Option<usize>,
     mesh: Option<Mesh>,
     orbit: Orbit,
     message: String,
@@ -309,9 +310,10 @@ pub(super) fn thumbnail(i: usize) -> impl super::IntoElement {
     img(images[i].clone()).size_full().object_fit(ObjectFit::Cover)
 }
 impl MeshViewer {
+    pub(super) fn example(&self) -> Option<usize> { self.example }
     pub(super) fn open_example(&mut self,i:usize) {
         match Mesh::import_obj(MODELS[i]) {
-            Ok(mesh) => { self.mesh=Some(mesh); self.orbit=Orbit::default(); self.message.clear(); }
+            Ok(mesh) => { self.example=Some(i); self.mesh=Some(mesh); self.orbit=Orbit::default(); self.message.clear(); }
             Err(e) => self.message=e.into(),
         }
     }
@@ -334,14 +336,19 @@ pub(super) fn view(
     use super::*;
     use gpui_kit::{canvas, point, PathBuilder};
 
-    let mut panel = div().flex().flex_col().gap_2().w_full()
+    let title = state.example.map(|i| EXAMPLES[i].0).unwrap_or("OBJ");
+    let mut panel = div().flex().flex_col().gap_2().w_full().rounded(px(18.))
+        .bg(cx.theme().muted).p_3().mb_2()
         .child(div().flex().items_center().justify_between()
-        .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Wireframe"))
+        .child(div().flex().gap_2().items_center()
+            .child(gpui_kit::component::Icon::new(ShellIcon::Boxes).size(px(17.)))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+            .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Wireframe")))
         .child(Button::new("studio.mesh.import").ghost().label("Paste OBJ").on_activate(false, cx.listener(|v, _, _, cx| {
             let state = &mut v.studio.mesh;
             match cx.read_from_clipboard().and_then(|item| item.text()) {
                 Some(text) => match Mesh::import_obj(text.as_bytes()) {
-                    Ok(mesh) => { state.mesh = Some(mesh); state.orbit = Orbit::default(); state.message = "".into(); }
+                    Ok(mesh) => { state.example = None; state.mesh = Some(mesh); state.orbit = Orbit::default(); state.message = "".into(); }
                     Err(error) => { state.message = format!("Import failed: {error}. The previous mesh is unchanged."); }
                 },
                 None => { state.message = "Clipboard has no OBJ text.".into(); }
@@ -417,6 +424,12 @@ pub(super) fn view(
                     ),
             );
         }
+        controls = controls.child(Button::new("studio.mesh.reset").compact().ghost().rounded_full()
+            .icon(ShellIcon::RefreshCw).tooltip("Reset view").accessibility_label("Reset view")
+            .on_activate(false,cx.listener(|v,_,_,cx| {
+                v.studio.mesh.orbit = Orbit::default();
+                cx.notify();
+            })));
         panel = panel
             .child(controls.child(div().flex_1()).child(
                 Button::new("studio.mesh.export").compact().ghost().tooltip("Copy mesh geometry without materials")
@@ -440,7 +453,7 @@ pub(super) fn view(
             ));
         if mesh.material_notice {
             panel = panel
-                .child("Material names are present but materials are not previewed or included.");
+                .child("Geometry only. Materials excluded.");
         }
     }
     panel

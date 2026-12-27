@@ -20,6 +20,7 @@ struct SummaryFiles {
     scope_note: Option<&'static str>,
     totals: Option<(u64, u64, bool)>,
     checked: usize,
+    resume: Option<usize>,
 }
 
 const PAGE_SIZE: usize = 8;
@@ -155,6 +156,8 @@ fn latest_files(profile: Arc<OrdinaryProfile>, owner: Selection) -> Result<Summa
                 scope_note,
                 totals: change_totals(&items),
                 checked: items.iter().filter(|item| item.reviewed).count(),
+                // Resolve this once, off the UI thread, in the displayed order.
+                resume: items.iter().position(|item| !item.reviewed),
                 files: items,
             })
         }
@@ -191,12 +194,17 @@ impl OrdinaryStartupView {
                 && !self.navigation.switching_chat
         }) {
             let request = Arc::new(());
+            let previous = self.summary.as_ref().filter(|panel| panel.owner == owner);
+            let page = previous.map_or(0, |panel| panel.page);
+            let source_page = previous.map_or(0, |panel| panel.source_page);
+            let revision = previous.and_then(|panel| panel.changes.as_ref()?.as_ref().ok())
+                .map(|files| (files.run.clone(), files.revision.clone()));
             self.summary = Some(Summary {
                 owner: owner.clone(),
                 request: request.clone(),
                 changes: None,
-                page: 0,
-                source_page: 0,
+                page,
+                source_page,
             });
             let profile = self.saved.profile.clone();
             let job = cx
@@ -210,6 +218,15 @@ impl OrdinaryStartupView {
                         .as_mut()
                         .filter(|s| Arc::ptr_eq(&s.request, &request))
                     {
+                        // Only keep the current file page when it still belongs
+                        // to the same capture. A new run starts at the top.
+                        if let Ok(next) = &files {
+                            if !revision.as_ref().is_some_and(|(run, rev)|
+                                *run == next.run && *rev == next.revision)
+                            {
+                                panel.page = 0;
+                            }
+                        }
                         panel.changes = Some(files);
                         cx.notify();
                     }
@@ -270,11 +287,10 @@ impl OrdinaryStartupView {
         let muted = cx.theme().muted_foreground;
         let title = |name: &'static str| {
             div()
-                .text_color(muted)
-                .text_size(px(12.))
+                .text_size(px(13.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .mt_4()
-                .mb_1()
+                .mb_2()
                 .child(name)
         };
         let entry = |icon, label: String| {
@@ -296,15 +312,13 @@ impl OrdinaryStartupView {
             .text_size(px(13.))
             .pb_3()
             .child(title("Changes"));
-        if let Some(project) = self
+        let project = self
             .saved
             .sidebar
             .projects
             .iter()
-            .find(|p| p.id == summary.owner.project_id)
-        {
-            body = body.child(entry(ShellIcon::FolderOpen, project.name.clone()));
-        }
+            .chain(self.saved.sidebar.project_focus.iter())
+            .find(|p| p.id == summary.owner.project_id);
         body = match &summary.changes {
             None => body.child(
                 div()
@@ -314,11 +328,11 @@ impl OrdinaryStartupView {
                     .w(px(76.))
                     .bg(cx.theme().border),
             ),
-            Some(Err(())) => body.child(empty("No verified snapshot")).child(
+            Some(Err(())) => body.child(empty("Couldn’t load changes")).child(
                 Button::new("summary.retry")
                     .ghost()
                     .compact()
-                    .label("Check again")
+                    .label("Try again")
                     .on_activate(
                         self.chat_selection_busy(),
                         cx.listener(|v, _, _, cx| v.refresh_visible_summary(cx)),
@@ -337,8 +351,6 @@ impl OrdinaryStartupView {
                     .gap_2()
                     .text_xs()
                     .text_color(muted)
-                    .pb_2()
-                    .pt_1()
                     .child(format!(
                         "Last run · {n} {}",
                         if n == 1 { "file" } else { "files" }
@@ -350,17 +362,23 @@ impl OrdinaryStartupView {
                         .child(div().flex_1())
                         .child(super::reports::delta_label(a, d, estimated, cx));
                 }
-                body = body.child(stats);
+                let mut overview = div()
+                    .rounded(px(14.))
+                    .bg(cx.theme().muted.opacity(0.52))
+                    .p_3()
+                    .mb_2()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(stats);
                 if let Some(note) = capture.scope_note {
-                    body = body.child(div().text_xs().text_color(muted).pb_2().child(note));
+                    overview = overview.child(div().text_xs().text_color(muted).child(note));
                 }
                 if capture.checked > 0 {
-                    body = body
+                    overview = overview
                         .child(
                             div()
                                 .text_xs()
-                                .text_color(muted)
-                                .pb_1()
                                 .child(format!("{} of {n} reviewed", capture.checked)),
                         )
                         .child(
@@ -369,10 +387,29 @@ impl OrdinaryStartupView {
                                 .w_full()
                                 .rounded_full()
                                 .bg(cx.theme().border)
-                                .mb_2()
                                 .child(interaction_motion::review_fill(capture.checked as f32 / n as f32, cx)),
                         );
                 }
+                if let Some(index) = capture.resume {
+                    let ticket = ticket.clone();
+                    let label = if capture.checked == 0 { "Review changes" } else { "Continue review" };
+                    let hint = format!("{label} · {}", capture.files[index].path);
+                    overview = overview.child(
+                        Button::new("summary.resume")
+                            .primary()
+                            .rounded_full()
+                            .w_full()
+                            .icon(ShellIcon::FileDiff)
+                            .label(label)
+                            .tooltip(hint.clone())
+                            .accessibility_label(hint)
+                            .on_activate(
+                                self.chat_selection_busy() || self.closing,
+                                cx.listener(move |v, _, w, cx| v.open_summary_change(&ticket, index, w, cx)),
+                            ),
+                    );
+                }
+                body = body.child(overview);
                 for index in span.clone() {
                     let file = &capture.files[index];
                     let ticket = ticket.clone();
@@ -440,13 +477,16 @@ impl OrdinaryStartupView {
         let agents = self.summary_agents();
         if !agents.is_empty() {
             body = body
-                .child(title("Subagents"))
-                .child(entry(ShellIcon::Layers, agents.join("  ·  ")))
-                .child(self.room_button(cx));
+                .child(title("Agents"))
+                .child(div().flex().items_center().gap_2().pb_2()
+                    .child(Icon::new(ShellIcon::Layers).size(px(15.)).text_color(muted).flex_none())
+                    .child(div().flex_1().min_w_0().child(agents.join("  ·  "))))
+                .child(self.room_button(cx).rounded_full().w_full());
         }
         let sources = source_rows(&self.messages);
         if !sources.is_empty() {
-            body = body.child(title("Sources"));
+            body = body.child(title("Sources").flex().items_center().gap_2()
+                .child(div().text_xs().text_color(muted).child(sources.len().to_string())));
             for i in summary_page(summary.source_page, sources.len()) {
                 let (message, name, link) = sources[i];
                 let ticket = summary.request.clone();
@@ -521,12 +561,17 @@ impl OrdinaryStartupView {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Summary"))
+                    .child(div().flex_1().min_w_0()
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child("Summary"))
+                        .children(project.map(|p| entry(ShellIcon::FolderOpen, p.name.clone())
+                            .text_xs().text_color(muted))))
                     .child(
                         Button::new("summary.close")
                             .ghost()
                             .compact()
+                            .rounded_full()
                             .icon(ShellIcon::X)
+                            .tooltip("Close summary · Esc")
                             .accessibility_label("Close summary")
                             .on_activate(
                                 false,

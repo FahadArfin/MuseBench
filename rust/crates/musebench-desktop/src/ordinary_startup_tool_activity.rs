@@ -238,16 +238,16 @@ impl OrdinaryStartupView {
             return None;
         }
         let mut line=div().w_full().min_w_0().flex().items_center().gap_1();
-        if running && !writing {
-            line=line.child(interaction_motion::working(self.motion.animate_activity, cx));
-        }
         let owner=target.clone();
-        let label=if running && !writing && !inline {"Working…".to_owned()} else if open {
+        let label=if open {
             state.page.as_ref().filter(|p|p.offset==0 && !p.more && !p.rows.is_empty())
                 .map(|p|format!("{} {}",p.rows.len(),if p.rows.len()==1{"step"}else{"steps"}))
                 .unwrap_or_else(||"Activity".into())
-        } else {"View activity".into()};
-        let toggle=Button::new("ordinary.chat.activity").ghost().compact()
+        } else if running && !writing && !inline {
+            "Working".to_owned()
+        } else {"Activity".into()};
+        let toggle=Button::new("ordinary.chat.activity").ghost().compact().rounded_full()
+            .text_color(if open {cx.theme().foreground} else {cx.theme().muted_foreground})
             .icon(if open {ShellIcon::ChevronDown} else {ShellIcon::ChevronRight})
             .label(label.clone()).tooltip("Commands, files and other tool activity")
             .accessibility_label(format!("{} · {}",label,if open {"Collapse activity"} else {"Expand activity"}))
@@ -266,6 +266,11 @@ impl OrdinaryStartupView {
                 cx.notify();
             }));
         line=line.child(toggle);
+        // Keep the disclosure under the pointer when the first text arrives.
+        // Only the trailing dots retire. Motion respects the window and OS settings.
+        if running && !writing {
+            line=line.child(interaction_motion::working(self.motion.animate_activity, cx));
+        }
         if let Some(page)=state.page.as_ref().filter(|page|open && !page.rows.is_empty()) {
             let keys=page.rows.iter().map(|row|(row.run.clone(),row.id.clone())).collect::<std::collections::HashSet<_>>();
             let all=keys.is_subset(&state.inline_detail);
@@ -284,7 +289,8 @@ impl OrdinaryStartupView {
             .text_size(px(13.)).text_color(cx.theme().muted_foreground).child(line);
         if open {
             let mut log=div().id("ordinary.chat.steps").min_w_0().max_h(px(248.)).overflow_y_scroll()
-                .flex().flex_col().gap_1().ml_2().pl_3().border_l_1().border_color(cx.theme().border);
+                .flex().flex_col().gap_1().rounded_xl().p_2()
+                .bg(cx.theme().muted.opacity(0.38)).border_1().border_color(cx.theme().border);
             if let Some(issue)=state.issue {log=log.child(issue.message());}
             if state.loading {log=log.child("Reading activity…");}
             if let Some(page)=&state.page {
@@ -316,7 +322,7 @@ impl OrdinaryStartupView {
                         })));
                     if expanded {
                         let mut details=div().w_full().min_w_0().flex().flex_col().px_3().py_2()
-                            .rounded_xl().bg(cx.theme().muted).gap_1().text_color(cx.theme().foreground)
+                            .rounded_lg().bg(cx.theme().background).gap_1().text_color(cx.theme().foreground)
                             .font_family("Consolas").text_size(px(13.));
                         if !row.subject.is_empty(){
                             details=details.child(div().flex().items_start().gap_2()

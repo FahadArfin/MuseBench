@@ -128,6 +128,38 @@ impl OrdinaryStartupView {
         self.navigate_saved(navigation::Action::WelcomePrompt(target, text.to_owned()), w, cx);
     }
 
+
+    pub(super) fn welcome_title(active: bool, cx: &App) -> Div {
+        // Draw the Code mark in a fixed slot. Its staggered strokes only
+        // animate on entry, never on prompt changes or provider activity.
+        let ink = cx.theme().primary;
+        let mark = div().flex().items_center().justify_center().gap(px(4.)).h(px(40.));
+        let draw = move |row: Div, t: f32| {
+            row.children([12_f32, 24., 34., 21., 12.].into_iter().enumerate().map(|(i, height)| {
+                let travel = ((t - i as f32 * 0.09) / 0.64).clamp(0., 1.);
+                let reveal = 1. - (1. - travel).powi(3);
+                div().rounded_full().w(px(5.)).h(px(5. + (height - 5.) * reveal))
+                    .bg(ink.opacity((0.58 + 0.1 * i as f32) * (0.55 + 0.45 * reveal)))
+            }))
+        };
+        let mark = if cx.reduce_motion() || cx.theme().motion.duration_normal.is_zero() || !active {
+            draw(mark, 1.).into_any_element()
+        } else {
+            mark.with_animation("welcome.brand", Animation::new(Duration::from_millis(390)), draw).into_any_element()
+        };
+        let heading = div()
+            .id("ordinary.welcome.heading")
+            .role(Role::Heading)
+            .aria_label("What would you like to build?")
+            .text_size(px(28.))
+            .text_center()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(cx.theme().foreground)
+            .child("What would you like to build?");
+
+        div().flex().flex_col().items_center().gap_3().child(mark).child(heading)
+    }
+
     /// The welcome editor and the new-chat form share the same multiline state.
     pub(super) fn render_welcome(
         &mut self,
@@ -342,7 +374,7 @@ impl OrdinaryStartupView {
             .rounded(px(20.))
             .border_1()
             .border_color(if focused {
-                cx.theme().muted_foreground.opacity(0.46)
+                cx.theme().ring.opacity(0.72)
             } else {
                 cx.theme().border
             })
@@ -397,27 +429,17 @@ impl OrdinaryStartupView {
                     .text_sm()
                     .child("Shorten the request to 12,000 characters.")
             }));
-        let heading = div()
-            .id("ordinary.welcome.heading")
-            .role(Role::Heading)
-            .aria_label("What can I help you build?")
-            .text_size(px(28.))
-            .text_center()
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(cx.theme().foreground)
-            .child("What can I help you build?");
-
         let mut body = div()
             .w_full()
-            .max_w(px(660.))
+            .max_w(px(760.))
             .min_w_0()
             .flex()
             .flex_col()
             .items_center()
             .gap_4()
-            .child(heading)
+            .child(Self::welcome_title(window.is_window_active(), cx))
             .child(editor);
-        let mut research=div().flex().gap_2().flex_wrap().items_center();
+        let mut research=div().flex().gap_2().flex_wrap().items_center().justify_center();
         let labels=["Primary sources","Recent sources","Compare sources","Project only"];
         if let Some(scope)=self.destinations.welcome.research{
             for (index,label) in labels.iter().enumerate(){
@@ -442,24 +464,44 @@ impl OrdinaryStartupView {
                     v.destinations.welcome.research=None;cx.notify();
                 }))).child(Button::new("research.cancel").ghost().label("Cancel").on_activate(false,cx.listener(|v,_,_,cx|{v.destinations.welcome.research=None;cx.notify();})));
         }else{
-            research=research.child(Button::new("research.start").ghost().icon(ShellIcon::Search).label("Research").on_activate(busy,cx.listener(|v,_,w,cx|{
+            for (id, icon, label, prompt) in [
+                ("welcome.build", ShellIcon::CodeXml, "Build a page", "Build a responsive page for "),
+                ("welcome.review", ShellIcon::FileDiff, "Review changes", "Review the current changes for bugs and missing tests. "),
+            ] {
+                research = research.child(Button::new(id).ghost().outline().rounded_full().px_3().icon(icon)
+                    .label(label).tooltip("Add to draft").on_activate(busy, cx.listener(move |v, _, w, cx| {
+                        if !v.welcome_action_ready(w, cx) { return; }
+                        v.navigation.request.update(cx, |field, cx| {
+                            let current = field.value();
+                            let text = if current.trim().is_empty() {
+                                prompt.to_owned()
+                            } else if current.starts_with(prompt) {
+                                current.to_string()
+                            } else {
+                                format!("{prompt}{current}")
+                            };
+                            if text.encode_utf16().count() <= 12_000 {
+                                field.set_value(text, w, cx);
+                            }
+                        });
+                        v.navigation.request.read(cx).focus_handle(cx).focus(w, cx);
+                        cx.notify();
+                    })));
+            }
+            research=research.child(Button::new("research.start").ghost().outline().rounded_full().px_3().icon(ShellIcon::Search).label("Research").on_activate(busy,cx.listener(|v,_,w,cx|{
                 v.destinations.welcome.research=Some(0);v.navigation.request.read(cx).focus_handle(cx).focus(w,cx);cx.notify();
             })));
         }
         body=body.child(research);
-        if !self.saved.sidebar.projects.is_empty() {
+        if has_recent && self.appearance.collapsed() {
             let mut recents = div().w_full().flex().flex_col().gap_1().mt_3().child(
                 div()
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
                     .px_2()
-                    .child(if has_recent {
-                        "Recent projects"
-                    } else {
-                        "Projects"
-                    }),
+                    .child("Recent projects"),
             );
-            for project in projects.iter().take(3) {
+            for project in projects.iter().filter(|p| self.destinations.recent_position(&p.id).is_some()).take(3) {
                 let id = project.id.clone();
                 recents = recents.child(
                     Button::new(SharedString::from(format!("ordinary.welcome.recent.{id}")))

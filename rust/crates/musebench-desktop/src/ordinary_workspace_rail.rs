@@ -4,10 +4,24 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::component::Icon;
 
 pub(super) fn section_label(name: &'static str, expanded: bool, cx: &App) -> Div {
-    div().w_full().text_size(px(13.))
-        .font_weight(if expanded { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
+    div().w_full().text_size(px(12.))
+        .font_weight(if expanded { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
         .text_color(if expanded { cx.theme().foreground } else { cx.theme().muted_foreground })
         .child(name)
+}
+
+fn workspace_disclosure(id: &'static str, expanded: bool, cx: &App) -> Button {
+    Button::new(id).ghost().w_full().h(px(30.)).px_2().rounded(px(10.))
+        .child(section_label("Workspace", expanded, cx))
+        .toggled(expanded)
+        .accessibility_label(if expanded { "Collapse workspace" } else { "Expand workspace" })
+}
+
+// Reserve the marker column in both products. Selection changes must not
+// move the title or change the available width for its ellipsis.
+pub(super) fn chat_line(active: bool, age: Option<Duration>, cx: &App) -> Div {
+    div().w_full().min_w_0().flex().items_center().gap_2()
+        .child(interaction_motion::chat_marker(active, age, cx))
 }
 
 pub(super) fn row(icon: ShellIcon, name: impl Into<SharedString>) -> Div {
@@ -33,9 +47,9 @@ fn item(id: &'static str, icon: ShellIcon, title: &'static str) -> Button {
     Button::new(id)
         .ghost()
         .w_full()
-        .h(px(33.))
+        .h(px(34.))
         .px_2()
-        .rounded(px(7.))
+        .rounded(px(11.))
         .accessibility_label(title)
         .child(row(icon, title))
 }
@@ -116,19 +130,20 @@ impl OrdinaryStartupView {
         let personal=self.personal_product;
         let accent=cx.theme().primary;
         let cell=if compact {26.} else {31.};
-        let track = if cx.theme().is_dark() { 0x242629 } else { 0xeceff3 };
-        let selection = if cx.theme().is_dark() { 0x303e50 } else { 0xd6e7ff };
+        let track = cx.theme().foreground.opacity(0.055);
+        let selection = accent.opacity(0.16);
         let mut switch=div().relative().flex().items_center().gap(px(2.)).p(px(3.))
-            .rounded(px(10.)).bg(rgb(track)).flex_none()
+            .rounded_full().bg(track).flex_none()
             .child(div().absolute().top(px(3.)).left(px(3.+(cell+2.)*self.motion.position))
-                .w(px(cell)).h(px(26.)).rounded(px(7.)).bg(rgb(selection)));
+                .w(px(cell)).h(px(26.)).rounded_full().bg(selection)
+                .border_1().border_color(accent.opacity(0.20)));
         for (id, label, ai) in [
             ("ordinary.product.muse","Muse AI",true),
             ("ordinary.product.code","Muse Code",false),
         ] {
             let active=personal==ai;
             let color=if active { accent } else {cx.theme().muted_foreground};
-            let tab = div().flex().items_center().justify_center().w(px(cell)).h(px(26.)).rounded(px(7.));
+            let tab = div().flex().items_center().justify_center().w(px(cell)).h(px(26.)).rounded_full();
             let icon = if ai {
                 let tone = match (active, cx.theme().is_dark()) {
                     (true, true) => MarkTone::Active,
@@ -140,7 +155,7 @@ impl OrdinaryStartupView {
             } else {
                 product_icon(false, 17., color)
             };
-            switch=switch.child(Button::new(id).ghost().p_0().w(px(cell)).h(px(26.)).rounded(px(7.))
+            switch=switch.child(Button::new(id).ghost().p_0().w(px(cell)).h(px(26.)).rounded(px(13.))
                 .accessibility_label(label).tooltip(if ai {"Muse AI · Chat, ideas and goals"} else {"Muse Code · Projects and coding"})
                 .toggled(active).child(tab.child(icon))
                 .on_activate(busy,cx.listener(move|v,_,w,cx| {
@@ -166,9 +181,12 @@ impl OrdinaryStartupView {
         let personal = self.personal_product;
         let accent = cx.theme().primary;
         div().flex().items_center().gap_2().min_w_0().py_1().px_2()
-                .child(product_icon(personal,if compact {23.} else {27.},accent))
-                .child(div().whitespace_nowrap().text_size(px(if compact {17.} else {20.}))
-                    .font_weight(FontWeight::BOLD).text_color(accent)
+                .child(div().flex_none().flex().items_center().justify_center()
+                    .size(px(if compact {28.} else {32.})).rounded(px(10.))
+                    .bg(accent.opacity(0.10))
+                    .child(product_icon(personal,if compact {18.} else {21.},accent)))
+                .child(div().whitespace_nowrap().text_size(px(if compact {16.} else {18.}))
+                    .font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().foreground)
                     .child(if personal {"Muse AI"} else {"Muse Code"}))
     }
 
@@ -200,10 +218,8 @@ impl OrdinaryStartupView {
         }
         let mut extra=Some(extra);
         if !integrated {nav=nav.children(extra.take());}
-        nav = nav.child(div().mt_3().child(
-            item("ordinary.workspace.disclosure", if expanded {ShellIcon::ChevronDown} else {ShellIcon::ChevronRight}, "Workspace")
-                .toggled(expanded)
-                .accessibility_label(if expanded {"Collapse workspace"} else {"Expand workspace"})
+        nav = nav.child(div().mt_2().child(
+            workspace_disclosure("ordinary.workspace.disclosure", expanded, cx)
                 .on_activate(false, cx.listener(|v,_,_,cx| {
                     v.workspace_expanded = !v.workspace_expanded;
                     cx.notify();
@@ -277,7 +293,7 @@ impl OrdinaryStartupView {
                 ShellIcon::MessageSquarePlus,
                 "New chat",
             )
-            .selected(welcome)
+            .selected(welcome && !self.chat_library.is_open())
             .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
             .on_activate(
                 busy || self.navigation.outcome_unknown(),
@@ -296,7 +312,7 @@ impl OrdinaryStartupView {
             ),
         )).child(
             Button::new("ordinary.sidebar.search-chats").ghost().icon(ShellIcon::Search)
-                .w(px(32.)).h(px(32.)).rounded(px(7.)).accessibility_label("Search chats")
+                .w(px(34.)).h(px(34.)).rounded(px(17.)).accessibility_label("Search chats")
                 .tooltip("Search saved chats · Ctrl+K")
                 .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                 .selected(self.section == Section::Code && self.chat_library.is_open())
@@ -317,10 +333,8 @@ impl OrdinaryStartupView {
                 ),
         );
         let expanded = self.code_workspace_expanded;
-        let mut nav = div().w_full().flex().flex_col().gap(px(1.)).child(actions)
-            .child(Button::new("ordinary.code.workspace").ghost().w_full().h(px(30.)).px_2()
-                .child(section_label("Workspace", expanded, cx))
-                .toggled(expanded).accessibility_label(if expanded { "Collapse workspace" } else { "Expand workspace" })
+        let mut nav = div().w_full().flex().flex_col().gap(px(2.)).child(actions)
+            .child(workspace_disclosure("ordinary.code.workspace", expanded, cx)
                 .on_activate(false,cx.listener(|v,_,_,cx| {
                     v.code_workspace_expanded = !v.code_workspace_expanded;
                     cx.notify();

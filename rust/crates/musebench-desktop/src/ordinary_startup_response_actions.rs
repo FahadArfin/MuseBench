@@ -538,9 +538,35 @@ impl OrdinaryStartupView {
         if user { row = row.justify_end(); }
         let identity = (self.selected.clone(), message.id.clone(), message.response_revision().to_owned());
         let expanded = self.response_actions.expanded.as_ref() == Some(&identity);
+        let target = ReplyTarget {
+            message: message.id.clone(),
+            revision: message.response_revision().to_owned(),
+            turn: message.turn_id.clone(),
+        };
+        if !user && target.turn.is_some() {
+            let review = target.clone();
+            row = row.child(
+                Button::new(SharedString::from(format!(
+                    "ordinary.saved.reply.{}.changes",
+                    target.message
+                )))
+                .ghost().compact().rounded_full().px_3()
+                .bg(cx.theme().primary.opacity(0.13))
+                .icon(ShellIcon::FileDiff).label("Review changes")
+                .tooltip("Review changes from this reply").accessibility_label("Review changes from this reply")
+                .on_activate(
+                    self.chat_selection_busy() || self.closing,
+                    cx.listener(move |v, _, w, cx| v.read_reply_changes(review.clone(), w, cx)),
+                ),
+            );
+        }
+        // Keep the primary actions and disclosure in place as the tools open.
+        let mut tools = div().flex().flex_wrap().items_center().gap(px(2.))
+            .min_w_0().w_full().rounded_xl().px_2().py_1().bg(cx.theme().muted.opacity(0.55));
         for (key, label, action) in actions {
             if user && !matches!(key, "copy" | "quote") { continue; }
-            if !user && !expanded && matches!(key, "quote" | "validate-schema" | "draft-skill") {
+            let secondary = !user && matches!(key, "quote" | "validate-schema" | "draft-skill");
+            if secondary && !expanded {
                 continue;
             }
             if key == "helpful" && action.is_none() { continue; }
@@ -562,7 +588,7 @@ impl OrdinaryStartupView {
             let owner = self.selected.clone();
             let generation = self.saved.generation.clone();
             let button = Button::new(SharedString::from(format!("ordinary.saved.reply.{id}.{key}")))
-                .ghost().compact().icon(icon)
+                .ghost().compact().rounded_full().icon(icon)
                 .tooltip(if copied { "Copied" } else { label }).accessibility_label(label)
                 .when(copied, |button| button.text_color(cx.theme().primary))
                 .selected(matches!(action, Some(Action::Like(true))) || key == "read" && reading)
@@ -576,18 +602,17 @@ impl OrdinaryStartupView {
                         }
                     }),
                 );
-            row = row.child(interaction_motion::confirm(button, copied, cx));
+            let control = interaction_motion::confirm(button, copied, cx);
+            if secondary {
+                tools = tools.child(control);
+            } else {
+                row = row.child(control);
+            }
         }
-        row = row.children(reader_actions);
-        if user { return group.child(row); }
-        row = row.children(research_actions);
-        let target = ReplyTarget {
-            message: message.id.clone(),
-            revision: message.response_revision().to_owned(),
-            turn: message.turn_id.clone(),
-        };
+        if user { return group.child(row.children(reader_actions)); }
         if expanded {
-            row=row.children(self.reply_comparison_button(message,cx).map(|button| button.ghost().compact()));
+            tools = tools.children(reader_actions).children(research_actions)
+                .children(self.reply_comparison_button(message,cx).map(|button| button.ghost().compact()));
             let fork = target.clone();
             let connected = self.local_cli.connected_muse();
             let (reason, retry) = if connected {
@@ -608,7 +633,7 @@ impl OrdinaryStartupView {
             } else {
                 fork_button.icon(ShellIcon::GitFork).tooltip("Fork from here").accessibility_label("Fork from here")
             };
-            row = row.child(
+            tools = tools.child(
                 fork_button
                 .on_activate(
                     if connected {
@@ -638,27 +663,24 @@ impl OrdinaryStartupView {
                 ),
             );
         }
-        if message.turn_id.is_some() {
-            row = row.child(
-                Button::new(SharedString::from(format!(
-                    "ordinary.saved.reply.{}.changes",
-                    target.message
-                )))
-                .ghost().compact().rounded_full().icon(ShellIcon::FileDiff).label("Review")
-                .tooltip("Review changes from this reply").accessibility_label("Review changes from this reply")
-                .on_activate(
-                    self.chat_selection_busy() || self.closing,
-                    cx.listener(move |v, _, w, cx| v.read_reply_changes(target.clone(), w, cx)),
-                ),
-            );
-        }
         let more = if expanded { "Fewer reply actions" } else { "More reply actions" };
         row = row.child(Button::new(SharedString::from(format!("ordinary.saved.reply.{}.more", message.id)))
-            .ghost().compact().icon(ShellIcon::Ellipsis).selected(expanded)
+            .ghost().compact().rounded_full().icon(ShellIcon::Ellipsis).selected(expanded)
             .tooltip(more).accessibility_label(more)
             .on_activate(self.closing, cx.listener(move |v, _, _, cx| {
-                if v.selected == identity.0 {
+                if v.selected == identity.0 && !v.closing {
+                    let Some(index) = v.messages.iter().position(|m| {
+                        m.id == identity.1 && m.response_revision() == identity.2
+                    }) else { return };
+                    if let Some((_, id, revision)) = &v.response_actions.expanded {
+                        if let Some(previous) = v.messages.iter().position(|m| {
+                            &m.id == id && m.response_revision() == revision.as_str()
+                        }).filter(|i| *i != index) {
+                            v.history_viewport.state.remeasure_items(previous..previous + 1);
+                        }
+                    }
                     v.response_actions.expanded = (!expanded).then(|| identity.clone());
+                    v.history_viewport.state.remeasure_items(index..index + 1);
                     cx.notify();
                 }
             })));
@@ -683,6 +705,7 @@ impl OrdinaryStartupView {
             );
         }
         group = group.child(row);
+        if expanded { group = group.child(tools); }
         group
     }
 }

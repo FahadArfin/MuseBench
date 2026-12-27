@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>MuseBench for independent businesses</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--ink:#f6f7fb;--soft:#bfc7d7;--accent:#80c4ff;--rule:#ffffff27}
+body{margin:0;font:18px/1.45 "Segoe UI",system-ui,sans-serif;background:#0d1018;color:var(--ink)}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 93% 0%,#244b976b,transparent 57%),radial-gradient(ellipse at 85% 80%,#7254b435,transparent 50%)}
+main{min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;max-width:1900px;margin:auto;padding:3vh 6vw}
+header,footer,nav,.controls,.side{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}
+header{font-size:15px;font-weight:600;color:var(--soft)}
+header span{font-variant-numeric:tabular-nums}
+.brand{font-size:22px;letter-spacing:-.05em;color:var(--ink)}
+main:has(#slides > section:first-child:not([hidden])) .brand{visibility:hidden}
+section{display:grid;align-content:center;padding:4vh 0}
+h1,h2,p,blockquote,dl,dd{margin:0}
+h1,h2,blockquote{font-weight:600;letter-spacing:-.057em;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(54px,12vw,194px)}
+h2{font-size:clamp(38px,5.9vw,102px)}
+blockquote{font-size:clamp(36px,5vw,94px);max-width:20em;line-height:1.14}
+.accent{color:var(--accent)}
+p{max-width:33em;color:var(--soft);font-size:clamp(20px,2.1vw,39px);letter-spacing:-.024em;margin-top:1em;text-wrap:pretty}
+.side{justify-content:space-between;gap:5vw}
+.side p{max-width:19em}
+iframe{display:block;border:1px solid #ffffff40;border-radius:24px;width:min(390px,100%);height:clamp(440px,73svh,840px);background:#fff9e9;flex-shrink:0;color-scheme:light}
+a{display:inline-block;color:var(--accent);text-decoration-thickness:1px;text-underline-offset:6px;padding:12px 0;margin-top:15px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:2.8vh 5vw;margin-top:6vh}
+dl div{border-top:1px solid var(--rule);padding:2vh 0}
+dt{font-size:clamp(20px,2vw,38px);font-weight:600;letter-spacing:-.03em}
+dd{font-size:clamp(17px,1.5vw,28px);margin-top:.3em;color:var(--soft)}
+button{border:1px solid transparent;border-radius:12px;font:inherit;font-size:15px;color:var(--soft);background:none;cursor:pointer;min-height:44px;padding:0 12px}
+button:enabled:hover,button[aria-expanded=true]{background:#ffffff12;color:white}
+button:disabled{opacity:.3;cursor:default}
+nav button{border:1px solid var(--rule);font-size:28px;line-height:1;width:50px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+footer{border-top:1px solid var(--rule);padding-top:14px}
+#notes{margin:0 0 20px;background:#181e2d;padding:16px 22px;border-left:3px solid var(--accent);color:var(--soft);font-size:17px}
+#notes strong{color:var(--ink)}
+#notes ul{margin:8px 0;padding-left:1.2em}
+@media(prefers-reduced-motion:no-preference){
+  section{animation:show .32s cubic-bezier(.2,.7,.35,1)}
+  @keyframes show{from{opacity:0;transform:translateY(9px)}}
+  button{transition:background .15s}
+}
+@media(max-width:810px){
+  .side{flex-direction:column;align-items:flex-start}
+  iframe{height:680px;align-self:center}
+  dl{grid-template-columns:1fr;gap:2px}
+  .controls,nav{gap:4px}
+  button{padding:0 8px}
+  main{padding:20px 5%}
+  footer{flex-wrap:wrap}
+}
+@media print{
+  body{background:white;color:black;--soft:#333;--ink:#111;--accent:#004aaa}
+  main{display:block;padding:0}
+  section[hidden],section{display:grid!important;break-after:page;min-height:85vh}
+  header,footer,#notes,iframe,a,body:before{display:none!important}
+}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand">MuseBench</span><span id="position" aria-live="polite"></span></header>
+<div id="slides" style="display:grid">
+  <section aria-label="Introduction">
+    <h1>Muse<span class="accent">Bench</span></h1>
+    <p>A desktop workspace where a business owner can direct AI and check the work before sharing it.</p>
+    <template>
+      <strong>0:00–0:15 &nbsp; Opening</strong>
+      <ul><li>“A bakery owner has a menu, a weekend special and five minutes before opening. How far can she get on her own?”</li>
+      <li>Introduce Marigold as a fictional business. The starting page is a prepared local example.</li></ul>
+    </template>
+  </section>
+  <section hidden aria-label="The bakery owner’s request">
+    <blockquote>“Make the croissant bigger. Put <span class="accent">‘Pickup by noon’</span> right above the order button. Keep my prices.”</blockquote>
+    <p>Marigold Bakery’s Saturday menu</p>
+    <template>
+      <strong>0:15–1:45 &nbsp; Live edit in MuseBench</strong>
+      <ul><li>Switch to the disposable copy of the bakery project. Show the original page and say that you prepared it earlier.</li>
+      <li>Ask the audience to suggest a change. Use the request on screen if they prefer. Dictate or type the request and check the draft before sending it once.</li>
+      <li>Only show agents if real workers are active. If the service stalls, disclose the interruption and use the prepared sample on the next screen.</li></ul>
+    </template>
+  </section>
+  <section class="side" hidden aria-label="Local sample order">
+    <div>
+      <h2>Saturday pickup</h2>
+      <p>Two croissants and a country loaf should cost <span class="accent">$18.00</span>.</p>
+      <p>Try the local sample. It keeps the order on this device.</p>
+      <a href="bakery/index.html" target="_blank" rel="noopener">Open the full bakery page</a>
+    </div>
+    <iframe src="bakery/index.html" title="Local sample of the bakery page at phone width" sandbox="allow-scripts"></iframe>
+    <template>
+      <strong>1:45–2:35 &nbsp; Verify the result</strong>
+      <ul><li>Use the edited project in MuseBench for the live check. This slide opens the bundled starting page independently and does not mirror your live changes.</li>
+      <li>Check the art and pickup note. Add two croissants and a loaf. Review the sample order, then edit quantities. No payment or submission occurs.</li>
+      <li>“She can decide when the offer is ready for customers.” Return to the presentation and advance to the pilot.</li></ul>
+    </template>
+  </section>
+  <section hidden aria-label="Pilot proposal">
+    <h2>Will you sponsor a pilot?</h2>
+    <p>Invite <span class="accent">10 business owners</span> to update a weekend offer in MuseBench and with their usual tools.</p>
+    <dl>
+      <div><dt>Independence</dt><dd>How many finish without help?</dd></div>
+      <div><dt>Speed</dt><dd>How long until the first usable preview?</dd></div>
+      <div><dt>Cost</dt><dd>What do AI calls cost per finished offer?</dd></div>
+      <div><dt>Repeat use</dt><dd>Who returns for next week’s offer?</dd></div>
+    </dl>
+    <template>
+      <strong>2:35–3:00 &nbsp; Ask for a decision</strong>
+      <ul><li>“Would you introduce us to a product lead and ten businesses interested in trying this for two weekends?”</li>
+      <li>Use two comparable tasks per owner and alternate which tool they try first. Count an accurate menu, a visible pickup time and a correct order total as completion.</li>
+      <li>Report raw counts, median times and all provider costs including failed attempts. Ask participants directly about return use. These are proposed measures, with no pilot results yet.</li></ul>
+    </template>
+  </section>
+</div>
+<div>
+  <aside id="notes" hidden aria-label="Speaker notes"></aside>
+  <footer>
+    <div class="controls">
+      <button id="showNotes" aria-expanded="false" aria-controls="notes" title="Toggle notes (N)">Notes</button>
+      <button id="fullscreen" title="Toggle full screen (F)">Full screen</button>
+    </div>
+    <nav aria-label="Slides">
+      <button id="back" aria-label="Previous slide" title="Previous slide (Left arrow)">‹</button>
+      <button id="next" aria-label="Next slide" title="Next slide (Right arrow)">›</button>
+    </nav>
+  </footer>
+</div>
+</main>
+<script>
+const slides = [...document.querySelectorAll("section")];
+const back = document.getElementById("back");
+const next = document.getElementById("next");
+const position = document.getElementById("position");
+const notes = document.getElementById("notes");
+const showNotes = document.getElementById("showNotes");
+const fullscreen = document.getElementById("fullscreen");
+let index = 0;
+function render(target) {
+  index = Math.max(0, Math.min(slides.length - 1, target));
+  slides.forEach((slide, i) => slide.hidden = i !== index);
+  position.textContent = (index + 1) + " / " + slides.length;
+  back.disabled = index === 0;
+  next.disabled = index === slides.length - 1;
+  notes.replaceChildren(slides[index].querySelector("template").content.cloneNode(true));
+  window.scrollTo(0, 0);
+}
+back.onclick = () => render(index - 1);
+next.onclick = () => render(index + 1);
+showNotes.onclick = () => {
+  notes.hidden = !notes.hidden;
+  showNotes.setAttribute("aria-expanded", String(!notes.hidden));
+  if (!notes.hidden) notes.scrollIntoView({block: "nearest"});
+};
+fullscreen.hidden = !document.fullscreenEnabled;
+fullscreen.onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    fullscreen.hidden = true;
+  }
+};
+document.addEventListener("fullscreenchange", () => {
+  fullscreen.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+});
+document.addEventListener("keydown", event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+  switch (event.key.toLowerCase()) {
+    case "arrowleft": case "pageup": render(index - 1); break;
+    case "arrowright": case "pagedown": render(index + 1); break;
+    case "home": render(0); break;
+    case "end": render(slides.length - 1); break;
+    case "n": showNotes.click(); break;
+    case "f": fullscreen.click(); break;
+    case "escape": if (notes.hidden) return; showNotes.click(); break;
+    default: return;
+  }
+  event.preventDefault();
+});
+render(0);
+</script>
+</body>
+</html>

@@ -121,7 +121,8 @@ impl VoicePane {
     }
     pub(super) fn reset(&mut self) {
         self.hosted.finish(None);
-        self.quick=None;self.live=None;self.call=None;self.suggestion=None;
+        self.quick=None;self.quick_error=None;self.awaiting_headset=None;
+        self.live=None;self.call=None;self.suggestion=None;
         self.generation = std::rc::Rc::new(());
         self.capture.take();
         self.review = None;
@@ -357,13 +358,26 @@ impl OrdinaryStartupView {
         panel = panel.child(self.voice_key_controls(busy || self.hosted_voice_pending(),cx));
         match self.saved.profile.voice_budget_status() {
             Ok(status) => {
-                let warning = if status.warning { " · Warning: 80% of cap reserved or used" } else { "" };
+                let cap = status.cap_dollars;
+                let spent = status.committed_dollars;
+                let usage = if cap == 0 { 0. } else { (spent / f64::from(cap)).clamp(0., 1.) as f32 };
+                let estimate = if cap == 0 {
+                    format!("Paused · ${spent:.4} used or reserved")
+                } else {
+                    format!("${spent:.4} of ${cap} used or reserved")
+                };
+                let meter = if status.warning { rgb(0xe6a23a).into() } else { cx.theme().primary };
                 panel = panel.child(div().flex().flex_col().gap_2().py_3().border_t_1().border_color(cx.theme().border)
-                    .child("Voice spending cap · per profile")
-                    .child(format!("${:.4} estimated or reserved of ${}{}", status.committed_dollars, status.cap_dollars, warning))
-                    .child(div().text_sm().text_color(muted).child("Voice estimates include active reservations. Calls 2¢/min · ASR 0.3¢/min per pass. Suggestions use separate API credits."))
+                    .child(div().flex().items_center().flex_wrap().justify_between().gap_2()
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child("Profile voice budget"))
+                        .child(div().id("voice.budget.usage").role(Role::Status).text_sm().child(estimate)))
+                    .when(cap != 0, |row| row.child(div().w_full().h(px(6.)).rounded_full().overflow_hidden()
+                        .bg(cx.theme().muted)
+                        .child(div().h_full().w(relative(usage)).rounded_full().bg(meter))))
+                    .when(status.warning && cap != 0, |row| row.child(div().text_sm().child("At least 80% of your budget is in use.")))
                     .child(div().flex().flex_wrap().gap_2().children([0u32, 5, 10, 25, 100].into_iter().map(|amount| {
                         Button::new(SharedString::from(format!("voice.budget.{amount}")))
+                            .rounded_full().compact()
                             .label(if amount == 0 { "Pause paid voice".to_string() } else { format!("${amount} cap") })
                             .selected(status.cap_dollars == amount)
                             .on_activate(busy, cx.listener(move |view, _, _, cx| {
@@ -372,7 +386,9 @@ impl OrdinaryStartupView {
                                 };
                                 cx.notify();
                             }))
-                    }))));
+                    })))
+                    .child(div().text_sm().text_color(muted)
+                        .child("Estimates · Calls 2¢/min · Transcription 0.3¢/min per pass · Suggestions billed separately")));
             }
             Err(error) => panel = panel.child(div().id("voice.budget.error").role(Role::Status).child(error)),
         }

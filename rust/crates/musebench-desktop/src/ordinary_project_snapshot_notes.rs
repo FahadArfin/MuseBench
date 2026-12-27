@@ -62,7 +62,8 @@ impl OrdinaryStartupView {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !w.is_window_active() || !w.is_visible() || self.session_browser.owner.is_some() {
+        if !w.is_window_active() || !w.is_visible() || self.session_browser.owner.is_some()
+            || self.project_preview.capturing_note {
             return;
         }
         let Some((route, path)) = self.annotation_page(cx) else {
@@ -72,9 +73,13 @@ impl OrdinaryStartupView {
             return;
         };
         let Some(page) = project_page_reference(&path) else {
+            self.project_preview.capture_issue = Some("This page path cannot be shared. Try another HTML file.");
+            cx.notify();
             return;
         };
         let Some(rect) = geometry(route.view.read(cx)) else {
+            self.project_preview.capture_issue = Some("Wait for the preview to settle, then try Annotate again.");
+            cx.notify();
             return;
         };
         let deadline = Instant::now() + Duration::from_secs(6);
@@ -88,8 +93,14 @@ impl OrdinaryStartupView {
         )
         .is_none()
         {
+            self.project_preview.capture_issue = Some("Couldn’t capture this page. Reload the preview and retry.");
+            cx.notify();
             return;
         }
+        // Keep the toolbar geometry fixed until capture completes. A second
+        // click must not start another editor for this same WebView.
+        self.project_preview.capturing_note = true;
+        cx.notify();
         let work = cx.background_executor().spawn(async move {
             let bytes = rx
                 .recv_timeout(deadline.saturating_duration_since(Instant::now()))
@@ -99,6 +110,11 @@ impl OrdinaryStartupView {
         cx.spawn_in(w, async move |this, cx| {
             let result = work.await;
             let _ = this.update_in(cx, |s, w, cx| {
+                if s.project_preview.generation_for_notes() != route.generation {
+                    return;
+                }
+                s.project_preview.capturing_note = false;
+                cx.notify();
                 let Some((current, current_path)) = s.annotation_page(cx) else {
                     return;
                 };
@@ -112,9 +128,11 @@ impl OrdinaryStartupView {
                     || !w.is_window_active()
                     || geometry(current.view.read(cx)) != Some(rect)
                 {
+                    s.project_preview.capture_issue = Some("Preview changed. Choose Annotate to capture it again.");
                     return;
                 }
                 let Some((jpeg, image)) = result.filter(|_| Instant::now() < deadline) else {
+                    s.project_preview.capture_issue = Some("Couldn’t capture the current frame. Try Annotate again.");
                     return;
                 };
                 s.stop_project_preview(w, cx);

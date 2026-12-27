@@ -6,6 +6,7 @@ use unicode_segmentation::UnicodeSegmentation as _;
 const READ_AHEAD: usize = 320;
 const PAGE: usize = 4096;
 const TICK: Duration = Duration::from_millis(25);
+const INK_SETTLE: Duration = Duration::from_millis(100);
 
 #[derive(Default)]
 pub(super) struct ReplyText {
@@ -13,7 +14,9 @@ pub(super) struct ReplyText {
     shown: usize,
     starts: Vec<usize>,
     last: Option<Instant>,
-    fresh: Option<(usize, Instant)>,
+    // Independent tails let each burst settle, even if another delta arrives
+    // during the fade. At most four paint steps fit into INK_SETTLE.
+    fresh: Vec<(usize, usize, Instant)>,
     fast: bool,
     finished: bool,
 }
@@ -40,7 +43,7 @@ impl ReplyText {
 
     pub(super) fn finish(&mut self) {
         self.finished = true;
-        self.fresh = None;
+        self.fresh.clear();
         self.reveal(self.body.len());
     }
 
@@ -87,20 +90,15 @@ impl ReplyText {
     // frames catching up, and never hold a completed answer behind playback.
     fn advance(&mut self, now: Instant, animate: bool) -> bool {
         let remaining = self.body.len() - self.shown;
-        if !animate || self.finished {
-            self.fresh = None;
+        if !animate || self.finished || remaining > PAGE {
+            self.fresh.clear();
+        } else {
+            self.fresh.retain(|&(_, _, at)| now.saturating_duration_since(at) < INK_SETTLE);
         }
         if remaining == 0 {
-            if self.fresh.is_some_and(|(_, at)| {
-                now.saturating_duration_since(at) < Duration::from_millis(100)
-            }) {
-                return true;
-            }
-            self.fresh = None;
-            return false;
+            return !self.fresh.is_empty();
         }
         if !animate || self.finished || remaining > PAGE {
-            self.fresh = None;
             self.reveal(self.body.len());
             self.last = Some(now);
             return false;
@@ -128,25 +126,33 @@ impl ReplyText {
                 .find(|(i, _)| *i >= target)
                 .map_or(remaining, |(i, _)| i)
         };
-        self.fresh = Some((self.shown, now));
+        // Finish a nearby word instead of painting its last few letters alone.
+        // Never wait for the network, cross a line, or guess a Unicode break.
+        let step = if !self.fast && step > 8 && step < remaining && rest.as_bytes()[step - 1].is_ascii_alphanumeric() {
+            let suffix = &rest.as_bytes()[step..];
+            let letters = suffix.iter().take(6).take_while(|b| b.is_ascii_alphanumeric()).count();
+            if suffix.get(letters).is_some_and(u8::is_ascii_whitespace) {
+                step + letters
+            } else {
+                step
+            }
+        } else {
+            step
+        };
+        self.fresh.push((self.shown, self.shown + step, now));
         self.reveal(self.shown + step);
         self.last = Some(now);
         true
     }
 
-    fn ink(&self, page: usize, now: Instant) -> Option<(usize, f32)> {
-        let (start, at) = self.fresh?;
-        if page + 1 != self.starts.len() {
-            return None;
-        }
-        let age = now.saturating_duration_since(at).as_secs_f32() / 0.1;
-        if age >= 1. {
-            return None;
-        }
-        Some((
-            start.saturating_sub(self.starts[page]),
-            1. - 0.36 * (1. - age).powi(2),
-        ))
+    fn ink(&self, page: usize, now: Instant) -> impl Iterator<Item = (std::ops::Range<usize>, f32)> + '_ {
+        let offset = self.starts.get(page).copied().unwrap_or(self.shown);
+        self.fresh.iter().filter_map(move |&(start, end, at)| {
+            if page + 1 != self.starts.len() || end <= offset { return None; }
+            let age = now.saturating_duration_since(at).as_secs_f32() / INK_SETTLE.as_secs_f32();
+            if age >= 1. { return None; }
+            Some((start.saturating_sub(offset)..end - offset, 1. - 0.28 * (1. - age).powi(2)))
+        })
     }
 
     pub(super) fn visible(&self) -> &str {
@@ -275,16 +281,13 @@ impl OrdinaryStartupView {
         // One text run preserves wrapping and bidi layout. No fake cursor is
         // inserted into the received text.
         let mut run = StyledText::new(text.to_owned());
-        if let Some((start, alpha)) = live.reply.ink(page, Instant::now()) {
-            if start < text.len() && text.is_char_boundary(start) {
-                run = run.with_highlights([(
-                    start..text.len(),
-                    HighlightStyle {
-                        color: Some(cx.theme().foreground.opacity(alpha)),
-                        ..Default::default()
-                    },
-                )]);
-            }
+        if !live.reply.fresh.is_empty() && page + 1 == live.reply.starts.len() {
+            run = run.with_highlights(live.reply.ink(page, Instant::now()).map(|(range, alpha)| {
+                (range, HighlightStyle {
+                    color: Some(cx.theme().foreground.opacity(alpha)),
+                    ..Default::default()
+                })
+            }));
         }
         row.child(body.child(run)).into_any_element()
     }
@@ -331,20 +334,38 @@ mod tests {
         let t = Instant::now();
         text.append("Hello");
         assert!(text.advance(t, true));
-        let first = text.ink(0, t).unwrap();
-        assert_eq!(first.0, 0);
+        let first = text.ink(0, t).next().unwrap();
+        assert_eq!(first.0, 0..5);
         assert!(first.1 > 0.5 && first.1 < 1.);
-        assert!(text.ink(0, t + TICK * 2).unwrap().1 > first.1);
+        assert!(text.ink(0, t + TICK * 2).next().unwrap().1 > first.1);
         assert!(!text.advance(t + TICK * 4, true));
-        assert!(text.ink(0, t + TICK * 4).is_none());
+        assert!(text.ink(0, t + TICK * 4).next().is_none());
         text.replace("Hello");
         assert!(!text.advance(t + TICK * 5, true));
         text.append(" there");
         assert!(text.advance(t + TICK * 6, true));
-        assert_eq!(text.ink(0, t + TICK * 6).unwrap().0, 5);
+        assert_eq!(text.ink(0, t + TICK * 6).next().unwrap().0, 5..11);
         assert!(!text.advance(t + TICK * 6, false));
-        assert!(text.ink(0, t + TICK * 6).is_none());
+        assert!(text.ink(0, t + TICK * 6).next().is_none());
         assert_eq!(text.visible(), "Hello there");
+    }
+
+    #[::core::prelude::v1::test]
+    fn reply_stream_settles_neighboring_bursts_independently() {
+        let mut text = ReplyText::default();
+        let t = Instant::now();
+        text.append("Ready");
+        text.advance(t, true);
+        text.append(" now");
+        text.advance(t + TICK, true);
+        let runs = text.ink(0, t + TICK).collect::<Vec<_>>();
+        assert_eq!(runs[0].0, 0..5);
+        assert_eq!(runs[1].0, 5..9);
+        assert!(runs[0].1 > runs[1].1);
+        text.advance(t + INK_SETTLE, true);
+        assert_eq!(text.ink(0, t + INK_SETTLE).count(), 1);
+        text.finish();
+        assert_eq!(text.ink(0, t + INK_SETTLE).count(), 0);
     }
 
     #[::core::prelude::v1::test]

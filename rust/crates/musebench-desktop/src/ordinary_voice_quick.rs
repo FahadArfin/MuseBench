@@ -29,6 +29,7 @@ struct VoiceStart {
     headset: bool,
     suggested: Option<std::path::PathBuf>,
     show_setup: std::cell::Cell<bool>,
+    reading: std::cell::Cell<bool>,
 }
 
 pub(in crate::ordinary_startup_view) fn suggested_key_path() -> Option<std::path::PathBuf> {
@@ -65,6 +66,7 @@ impl OrdinaryStartupView {
             headset: false,
             suggested: None,
             show_setup: std::cell::Cell::new(true),
+            reading: Default::default(),
         }));
         self.composer.voice.quick_error = Some(msg);
     }
@@ -107,7 +109,21 @@ impl OrdinaryStartupView {
             headset,
             suggested: if key { suggested_key_path() } else { None },
             show_setup: std::cell::Cell::new(call.is_some() && !(key && self.saved.profile.hosted_voice_available())),
+            reading: Default::default(),
         }));
+        cx.notify();
+        true
+    }
+    // Only one key source can claim a request, even on a second click
+    // before the next frame. A dismissed or replaced request cannot record.
+    fn begin_voice_key_read(&mut self, q: &std::rc::Rc<VoiceStart>, cx: &mut Context<Self>) -> bool {
+        if self.busy() || !self.voice_start_current(q)
+            || !self.composer.voice.quick.as_ref().is_some_and(|p| std::rc::Rc::ptr_eq(p, q))
+            || q.reading.replace(true)
+        {
+            return false;
+        }
+        self.composer.voice.quick_error = None;
         cx.notify();
         true
     }
@@ -118,6 +134,8 @@ impl OrdinaryStartupView {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        q.reading.set(false);
+        cx.notify();
         if !self
             .composer
             .voice
@@ -129,7 +147,6 @@ impl OrdinaryStartupView {
         {
             return;
         }
-        cx.notify();
         let ready = (|| -> Result<(), &'static str> {
             if q.key && self.saved.profile.voice_keywords().is_err() {
                 let key = key.unwrap_or("").trim_start_matches('\u{feff}').trim();
@@ -206,8 +223,12 @@ impl OrdinaryStartupView {
     }
     fn voice_start_panel(&self, q: &std::rc::Rc<VoiceStart>, cx: &mut Context<Self>) -> AnyElement {
         let mut panel = div()
+            .w_full()
+            .min_w_0()
             .rounded(px(16.))
-            .bg(cx.theme().muted)
+            .bg(cx.theme().primary.opacity(0.07))
+            .border_1()
+            .border_color(cx.theme().primary.opacity(0.18))
             .p_3()
             .flex()
             .flex_col()
@@ -252,24 +273,44 @@ impl OrdinaryStartupView {
                         cx.notify();
                     }))).into_any_element();
         }
+        let reading = q.reading.get();
+        let title = match q.call {
+            Some(true) => "Talk to this agent",
+            Some(false) => "Voice chat",
+            None => "Dictation",
+        };
+        panel = panel.child(div().flex().items_center().gap_2()
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+            .when(reading, |row| row.child(div().id("voice.key.reading").role(Role::Status)
+                .text_sm().text_color(cx.theme().muted_foreground).child("Reading key…")))
+            .child(div().flex_1())
+            .child(Button::new("voice.quick.dismiss")
+                .ghost().compact().rounded_full().icon(ShellIcon::X)
+                .accessibility_label("Dismiss voice setup").tooltip("Dismiss · Esc")
+                .on_activate(false, cx.listener(|s, _, _, cx| {
+                    s.cancel_voice_login();
+                    s.composer.voice.quick = None;
+                    s.composer.voice.quick_error = None;
+                    cx.notify();
+                }))));
         let mut info = vec![];
         if q.key {
-            info.push("Save Meta key in Windows Credential Manager");
+            info.push("Save key in Windows Credential Manager");
         }
         if q.cap {
             info.push("$5 voice cap");
         }
         if q.headset {
-            info.push("Headphones on");
+            info.push("Confirm headphones are on");
         }
         if !info.is_empty() && !self.hosted_voice_selected() {
-            info.push("Uses Meta API credits");
+            info.push("Meta API credits");
         }
         if !info.is_empty() {
-            panel = panel.child(info.join(" · "));
+            panel = panel.child(div().text_sm().text_color(cx.theme().muted_foreground).child(info.join(" · ")));
         }
         if let Some(msg) = self.composer.voice.quick_error {
-            panel = panel.child(msg);
+            panel = panel.child(div().id("voice.quick.error").role(Role::Status).child(msg));
         }
         if q.key {
             let pending = q.clone();
@@ -281,10 +322,12 @@ impl OrdinaryStartupView {
                 actions = actions.child(
                     Button::new("voice.quick.env")
                         .rounded_full()
-                        .label(format!("Use {name} & start"))
+                        .label("Use environment key & start")
+                        .tooltip(name)
                         .on_activate(
-                            false,
+                            reading,
                             cx.listener(move |s, _, w, cx| {
+                                if !s.begin_voice_key_read(&q, cx) { return; }
                                 let key = std::env::var(name).ok().map(zeroize::Zeroizing::new);
                                 s.complete_voice_start(&q, key.as_ref().map(|k| k.as_str()), w, cx);
                             }),
@@ -300,8 +343,9 @@ impl OrdinaryStartupView {
                         .label("Use Downloads key & start")
                         .tooltip("Downloads / meta api key.txt")
                         .on_activate(
-                            false,
-                            cx.listener(move |_, _, w, cx| {
+                            reading,
+                            cx.listener(move |s, _, w, cx| {
+                                if !s.begin_voice_key_read(&q, cx) { return; }
                                 let q = q.clone();
                                 let path = path.clone();
                                 let job = cx
@@ -326,10 +370,12 @@ impl OrdinaryStartupView {
             actions = actions.child(
                 Button::new("voice.quick.file")
                     .rounded_full()
-                    .label("Choose key file & start")
+                    .label("Choose file & start")
+                    .tooltip("Choose a .txt file with your Meta API key")
                     .on_activate(
-                        false,
-                        cx.listener(move |_, _, w, cx| {
+                        reading,
+                        cx.listener(move |s, _, w, cx| {
+                            if !s.begin_voice_key_read(&pending, cx) { return; }
                             let q = pending.clone();
                             let pick = cx.prompt_for_paths(PathPromptOptions {
                                 files: true,
@@ -338,10 +384,13 @@ impl OrdinaryStartupView {
                                 prompt: Some("Select Meta key (.txt)".into()),
                             });
                             cx.spawn_in(w, async move |this, cx| {
-                                let Ok(Ok(Some(mut files))) = pick.await else {
-                                    return;
+                                let path = match pick.await {
+                                    Ok(Ok(Some(mut files))) => files.pop(),
+                                    _ => None,
                                 };
-                                let Some(path) = files.pop() else {
+                                let Some(path) = path else {
+                                    q.reading.set(false);
+                                    let _ = this.update_in(cx, |_, _, cx| cx.notify());
                                     return;
                                 };
                                 let key = cx
@@ -392,22 +441,7 @@ impl OrdinaryStartupView {
             );
         }
         panel
-            .child(
-                actions.child(div().flex_1()).child(
-                    Button::new("voice.quick.dismiss")
-                        .ghost()
-                        .rounded_full()
-                        .icon(ShellIcon::X)
-                        .accessibility_label("Dismiss voice setup")
-                        .on_activate(
-                            false,
-                            cx.listener(|s, _, _, cx| {
-                                s.composer.voice.quick = None;
-                                cx.notify();
-                            }),
-                        ),
-                ),
-            )
+            .when(q.key || q.cap || q.headset, |panel| panel.child(actions))
             .into_any_element()
     }
 }
@@ -435,8 +469,7 @@ impl OrdinaryStartupView {
             Animation::new(duration).with_easing(|t| 1. - (1. - t).powi(3)),
             move |el, t| {
                 el.relative()
-                    .top(px((if send { 5. } else { -5. }) * (1. - t)))
-                    .opacity(0.35 + t * 0.65)
+                    .top(px((if send { 2. } else { -2. }) * (1. - t)))
             },
         )
         .into_any_element()
@@ -508,10 +541,20 @@ impl OrdinaryStartupView {
             1 | 2 => {
                 let call = (stage == 2).then_some(false);
                 assert!(self.voice_setup_needed(&input, revision, call, cx));
-                let q = self.composer.voice.quick.as_ref().unwrap();
-                assert!(q.cap && q.key && self.voice_start_current(q));
+                let q = self.composer.voice.quick.clone().unwrap();
+                assert!(q.cap && q.key && self.voice_start_current(&q));
                 assert_eq!(q.headset, stage == 2);
                 assert!(self.section == Section::Code && !self.voice_in_progress());
+                if stage == 1 {
+                    // A double click may only open one picker, and a late
+                    // completion after dismissal must not start capture.
+                    assert!(self.begin_voice_key_read(&q, cx));
+                    assert!(!self.begin_voice_key_read(&q, cx));
+                    assert!(self.dismiss_live_voice(w, cx));
+                    self.complete_voice_start(&q, None, w, cx);
+                    assert!(self.composer.voice.quick.is_none() && !self.voice_in_progress());
+                    assert!(self.voice_setup_needed(&input, revision, call, cx));
+                }
             }
             3 => {
                 assert!(self.dismiss_live_voice(w, cx));

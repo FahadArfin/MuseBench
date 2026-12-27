@@ -131,25 +131,53 @@ impl OrdinaryStartupView {
         let pending = flow.pending.is_some();
         let blocked = busy || pane.writing || pending || account.running() || pane.reading || self.hosted_voice_pending();
         let muted = cx.theme().muted_foreground;
+        let accent = cx.theme().primary;
+        let verified = account.payer_cli().is_some();
+        let checking = pane.reading || account.running();
+        let cancelling = pane.login.is_some() && pane.current.as_ref().is_some_and(|active| !active.load(Ordering::Acquire));
         let title = if flow.connected {
             "You’re signed in"
-        } else if pane.login.is_some() {
+        } else if cancelling {
+            "Closing sign-in"
+        } else if pane.login.as_ref().is_some_and(|p| p.login_url.is_some() || p.user_code.is_some()) {
             "Continue in your browser"
+        } else if pane.login.is_some() {
+            "Preparing sign-in"
+        } else if account.sign_in_blocked() {
+            "Reopen MuseBench"
+        } else if !checking && !verified && pane.review.is_some() {
+            "Locate Muse Code"
         } else {
             "Sign in to Muse Code"
         };
         let subtitle = if flow.connected {
             if flow.from_chat {
-                "Your draft is ready. Press Enter to send it."
+                "Return to chat to send your saved draft."
             } else {
                 "Your Muse Code account is connected."
             }
-        } else if pane.login.is_some() {
-            "Return here when you’re done."
+        } else if cancelling {
+            "Waiting for Muse Code to close the request."
+        } else if let Some(progress) = &pane.login {
+            if progress.user_code.is_some() {
+                "Enter this code on Meta’s sign-in page, then return here."
+            } else if progress.login_url.is_some() {
+                "Finish signing in with Meta, then return here."
+            } else {
+                pane.notice.as_str()
+            }
+        } else if account.sign_in_blocked() {
+            "The last account check didn’t close cleanly. Restart before signing in again."
+        } else if !checking && !verified && pane.review.is_some() {
+            if account.selection_notice().is_empty() {
+                "Choose the Muse Code app installed on this computer."
+            } else {
+                account.selection_notice()
+            }
         } else if pane.using_api() {
             "Signing in switches Code from API billing to your account."
         } else if flow.from_chat {
-            "Your draft is saved. Sign in to send it."
+            "Your draft is saved. You decide when to send it."
         } else {
             "Use your Meta account for Muse Code."
         };
@@ -163,9 +191,23 @@ impl OrdinaryStartupView {
             .flex_col()
             .items_center()
             .w_full()
-            .max_w(px(440.))
+            .max_w(px(456.))
+            .p_5()
+            .rounded(px(26.))
+            .bg(cx.theme().popover)
+            .border_1()
+            .border_color(cx.theme().border)
+            .shadow_lg()
             .gap_3()
-            .child(workspace_rail::meta_mark(68.))
+            .child(
+                div().flex().items_center().justify_center()
+                    .size(px(72.)).rounded_full().bg(accent.opacity(0.10))
+                    .child(if flow.connected {
+                        Icon::new(ShellIcon::CircleCheck).size(px(34.)).text_color(accent).into_any_element()
+                    } else {
+                        workspace_rail::meta_mark(46.).into_any_element()
+                    }),
+            )
             .child(
                 div()
                     .text_size(px(26.))
@@ -178,7 +220,7 @@ impl OrdinaryStartupView {
                     .text_sm()
                     .text_center()
                     .text_color(muted)
-                    .child(subtitle),
+                    .child(subtitle.to_owned()),
             );
         if let Some(progress) = &pane.login {
             if let Some(code) = &progress.user_code {
@@ -187,7 +229,7 @@ impl OrdinaryStartupView {
                         .px_5()
                         .py_2()
                         .rounded(px(14.))
-                        .bg(cx.theme().muted)
+                        .bg(accent.opacity(0.10))
                         .text_size(px(23.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(code.clone()),
@@ -217,8 +259,6 @@ impl OrdinaryStartupView {
                             }),
                         ),
                 );
-            } else {
-                card = card.child(div().text_sm().text_color(muted).child(pane.notice.clone()));
             }
             card = card.child(
                 Button::new("auth.cancel")
@@ -226,7 +266,7 @@ impl OrdinaryStartupView {
                     .rounded_full()
                     .label("Cancel sign-in")
                     .on_activate(
-                        false,
+                        cancelling,
                         cx.listener(|v, _, _, cx| {
                             v.settings_routes.payer.cancel_login(false);
                             cx.notify();
@@ -234,17 +274,18 @@ impl OrdinaryStartupView {
                     ),
             );
         } else {
-            let verified = account.payer_cli().is_some();
-            if !pane.notice.is_empty() && !pane.reading {
-                card = card.child(div().text_sm().text_center().child(pane.notice.clone()));
+            if !pane.notice.is_empty() && !pane.reading && !account.sign_in_blocked() {
+                card = card.child(div().w_full().rounded(px(12.)).p_3()
+                    .bg(cx.theme().muted).text_sm().text_center().child(pane.notice.clone()));
             }
-            if !flow.connected {
-                let label = if pane.reading || account.running() {
+            if !flow.connected && !account.sign_in_blocked() {
+                let retry = pane.review.is_none();
+                let label = if checking {
                     "Checking Muse Code…"
-                } else if pane.review.is_none() {
-                    "Try again"
+                } else if retry {
+                    "Check billing again"
                 } else if !verified {
-                    "Choose Muse Code executable"
+                    "Choose Muse Code"
                 } else {
                     "Continue with Meta"
                 };
@@ -257,13 +298,20 @@ impl OrdinaryStartupView {
                         .label(label)
                         .on_activate(
                             blocked,
-                            cx.listener(|v, _, w, cx| {
-                                if v.settings_routes.payer.onboarding.is_none() {
+                            cx.listener(move |v, _, w, cx| {
+                                // A completed lookup must never turn a retry or picker
+                                // click into consent to start a browser login.
+                                if v.settings_routes.payer.onboarding.is_none()
+                                    || v.settings_routes.account.sign_in_blocked()
+                                    || v.settings_routes.account.running()
+                                    || v.settings_routes.payer.review.is_none() != retry
+                                    || v.settings_routes.account.payer_cli().is_some() != verified
+                                {
                                     return;
                                 }
-                                if v.settings_routes.payer.review.is_none() {
+                                if retry {
                                     v.load_payer(cx);
-                                } else if v.settings_routes.account.payer_cli().is_none() {
+                                } else if !verified {
                                     v.pick_login_cli(w, cx);
                                 } else {
                                     v.change_payer(Action::Login, w, cx);
@@ -271,6 +319,21 @@ impl OrdinaryStartupView {
                             }),
                         ),
                 );
+                if !verified && !checking && !retry {
+                    card = card.child(
+                        Button::new("auth.find-installed")
+                            .ghost()
+                            .rounded_full()
+                            .label("Check installation again")
+                            .on_activate(blocked, cx.listener(|v, _, w, cx| {
+                                if v.settings_routes.payer.onboarding.is_some()
+                                    && v.settings_routes.account.payer_cli().is_none()
+                                {
+                                    v.discover_billing_cli(w, cx);
+                                }
+                            })),
+                    );
+                }
             }
             let saved = flow.voice_saved;
             let hosted = !saved && self.saved.profile.hosted_voice_available() && !flow.key_options;

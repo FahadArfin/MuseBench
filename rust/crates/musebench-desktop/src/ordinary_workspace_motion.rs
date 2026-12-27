@@ -58,8 +58,8 @@ impl WorkspaceMotion {
         }
         self.intro = self.launch.map_or(1., |start| progress(now,start,0.68));
         if self.intro >= 1. { self.launch = None; }
-        let fade = self.page.map_or(1., |start| progress(now,start,0.15));
-        self.opacity = 0.80 + 0.20 * ease(fade);
+        let fade = self.page.map_or(1., |start| progress(now,start,0.14));
+        self.opacity = 0.93 + 0.07 * ease(fade);
         if fade >= 1. { self.page=None; }
         self.position = if let Some((start, from)) = self.toggle {
             let t = progress(now,start,0.19);
@@ -72,7 +72,7 @@ impl WorkspaceMotion {
 
 impl OrdinaryStartupView {
     pub(super) fn animate_workspace(&mut self, window:&mut Window, cx:&mut Context<Self>) {
-        let enabled = !cx.theme().motion.duration_normal.is_zero() && !self.closing
+        let enabled = !cx.reduce_motion() && !cx.theme().motion.duration_normal.is_zero() && !self.closing
             && self.saved.inputs.worker().is_none() && window.is_visible();
         self.motion.animate_activity = enabled && window.is_window_active() && !cx.reduce_motion();
         if self.motion.last.is_none() && !window.is_visible() {

@@ -99,7 +99,10 @@ pub(super) struct Studio {
     cutout: cutout::CutoutState,
     pub open: bool,
     pub mode: usize,
-    input: Entity<TextareaState>,
+    inputs: [Entity<TextareaState>; 3],
+    selected_scene: Option<usize>,
+    rotation: usize,
+    pause_previews: bool,
     pub object: Option<usize>,
     tools: bool,
     props: bool,
@@ -125,17 +128,66 @@ impl Studio {
             video: Default::default(),
             cutout: cutout::CutoutState::new(),
             copy_note: "",
-            input: cx.new(|cx| {
+            selected_scene: None,
+            rotation: 0,
+            pause_previews: false,
+            inputs: std::array::from_fn(|i| cx.new(|cx| {
                 TextareaState::new(w, cx)
                     .auto_grow(2, 5)
-                    .placeholder("Describe what you want to create…")
-            }),
+                    .placeholder(["Describe an image…", "Describe a camera move…", "Describe a 3D model…"][i])
+            })),
         }
     }
 }
+// Reserve a two-column feature and two rows of smaller squares without
+// cropping atlas cells. Portrait templates stay together on the next row.
+fn image_order(rotation: usize) -> Vec<usize> {
+    let squares = (0..INSPIRATION.len()).map(|n| 5 + (n + rotation % INSPIRATION.len()) % INSPIRATION.len());
+    squares.clone().take(7).chain(0..5).chain(squares.skip(7)).collect()
+}
+
 impl OrdinaryStartupView {
+    fn studio_pick(&mut self, mode: usize, props: bool, i: usize, brief: &'static str, w: &mut Window, cx: &mut Context<Self>) {
+        if self.studio.mode != mode || (mode == 2 && self.studio.props != props) { return; }
+        self.studio.copy_note = "";
+        match mode {
+            1 => {
+                if !self.studio.video.can_append(self.studio.shots.len()) { return; }
+                self.studio.shots.push((i, 4));
+                self.studio.video.select(self.studio.shots.len()-1);
+            }
+            2 if props => {
+                self.studio.props = false;
+                self.studio.object = Some(i);
+                self.studio.mode = 0;
+            }
+            2 => {
+                self.studio.mesh.open_example(i);
+                self.studio.tools = true;
+            }
+            _ => {
+                self.studio.scene = i;
+                self.studio.selected_scene = Some(i);
+                self.studio.inputs[0].update(cx, |field, cx| {
+                    let old = field.value();
+                    let sample = CARDS[0].iter().chain(INSPIRATION.iter())
+                        .any(|(_, sample)| *sample == old.as_ref());
+                    if !sample && old.lines().any(|line| line == brief) { return; }
+                    let value = if old.trim().is_empty() || sample {
+                        brief.to_owned()
+                    } else {
+                        format!("{old}\n{brief}")
+                    };
+                    field.set_value(value, w, cx);
+                });
+                self.studio.inputs[0].read(cx).focus_handle(cx).focus(w, cx);
+            }
+        }
+        cx.notify();
+    }
+
     fn studio_brief(&self, cx: &App) -> String {
-        let mut prompt = self.studio.input.read(cx).value().to_string();
+        let mut prompt = self.studio.inputs[self.studio.mode].read(cx).value().to_string();
         if self.studio.mode == 0 {
             if let Some(i) = self.studio.object {
                 if prompt.trim().is_empty() {
@@ -147,6 +199,12 @@ impl OrdinaryStartupView {
             }
         }
 
+        if self.studio.mode == 2 && !self.studio.props {
+            if let Some(i) = self.studio.mesh.example() {
+                let object = ordinary_studio_mesh::EXAMPLES[i].1;
+                prompt = format!("Model a {object} in 3D.\n{prompt}");
+            }
+        }
         if self.studio.mode == 1 && !self.studio.shots.is_empty() {
             prompt.push_str("\nStoryboard in playback order");
             for (n, &(shot, secs)) in self.studio.shots.iter().enumerate() {
@@ -219,6 +277,7 @@ impl OrdinaryStartupView {
                         .on_activate(
                             false,
                             cx.listener(move |v, _, _, cx| {
+                                v.studio.copy_note = "";
                                 if row == 0 {
                                     v.studio.position = i;
                                 } else {
@@ -295,7 +354,7 @@ impl OrdinaryStartupView {
             ))
         });
         let mode = self.studio.mode;
-        let motion = cx.theme().motion.duration_normal;
+        let motion = if cx.reduce_motion() { Duration::ZERO } else { cx.theme().motion.duration_normal };
         let mut tabs = div().flex().items_center().gap_1().rounded(px(24.)).bg(cx.theme().muted).p_1();
         for (i, (name, icon)) in [("Images",ShellIcon::ImagePlus), ("Video",ShellIcon::Clapperboard), ("3D modeling",ShellIcon::Boxes)].into_iter().enumerate() {
             let mut button = Button::new(("studio.mode", i)).ghost().rounded(px(20.)).h(px(40.))
@@ -311,76 +370,108 @@ impl OrdinaryStartupView {
                 };
             }
             tabs = tabs.child(button.on_activate(false, cx.listener(move |v,_,_,cx| {
-                v.studio.mode = i; v.studio.props = false; v.studio.tools = false;
+                if v.studio.mode != i || v.studio.props {
+                    v.studio.mode = i; v.studio.props = false; v.studio.tools = false;
+                }
                 cx.notify();
             })));
         }
         let props = mode == 2 && self.studio.props;
         let modeling = mode == 2 && !props;
-        let mut grid = div().flex().flex_wrap().w_full();
         let width = f32::from(w.viewport_size().width);
         let visible = if width < 800. { 2. } else if width < 1100. { 3. }
             else if mode == 1 { 4. } else if mode == 2 { 3. } else { 5. };
+        let feature = mode == 0 && visible == 5. && !self.studio.tools && self.studio.object.is_none();
         let mut cards = if modeling { ordinary_studio_mesh::EXAMPLES.to_vec() } else { CARDS[mode].to_vec() };
         if mode == 0 { cards.extend(INSPIRATION); }
-        for (i, (title, brief)) in cards.iter().copied().enumerate() {
+        let order = if mode == 0 { image_order(self.studio.rotation) } else { (0..cards.len()).collect() };
+        let mut grid = div().flex().flex_wrap().w_full();
+        let mut highlights = div().w(relative(0.6)).flex_none().flex().flex_wrap().min_w_0();
+        let playing = !self.studio.pause_previews && !motion.is_zero() && w.is_window_active();
+        let accent = cx.theme().primary;
+        let ring = cx.theme().ring;
+        for (slot, i) in order.into_iter().enumerate() {
+            let (title, brief) = cards[i];
+            let wide = feature && slot == 0;
+            let inset = feature && (1..7).contains(&slot);
             let ratio = if mode == 1 { 4./3. } else if modeling || (mode == 0 && i >= 5) { 1. } else { 1.26 };
             let mut tile = div().relative().w_full().aspect_ratio(1. / ratio)
-                .rounded(px(16.)).overflow_hidden().bg(cx.theme().muted);
+                .rounded(px(if wide {24.} else {16.})).overflow_hidden().bg(cx.theme().muted);
             if mode == 1 {
-                tile = tile.child(video::preview(i, w, cx));
+                tile = tile.child(video::preview(i, playing, w, cx));
             } else if modeling {
                 tile = tile.child(ordinary_studio_mesh::thumbnail(i));
             } else {
                 tile = tile.child(scene_image(atlas, i, mode));
             }
-            let caption = if mode == 1 { format!("▶  {title}") } else { title.to_owned() };
-            tile = tile.child(div().absolute().bottom(px(10.)).left(px(10.)).px_2().py_1()
-                .rounded(px(9.)).bg(rgba(0x0b0f1999)).text_color(rgb(0xffffff))
-                .text_size(px(12.)).font_weight(FontWeight::MEDIUM).child(caption));
-            grid = grid.child(
-                div().w(relative(1. / visible)).flex_none().p_1().min_w_0()
-                    .id(("studio.card", mode * 100 + i))
-                    .role(Role::Button).aria_label(title).cursor_pointer()
-                    .hover(|s| s.opacity(0.88)).child(tile)
-                    .on_click(cx.listener(move |v, _, w, cx| {
-                        v.studio.copy_note = "";
-                        if mode == 1 {
-                            if v.studio.shots.len() < 12 {
-                                v.studio.shots.push((i, 4));
-                                v.studio.video.select(v.studio.shots.len()-1);
-                            }
-                        } else if modeling {
-                            v.studio.mesh.open_example(i);
-                            v.studio.tools = true;
-                        } else if mode == 2 {
-                            v.studio.props = false;
-                            v.studio.object = Some(i);
-                            v.studio.mode = 0;
-                        } else {
-                            if mode == 0 {
-                                v.studio.scene = i;
-                            }
-                            v.studio.input.update(cx, |field, cx| {
-                                let old = field.value();
-                                let value = if old.trim().is_empty()
-                                    || CARDS
-                                        .iter()
-                                        .flat_map(|cards| cards.iter())
-                                        .chain(INSPIRATION.iter())
-                                        .any(|(_, sample)| *sample == old.as_ref())
-                                {
-                                    brief.to_owned()
-                                } else {
-                                    format!("{old}\n{brief}")
-                                };
-                                field.set_value(value, w, cx);
-                            });
-                        }
-                        v.studio.input.read(cx).focus_handle(cx).focus(w, cx);
-                        cx.notify();
-                    })),
-            );
+            let selected = match mode {
+                0 => self.studio.selected_scene == Some(i),
+                1 => self.studio.shots.iter().any(|(clip,_)| *clip == i),
+                _ if props => self.studio.object == Some(i),
+                _ => self.studio.mesh.example() == Some(i),
+            };
+            let caption = div().absolute().bottom(px(if wide {16.} else {9.})).left(px(if wide {16.} else {9.}))
+                .flex().items_center().gap_1().px_2().py_1().rounded(px(12.)).bg(rgba(0x08101acc))
+                .text_color(rgb(0xffffff)).text_size(px(if wide {16.} else {12.})).font_weight(FontWeight::MEDIUM)
+                .when(mode != 0, |label| label.child(gpui_kit::component::Icon::new(
+                    if mode == 1 {ShellIcon::Play} else {ShellIcon::Boxes}).size(px(13.))))
+                .child(title);
+            tile = tile.child(caption);
+            if selected {
+                tile = tile.child(div().absolute().top(px(9.)).right(px(9.)).size(px(24.))
+                    .rounded_full().bg(accent).text_color(cx.theme().primary_foreground)
+                    .flex().items_center().justify_center()
+                    .child(gpui_kit::component::Icon::new(ShellIcon::Check).size(px(15.))));
+            }
+            let label = match mode {
+                1 if self.studio.shots.len() >= 12 => format!("{title}, storyboard full"),
+                1 => format!("Add {title} to storyboard"),
+                2 if props => format!("Place {title} in image"),
+                2 => format!("Inspect {title} wireframe"),
+                _ => format!("Use {title} prompt"),
+            };
+            let card = div().w(relative(if wide {0.4} else if inset {1./3.} else {1./visible}))
+                .flex_none().p_1().min_w_0().id(("studio.card", mode * 100 + i))
+                .role(Role::Button).aria_label(label).focusable().tab_stop(true)
+                .rounded(px(19.)).cursor_pointer().hover(move |s| s.bg(accent.opacity(0.30)))
+                .focus_visible(move |s| s.bg(ring)).child(tile)
+                .on_key_down(cx.listener(move |v,e: &KeyDownEvent,w,cx| {
+                    if matches!(e.keystroke.key.as_str(), "enter"|"space") {
+                        cx.stop_propagation();
+                        v.studio_pick(mode,props,i,brief,w,cx);
+                    }
+                }))
+                .on_click(cx.listener(move |v,_,w,cx| v.studio_pick(mode,props,i,brief,w,cx)));
+            if inset {
+                highlights = highlights.child(card);
+                if slot == 6 { grid = grid.child(std::mem::replace(&mut highlights, div())); }
+            } else {
+                grid = grid.child(card);
+            }
+        }
+        let gallery = if motion.is_zero() { grid.into_any_element() } else {
+            grid.with_animation(("studio.reveal", mode * 100 + self.studio.rotation + props as usize * 32),
+                Animation::new(motion).with_easing(|t| 1. - (1. - t).powi(3)),
+                |el, t| el.opacity(0.64 + 0.36 * t)).into_any_element()
+        };
+        let mut header = div().flex().items_center().flex_wrap().gap_3()
+            .child(div().text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).child("Creative Studio"))
+            .child(tabs).child(div().flex_1());
+        if mode == 0 {
+            header = header.child(Button::new("studio.remix").ghost().rounded_full()
+                .icon(ShellIcon::RefreshCw).tooltip("Shuffle inspiration").accessibility_label("Shuffle inspiration")
+                .on_activate(false,cx.listener(|v,_,_,cx| {
+                    v.studio.rotation = (v.studio.rotation + 7) % INSPIRATION.len();
+                    cx.notify();
+                })));
+        } else if mode == 1 && !motion.is_zero() {
+            let label = if self.studio.pause_previews {"Play previews"} else {"Pause previews"};
+            header = header.child(Button::new("studio.play").ghost().rounded_full()
+                .icon(if self.studio.pause_previews {ShellIcon::Play} else {ShellIcon::Pause})
+                .tooltip(label).accessibility_label(label).on_activate(false,cx.listener(|v,_,_,cx| {
+                    v.studio.pause_previews = !v.studio.pause_previews;
+                    cx.notify();
+                })));
         }
         let mut actions = div().flex().items_center().gap_2().flex_wrap();
         if mode == 0 {
@@ -449,13 +540,22 @@ impl OrdinaryStartupView {
                     cx.notify();
                 })));
         }
+        if props {
+            actions = actions.child(Button::new("studio.return").ghost().rounded_full()
+                .icon(ShellIcon::ArrowLeft).label("Back to image")
+                .on_activate(false,cx.listener(|v,_,_,cx| {
+                    v.studio.mode = 0;
+                    v.studio.props = false;
+                    cx.notify();
+                })));
+        }
         let blocked = self.busy()
             || self.navigation.reviewing_navigation()
             || !self.navigation.request.read(cx).value().is_empty();
         let handoff = cx.listener(|v: &mut Self, _, w, cx| {
             let prompt = v.studio_brief(cx);
             if prompt.trim().is_empty() {
-                v.studio.input.read(cx).focus_handle(cx).focus(w, cx);
+                v.studio.inputs[v.studio.mode].read(cx).focus_handle(cx).focus(w, cx);
                 return;
             }
             if !v.navigation.request.read(cx).value().is_empty()
@@ -474,25 +574,23 @@ impl OrdinaryStartupView {
             v.navigation.request.read(cx).focus_handle(cx).focus(w, cx);
             cx.notify();
         });
-        actions = actions.child(div().flex_1()).child(
+        if !props { actions = actions.child(div().flex_1()).child(
             Button::new("studio.continue")
                 .primary()
                 .icon(ShellIcon::ArrowUp).rounded_full().w(px(36.)).h(px(36.)).px_0()
                 .accessibility_label("Continue in chat").tooltip(if blocked { "Finish your open draft" } else { "Continue in chat" })
                 .on_activate(blocked, handoff),
-        );
+        ); }
         div()
             .size_full()
             .flex()
             .flex_col()
             .gap_4()
             .p_5()
-            .child(div().flex().items_center().flex_wrap().gap_4()
-                .child(div().text_size(px(28.)).font_weight(FontWeight::SEMIBOLD).child("Creative Studio"))
-                .child(tabs))
+            .child(header)
             .child(
                 div()
-                    .id(("studio.gallery",mode * 4 + props as usize * 2 + self.studio.tools as usize))
+                    .id(("studio.gallery",mode * 100 + props as usize * 50 + self.studio.tools as usize * 24 + self.studio.rotation))
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
@@ -506,23 +604,24 @@ impl OrdinaryStartupView {
                     } else {
                         None
                     })
-                    .child(grid),
+                    .child(gallery),
             )
-            .children((mode == 1 && !self.studio.shots.is_empty()).then(|| video::render(self,cx)))
+            .children((mode == 1 && !self.studio.shots.is_empty()).then(|| video::render(self,w,cx)))
             .child(
                 div()
                     .self_center()
                     .w_full()
-                    .max_w(px(760.))
+                    .max_w(px(800.))
+                    .border_1().border_color(cx.theme().border)
                     .bg(cx.theme().muted)
                     .rounded(px(20.))
                     .p_3()
-                    .child(
-                        Textarea::new(&self.studio.input)
+                    .children((!props).then(||
+                        Textarea::new(&self.studio.inputs[mode])
                             .appearance(false)
                             .bordered(false)
-                            .aria_label("Creative brief"),
-                    )
+                            .aria_label("Creative brief")
+                    ))
                     .child(actions),
             )
     }
@@ -570,4 +669,17 @@ fn studio_composes_different_positions() {
     let b = compose_preview((1, 0, 1, 2)).unwrap();
     assert_ne!(a, b);
     assert!(::image::load_from_memory(&a).is_ok());
+}
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn studio_features_each_scene_once_and_preserves_posters() {
+    let count = CARDS[0].len() + INSPIRATION.len();
+    for rotation in 0..INSPIRATION.len() {
+        let mut order = image_order(rotation);
+        assert_eq!(&order[7..12], &[0,1,2,3,4]);
+        assert_eq!(order[0], rotation+5);
+        order.sort_unstable();
+        assert_eq!(order, (0..count).collect::<Vec<_>>());
+    }
 }

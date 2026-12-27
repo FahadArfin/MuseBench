@@ -37,13 +37,14 @@ struct SelectedCli {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BillingLookup {
     Installed,
+    ChooseForLogin,
     Choose,
     Refresh,
 }
 
 impl BillingLookup {
     fn reads_account(self, api_mode: bool) -> bool {
-        self != Self::Installed && !api_mode
+        matches!(self, Self::Choose | Self::Refresh) && !api_mode
     }
 }
 
@@ -51,6 +52,7 @@ impl BillingLookup {
 fn billing_discovery_never_runs_account_or_usage_requests() {
     for api in [true, false] {
         assert!(!BillingLookup::Installed.reads_account(api));
+        assert!(!BillingLookup::ChooseForLogin.reads_account(api));
         assert_eq!(BillingLookup::Choose.reads_account(api), !api);
         assert_eq!(BillingLookup::Refresh.reads_account(api), !api);
     }
@@ -72,6 +74,14 @@ pub(in super::super) struct AccountPane {
     attempt: u64,
 }
 impl AccountPane {
+    pub(super) fn sign_in_blocked(&self) -> bool {
+        self.unknown
+    }
+
+    pub(super) fn selection_notice(&self) -> &str {
+        &self.notice
+    }
+
     pub(super) fn payer_cli(&self) -> Option<(Arc<VerifiedMuseExecutable>, String)> {
         self.selected
             .as_ref()
@@ -351,7 +361,7 @@ impl OrdinaryStartupView {
     }
 
     pub(super) fn pick_login_cli(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        self.read_billing_account(BillingLookup::Choose, w, cx);
+        self.read_billing_account(BillingLookup::ChooseForLogin, w, cx);
     }
     pub(super) fn discover_billing_cli(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.read_billing_account(BillingLookup::Installed, w, cx);
@@ -419,7 +429,7 @@ impl OrdinaryStartupView {
         }
         account.notice = match lookup {
             BillingLookup::Installed => "Checking Muse Code…",
-            BillingLookup::Choose => "Select the Muse CLI executable.",
+            BillingLookup::Choose | BillingLookup::ChooseForLogin => "Select the Muse CLI executable.",
             BillingLookup::Refresh => "Checking account usage…",
         }
         .into();
@@ -496,7 +506,7 @@ impl OrdinaryStartupView {
             let api_mode = view
                 .update_in(cx, |view, _, _| view.settings_routes.payer.using_api())
                 .unwrap_or(false);
-            // Installed discovery only retains the verified selection.
+            // Login discovery and manual login selection only retain the verified image.
             // It never signs in, reads an account, refreshes usage or changes billing.
             if !lookup.reads_account(api_mode) {
                 let _ = view.update_in(cx, |view, w, cx| {

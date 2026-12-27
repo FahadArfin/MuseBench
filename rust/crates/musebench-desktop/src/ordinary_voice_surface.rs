@@ -39,6 +39,22 @@ impl VoiceReveal {
     }
 }
 
+// Preserve short peaks on narrow composers. On wide ones interpolate between
+// readings. Quiet speech benefits from a gentler curve than linear RMS.
+fn voice_bar(samples: &[u8], i: usize, bars: usize) -> f32 {
+    let value = if bars <= samples.len() {
+        let group = &samples[i * samples.len() / bars..(i + 1) * samples.len() / bars];
+        f32::from(group.iter().copied().max().unwrap_or(0))
+    } else {
+        let sample = i as f32 * (samples.len() - 1) as f32 / (bars - 1) as f32;
+        let k = sample.floor() as usize;
+        let a = f32::from(samples[k]);
+        let b = f32::from(samples[(k + 1).min(samples.len() - 1)]);
+        a + (b - a) * sample.fract()
+    };
+    (value / 100.).clamp(0., 1.).sqrt()
+}
+
 // Paint one strip rather than laying out more than a hundred individual
 // controls every time the microphone reports a new frame.
 fn voice_waveform(history: [[u8; 4]; 28], paused: bool, cx: &App) -> Div {
@@ -59,18 +75,14 @@ fn voice_waveform(history: [[u8; 4]; 28], paused: bool, cx: &App) -> Div {
                 let thickness = (stride * 0.58).clamp(2., 4.);
                 for i in 0..bars {
                     let x = (i as f32 + 0.5) / bars as f32;
-                    let sample = x * (samples.len() - 1) as f32;
-                    let k = sample.floor() as usize;
-                    let a = f32::from(samples[k]);
-                    let b = f32::from(samples[(k + 1).min(samples.len() - 1)]);
-                    let level = (a + (b - a) * sample.fract()) / 100.;
-                    let bar = thickness + level * (height - thickness - 1.);
+                    let level = voice_bar(samples, i, bars);
+                    let bar = thickness + level * (height - thickness - 1.).max(0.);
                     let ink = if paused {
                         quiet.opacity(0.48)
                     } else {
                         let mut color = accent;
-                        color.h = (color.h + 0.062 * (1. - x) - 0.035 * x).rem_euclid(1.);
-                        color.opacity((0.4 + x * 0.27 + level * 0.58).min(1.))
+                        color.h = (color.h + 0.105 * (1. - x) - 0.055 * x).rem_euclid(1.);
+                        color.opacity((0.30 + x * 0.38 + level * 0.56).min(1.))
                     };
                     let origin = bounds.origin
                         + point(px(width * x - thickness / 2.), px((height - bar) / 2.));
@@ -100,6 +112,7 @@ impl OrdinaryStartupView {
                 div()
                     .id("voice.caption")
                     .role(Role::Label)
+                    .aria_label("Voice transcript")
                     .aria_value(caption.clone())
                     .min_w_0()
                     .max_w_full()
@@ -110,7 +123,7 @@ impl OrdinaryStartupView {
                     .text_color(cx.theme().foreground)
                     .child(caption),
             )
-            .when(!call.control.cancel.load(Order::Acquire), |row| {
+            .when(!call.control.cancel.load(Order::Acquire) && !call.control.muted.load(Order::Acquire), |row| {
                 row.child(
                     div()
                         .w(px(2.))
@@ -170,8 +183,8 @@ impl OrdinaryStartupView {
             .h(px(36.))
             .p_0()
             .icon(ShellIcon::Mic)
-            .bg(cx.theme().primary.opacity(0.19))
-            .text_color(cx.theme().primary);
+            .bg(cx.theme().primary)
+            .text_color(cx.theme().primary_foreground);
         if let Some(p) = self
             .composer
             .voice
@@ -254,6 +267,21 @@ impl OrdinaryStartupView {
                 ),
         )
     }
+}
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn voice_waveform_preserves_peaks_and_edges_at_every_width() {
+    let mut input = [0u8; 112];
+    input[1] = 100;
+    input[111] = 25;
+    assert_eq!(voice_bar(&input, 0, 1), 1.);
+    assert_eq!(voice_bar(&input, 0, 8), 1.);
+    assert_eq!(voice_bar(&input, 7, 8), 0.5);
+    assert_eq!(voice_bar(&input, 0, 200), 0.);
+    assert_eq!(voice_bar(&input, 199, 200), 0.5);
+    input.fill(255);
+    assert_eq!(voice_bar(&input, 3, 112), 1.);
 }
 
 #[cfg(test)]
