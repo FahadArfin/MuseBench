@@ -16,7 +16,16 @@ def prepare(parser, test_host, sha256, prefix, *, proof_parent=None):
     with exe.open("rb") as binary:
         if hashlib.file_digest(binary, "sha256").hexdigest() != sha256.lower():
             parser.error("Test host SHA-256 mismatch")
-    target = exe.parents[2] if proof_parent is None else proof_parent.resolve(strict=True)
+    # Cargo 1.100+ puts test hosts under debug/build/<crate>/<hash>/out.
+    # Keep disposable profiles outside build intermediates on both layouts.
+    if proof_parent is not None:
+        target = proof_parent.resolve(strict=True)
+    elif (exe.parent.name == "out" and exe.parents[2].name == "musebench-desktop"
+          and exe.parents[3].name == "build" and exe.parents[4].name == "debug"
+          and re.fullmatch(r"[0-9a-f]{16}", exe.parents[1].name)):
+        target = exe.parents[5]
+    else:
+        target = exe.parents[2]
     run = target / "private-window-proofs" / f"{prefix}-{uuid.uuid4().hex[:12]}" / "run"
     run.mkdir(parents=True)
     print(run, flush=True)
