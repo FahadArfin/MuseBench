@@ -1,4 +1,6 @@
 use super::*;
+
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::component::Icon;
 
 pub(super) fn section_label(name: &'static str, expanded: bool, cx: &App) -> Div {
@@ -246,6 +248,7 @@ impl OrdinaryStartupView {
             .icon(ShellIcon::PanelLeft)
             .accessibility_label(action)
             .tooltip(format!("{action} · Ctrl+B"))
+            .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
             .on_activate(
                 self.appearance.review.is_none() || self.busy(),
                 cx.listener(move |v, _, w, cx| {
@@ -275,6 +278,7 @@ impl OrdinaryStartupView {
                 "New chat",
             )
             .selected(welcome)
+            .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
             .on_activate(
                 busy || self.navigation.outcome_unknown(),
                 cx.listener(|v, _, w, cx| {
@@ -294,6 +298,7 @@ impl OrdinaryStartupView {
             Button::new("ordinary.sidebar.search-chats").ghost().icon(ShellIcon::Search)
                 .w(px(32.)).h(px(32.)).rounded(px(7.)).accessibility_label("Search chats")
                 .tooltip("Search saved chats · Ctrl+K")
+                .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                 .selected(self.section == Section::Code && self.chat_library.is_open())
                 .on_activate(
                     busy || self.navigation.reviewing_navigation(),

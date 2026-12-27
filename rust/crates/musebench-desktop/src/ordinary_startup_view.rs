@@ -4,6 +4,7 @@ use crate::{
 };
 #[cfg(not(feature = "standalone"))]
 use crate::{ordinary_code_actor::OrdinaryCodeActor,ordinary_code_view::OrdinaryCodeView};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{component::{button::Button, ActiveTheme}, *};
 use gpui_kit::{assets::IconName as ShellIcon, component::{button::ButtonVariants as _, Selectable as _}};
 use musebench_platform::{
@@ -1112,6 +1113,7 @@ impl OrdinaryStartupView {
             .on_activate(false,cx.listener(|v,_,_,cx|{v.projects_collapsed = !v.projects_collapsed;cx.notify();}));
         let create = Button::new("ordinary.sidebar.create-project").ghost().icon(ShellIcon::Plus)
             .w(px(28.)).h(px(28.)).accessibility_label("Create project").tooltip("Create project")
+            .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
             .on_activate(busy || self.navigation.reviewing_navigation(), cx.listener(|v,_,w,cx|{
                 if v.show_sidebar_projects(w,cx) {
                     v.navigation.show_new_project(w,cx);
@@ -1137,6 +1139,7 @@ impl OrdinaryStartupView {
                 .child(div().flex_1().min_w_0().child(
                 Button::new(SharedString::from(format!("ordinary.project.{id}")))
                     .ghost().w_full().px_1().h(px(32.))
+                    .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                     .accessibility_label(label)
                     .child(div().w_full().min_w_0().flex().justify_start()
                         .text_color(if active_project { cx.theme().primary } else { cx.theme().foreground })
@@ -1150,6 +1153,7 @@ impl OrdinaryStartupView {
             )).child(Button::new(SharedString::from(format!("ordinary.project.new-chat.{new_id}")))
                 .ghost().icon(ShellIcon::Plus).w(px(28.)).h(px(28.)).flex_none()
                 .accessibility_label(add_label.clone()).tooltip(add_label)
+                .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                 .on_activate(selection_busy, cx.listener(move |view, _, window, cx| {
                     if view.saved.sidebar.projects.iter().any(|row| row.id == new_id) {
                         view.new_project_chat(&new_id, window, cx);
@@ -1274,6 +1278,7 @@ impl OrdinaryStartupView {
                     let project=self.saved.sidebar.projects.iter().find(|p|p.id==active.project_id)
                         .map(|p|p.name.clone()).unwrap_or_else(||"Project".into());
                     let mut hub=Button::new("ordinary.chat.project-hub").ghost().rounded_full().icon(ShellIcon::FolderOpen)
+                        .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                         .tooltip(format!("Open {project}")).accessibility_label(format!("Open project {project}"));
                     if workspace_width>=px(730.) {
                         hub=hub.child(div().max_w(px(158.)).truncate().text_sm().text_color(cx.theme().muted_foreground)
@@ -1503,7 +1508,8 @@ impl OrdinaryStartupView {
                 let starter_only = self.messages.len() == 2 && self.has_starter_pair();
                 let empty_chat = !live_rows && self.selected.is_some() && self.before.is_none()
                     && self.after.is_none() && !self.at_search_hit
-                    && (starter_only || (self.messages.is_empty() && self.status == "No saved messages in this chat."));
+                    && (starter_only || (self.messages.is_empty() && (self.status == "No saved messages in this chat."
+                        || self.opening_chat_editor())));
                 let following=self.history_viewport.state.is_following_tail();
                 let show_follow=!empty_chat && (live_rows || !self.messages.is_empty()) && !self.at_search_hit && self.after.is_none()
                     && (!following || self.chat_tools_expanded);
@@ -1560,7 +1566,7 @@ impl OrdinaryStartupView {
                 let weak=cx.entity().downgrade();
                 // A preference write retains this editor and its position.
                 let ready = self.composer.preview_ready(&self.selected);
-                let keep_layout = self.composer.saving_control_for(&self.selected);
+                let keep_layout = self.composer.saving_control_for(&self.selected) || self.opening_chat_editor();
                 let start = !reviewing && empty_chat && (ready || keep_layout) && !self.chat_tools_expanded && !self.chat_find_open()
                     && !self.local_cli.connected_muse() && (!self.local_cli.preview_blocked() || self.composer_access_current())
                     && !self.composer.speech_recording() && !self.composer.reviewing_close()

@@ -45,6 +45,20 @@ impl Capture {
     }
 }
 
+// Keep asynchronous results off the UI thread until the in-flight frame is captured.
+thread_local! {
+    static EDITOR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static HOLD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(in crate::ordinary_startup_view) fn holding_editor() -> bool {
+    EDITOR.get()
+}
+
+pub(in crate::ordinary_startup_view) fn holding_capture() -> bool {
+    HOLD.get()
+}
+
 type Target = Option<gpui::Point<gpui::Pixels>>;
 thread_local! {
     static CANCEL: std::cell::Cell<Target> = const { std::cell::Cell::new(None) };
@@ -166,7 +180,11 @@ enum Step {
     Ready,
     Draft,
     HubRow,
+    Switch,
+    Returning,
     Preference,
+    CaptureSave(&'static str),
+    Approval(&'static str),
     Dictate,
     Access(bool),
     Enter,
@@ -270,6 +288,28 @@ impl Journey {
                 let row = view.section_rows(&group).iter().find(|r| Some(&r.id) == self.task.as_ref())
                     .ok_or("Project lost its chat")?.clone();
                 view.navigate_saved(navigation::Action::Listed(row), w, cx);
+                self.step = Step::Switch;
+            }
+            Step::Switch if !view.busy() && view.composer.preview_ready(&view.selected) => {
+                if !self.shot.take(w, "chat-before-switch.jpg")? { return Ok(false); }
+                HOLD.set(true);
+                view.navigate_saved(navigation::Action::Task(self.other.project_id.clone(),
+                    self.other.task_id.clone().unwrap()), w, cx);
+                self.step = Step::Returning;
+            }
+            Step::Returning if HOLD.get() => {
+                if !view.navigation.switching_chat || !view.steady_chat() { return Err("Lost switch".into()); }
+                if !self.shot.take(w, "chat-switch.jpg")? { return Ok(false); }
+                EDITOR.set(true);
+                HOLD.set(false);
+            }
+            Step::Returning if EDITOR.get() && !view.workspace_read_pending() && view.opening_chat_editor() => {
+                if !self.shot.take(w, "chat-opening.jpg")? { return Ok(false); }
+                EDITOR.set(false);
+            }
+            Step::Returning if !view.busy() && view.composer.preview_ready(&view.selected) => {
+                if view.selected.as_ref() != Some(&self.other) { return Err("Wrong chat".into()); }
+                view.navigate_saved(navigation::Action::Task(self.project.clone(), self.task.clone().unwrap()), w, cx);
                 self.step = Step::Preference;
             }
             Step::Preference if view.section == Section::Code && !view.busy()
@@ -277,13 +317,38 @@ impl Journey {
                 use musebench_platform::ordinary_profile::SavedOptionChange;
                 self.preference_editor = view.composer.focus_input(cx);
                 if self.preference_editor.is_none() || !self.shot.take(w, "chat-before-control.jpg")? { return Ok(false); }
+                HOLD.set(true);
                 view.save_chat_control(SavedOptionChange::Reasoning("medium".into()), cx);
                 if !view.changing_chat_controls() || view.workspace_read_pending() { return Err("Lost preference layout".into()); }
-                self.step = Step::Dictate;
+                self.step = Step::CaptureSave("ask");
+            }
+            Step::CaptureSave(expected) => {
+                if !view.steady_chat() || view.workspace_read_pending() { return Err("Lost pending save".into()); }
+                let name = if expected == "ask" { "chat-reasoning.jpg" } else { "chat-approval.jpg" };
+                if !self.shot.take(w, name)? { return Ok(false); }
+                HOLD.set(false);
+                self.step = Step::Approval(expected);
+            }
+            Step::Approval(expected) if !view.busy() && view.composer.preview_ready(&view.selected) => {
+                use musebench_platform::ordinary_profile::SavedOptionChange;
+                let (approval, effort) = view.composer.saved_chat_controls().ok_or("Missing controls")?;
+                if approval != expected || effort != "medium" || view.workspace_read_pending()
+                    || self.preference_editor != view.composer.focus_input(cx) {
+                    return Err("Preference save changed chat or lost settings".into());
+                }
+                // Exercise actual saves only in this disposable profile. Restore Ask before Enter.
+                let next = if expected == "ask" { "auto" } else { "ask" };
+                HOLD.set(next == "auto");
+                view.save_chat_control(SavedOptionChange::Approval(next.into()), cx);
+                if !view.changing_chat_controls() || view.workspace_read_pending() {
+                    return Err("Approval triggered workspace read".into());
+                }
+                self.step = if next == "ask" { Step::Dictate } else { Step::CaptureSave(next) };
             }
             Step::Dictate if !view.busy() && view.composer.preview_ready(&view.selected) => {
-                if self.preference_editor != view.composer.focus_input(cx) || view.workspace_read_pending() {
-                    return Err("Changed editors after saving reasoning".into());
+                if self.preference_editor != view.composer.focus_input(cx) || view.workspace_read_pending()
+                    || !matches!(view.composer.saved_chat_controls(), Some((a, e)) if a == "ask" && e == "medium") {
+                    return Err("Changed editors or lost settings after restoring approval".into());
                 }
                 view.fixture_voice_setup(1, w, cx);
                 if !self.shot.take(w, "chat-dictate.jpg")? { return Ok(false); }
@@ -822,7 +887,7 @@ pub(in crate::ordinary_startup_view) fn run() {
             )
             .unwrap()
         };
-        let other = if mode == Mode::Keyboard {
+        let other = if matches!(mode, Mode::Keyboard | Mode::Disconnected) {
             let id = OrdinarySavedNavigation::create_disconnected_muse(
                 profile.clone(),
                 &project,
@@ -842,7 +907,7 @@ pub(in crate::ordinary_startup_view) fn run() {
             OrdinarySavedNavigation::create_disconnected_muse(
                 profile.clone(),
                 &project,
-                if mode == Mode::Keyboard {
+                if matches!(mode, Mode::Keyboard | Mode::Disconnected) {
                     other.task_id.as_deref()
                 } else {
                     None

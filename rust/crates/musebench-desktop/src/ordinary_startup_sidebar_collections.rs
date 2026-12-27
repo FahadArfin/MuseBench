@@ -381,6 +381,7 @@ impl OrdinaryStartupView {
             let button = Button::new(SharedString::from(format!("ordinary.sidebar.collection.chat.{section:?}.{}",row.id)))
                     .ghost().w_full().h(px(if show_project { 42. } else { 32. })).rounded(px(16.)).px_3()
                     .accessibility_label(label).tooltip(hint).child(content)
+                    .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                     .on_activate(
                         busy,
                         cx.listener(move |this, _, w, cx| {

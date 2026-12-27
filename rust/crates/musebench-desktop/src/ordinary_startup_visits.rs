@@ -1,5 +1,6 @@
 //! Session-only navigation. An entry holds identities, never a draft, grant,
 //! credential, cached document or action that might be repeated on return.
+use gpui_kit::prelude::FluentBuilder as _;
 use super::*;
 use crate::ordinary_code_view::{sites::SitesControls, spaces::SpacesControls};
 
@@ -79,6 +80,10 @@ impl OrdinaryStartupView {
             || self.section == Section::Code && (self.navigation.reviewing_navigation() || self.plan.open() || self.project_preview.active()) {
             return None;
         }
+        self.history_candidate(forward)
+    }
+
+    fn history_candidate(&self, forward: bool) -> Option<usize> {
         let h = &self.visits;
         let available = |index: &usize| match &h.entries[*index] {
             Visit::Code(None) => self.selected.is_none(),
@@ -145,6 +150,7 @@ impl OrdinaryStartupView {
         ] {
             controls = controls.child(Button::new(id).ghost().tooltip(label)
                 .icon(if forward { ShellIcon::ArrowRight } else { ShellIcon::ArrowLeft }).accessibility_label(label)
+                .when(self.steady_chat() && self.history_candidate(forward).is_some(), |b| b.text_color(cx.theme().foreground))
                 .on_activate(self.workspace_destination(forward).is_none(),
                     cx.listener(move |v, _, w, cx| { v.move_workspace_history(forward, w, cx); })));
         }

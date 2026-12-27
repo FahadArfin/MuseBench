@@ -95,6 +95,7 @@ impl OrdinaryStartupView {
                 .icon(icon)
                 .label(title.clone())
                 .accessibility_label(format!("{hint}: {title}"))
+                .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                 .tooltip(hint);
             if !access_menu {
                 row = row.child(div().flex_1());
@@ -570,6 +571,10 @@ impl OrdinaryStartupView {
             (profile, owner, result)
         });
         cx.spawn(async move |this,cx| {
+            #[cfg(all(test, feature = "standalone", debug_assertions))]
+            while crate::ordinary_startup_view::local_cli::private_window::chat_enter::holding_capture() {
+                cx.background_executor().timer(std::time::Duration::from_millis(15)).await;
+            }
             let (profile,owner,result)=job.await;
             let _=this.update(cx,|s,cx|{
                 if s.composer.state!=State::Saving || s.composer.bound!=bound || !std::sync::Arc::ptr_eq(&s.saved.profile,&profile) {return;}

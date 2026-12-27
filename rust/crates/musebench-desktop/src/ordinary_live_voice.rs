@@ -321,7 +321,7 @@ impl OrdinaryStartupView {
     // affects rendering. Activation still requires a fresh voice_target.
     fn show_voice_control(&self, input: &Entity<TextareaState>, locked: bool) -> bool {
         self.voice_target().is_some_and(|(target, _)| target == *input)
-            || (locked && self.changing_chat_controls() && self.composer.input == *input
+            || (locked && self.steady_chat() && self.composer.input == *input
                 && !self.composer.voice.open && !self.session_browser_open()
                 && !self.composer.files.reviewing_paste())
             || (locked && self.loading && self.summary_diff_visible()
@@ -509,6 +509,7 @@ impl OrdinaryStartupView {
                 .ghost().rounded_full().w(px(36.)).h(px(36.)).p_0()
                 .icon(ShellIcon::Mic)
                 .accessibility_label("Dictate with Muse Voice")
+                .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                 .tooltip(if self.saved.profile.hosted_voice_available() { "Dictate · Alt+V" } else { "Dictate · Alt+V · Live preview + recording use API credits" })
                 .on_activate(
                     locked,

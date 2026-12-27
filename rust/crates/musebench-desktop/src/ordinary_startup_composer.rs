@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 #[path = "ordinary_startup_composer_input.rs"]
 pub(super) mod input;
 use input::{InputKeys, SelectionSnapshot};
+use gpui_kit::prelude::FluentBuilder as _;
 include!("ordinary_composer_controls.rs");
 #[path = "ordinary_startup_composer_prediction.rs"]
 mod prediction;
@@ -102,6 +103,10 @@ impl Composer {
         }
     }
     pub(super) fn speech_recording(&self)->bool{self.voice.recording()}
+    #[cfg(test)]
+    pub(super) fn saved_chat_controls(&self) -> Option<&(String, String)> {
+        self.owner.as_ref()?.chat_controls()
+    }
     pub(super) fn saving_control_for(&self, selected: &Option<Selection>) -> bool {
         self.saving_control() && &self.bound == selected
     }
@@ -315,7 +320,7 @@ impl OrdinaryStartupView {
         if width<px(560.) || w.viewport_size().height<px(600.) || self.composer.tools_open
             || !self.composer.input.read(cx).value().is_empty() || self.voice_in_progress()
             || self.composer.voice.setup_pending() || self.pending_project_request(cx).is_some()
-            || (!self.composer_available() && !self.changing_chat_controls()) {return None;}
+            || (!self.composer_available() && !self.steady_chat()) {return None;}
         let mut row=div().flex().flex_wrap().items_center().justify_center().gap_2().mt_3();
         for (id,icon,label,prompt) in [
             ("tour",ShellIcon::Layers,"Explore code","Walk me through this project’s architecture, entry points and how to run it locally."),
@@ -325,6 +330,7 @@ impl OrdinaryStartupView {
             let target=self.selected.clone();
             row=row.child(Button::new(id).ghost().outline().rounded_full().px_3().icon(icon).label(label)
                 .tooltip(prompt).accessibility_label(format!("Draft prompt · {label}"))
+                .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                 .on_activate(busy,cx.listener(move|v,_,w,cx|{
                     if v.selected==target && v.composer_available() && !v.busy() && !v.voice_in_progress()
                         && v.composer.input.read(cx).value().is_empty() && !v.composer.composing(w,cx)
@@ -336,6 +342,18 @@ impl OrdinaryStartupView {
             row.with_animation("chat.starters.in",Animation::new(motion).with_easing(|t|1.-(1.-t).powi(3)),
                 |el,t|el.relative().top(px(5.*(1.-t))).opacity(t)).into_any_element()
         })
+    }
+
+    pub(super) fn opening_chat_editor(&self) -> bool {
+        self.section == Section::Code && self.selected.as_ref().is_some_and(|s| s.task_id.is_some())
+            && ((self.loading && self.composer.bound != self.selected && self.messages.is_empty())
+                || (self.composer.state == State::Loading && self.composer.bound == self.selected))
+    }
+
+    // Retain the normal colors and geometry during short transactions. The
+    // existing busy guards still block conflicting mouse and keyboard actions.
+    pub(super) fn steady_chat(&self) -> bool {
+        self.section == Section::Code && (self.navigation.switching_chat || self.opening_chat_editor() || self.changing_chat_controls())
     }
 
     pub(super) fn changing_chat_controls(&self) -> bool {
@@ -428,6 +446,10 @@ impl OrdinaryStartupView {
         });
         cx.spawn_in(window, async move |this, cx| {
             let outcome = open.await;
+            #[cfg(all(test, feature = "standalone", debug_assertions))]
+            while super::local_cli::private_window::chat_enter::holding_editor() {
+                cx.background_executor().timer(std::time::Duration::from_millis(15)).await;
+            }
             let _ = this.update_in(cx, |this, window, cx| {
                 if this.composer.state != State::Loading || this.composer.bound.as_ref() != Some(&requested)
                     || !std::rc::Rc::ptr_eq(&scope, &this.composer.selection_scope) {
@@ -1381,6 +1403,12 @@ impl OrdinaryStartupView {
         let owner = self.composer.owner.as_ref().map(|o| o.view())
             .or_else(|| self.composer.control_view.as_ref().filter(|_| saving_control));
         let editable = self.composer.state == State::Ready || saving_control;
+        // The previous editor is detached before the incoming draft is read.
+        // Reserve the empty editor footprint without exposing stale text or actions.
+        if self.opening_chat_editor() {
+            return panel.h(px(122.)).rounded(px(20.)).border_1()
+                .border_color(cx.theme().border).bg(cx.theme().muted);
+        }
         if matches!(self.composer.state, State::Empty | State::Loading) {
             return panel;
         }
@@ -1733,6 +1761,8 @@ impl OrdinaryStartupView {
                 let empty = value.trim().is_empty();
                 actions = actions.child(Self::composer_transition(
                     Button::new("ordinary.saved.composer.review-muse").primary().icon(ShellIcon::ArrowUp)
+                        .when(self.steady_chat() && !empty && !self.muse_requires_recovery(), |b|
+                            b.bg(cx.theme().primary).text_color(cx.theme().primary_foreground))
                         .rounded(px(18.)).w(px(36.)).h(px(36.))
                         .tooltip(if self.composer.mode == "chat" && !owner.as_ref().is_some_and(|v| v.attachments) {
                             "Send to Muse · shell disabled"

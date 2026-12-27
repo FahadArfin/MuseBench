@@ -474,7 +474,10 @@ impl OrdinaryStartupView {
             self.summary = None;
             self.chat_tools_expanded = false;
         }
-        self.status = "Updating the saved workspace…".into();
+        // The outgoing empty chat still owns the viewport until selection commits.
+        if !self.navigation.switching_chat {
+            self.status = "Updating the saved workspace…".into();
+        }
         let read = cx.background_executor().spawn(async move {
             let p = previous.as_ref().map(|o| o.project_id.as_str());
             let t = previous.as_ref().and_then(|o| o.task_id.as_deref());
@@ -602,6 +605,10 @@ impl OrdinaryStartupView {
             Ok((sidebar, tutorial_result))
         });
         cx.spawn_in(window,async move|this,cx|{
+            #[cfg(all(test, feature = "standalone", debug_assertions))]
+            while crate::ordinary_startup_view::local_cli::private_window::chat_enter::holding_capture() {
+                cx.background_executor().timer(std::time::Duration::from_millis(15)).await;
+            }
             let (result,tutorial_result)=match read.await {
                 Ok((rows,checked))=>(Ok(rows),checked),
                 Err(error)=>(Err(error),None),

@@ -3,6 +3,7 @@
 //! Home/End remain editor caret keys. Empty searches can be cleared explicitly.
 //! Profile migration and rollback remain in the native profile chooser and are
 //! intentionally not presented as actions within an already-open workspace.
+use gpui_kit::prelude::FluentBuilder as _;
 use super::*;
 use gpui_kit::{Animation, AnimationExt};
 use gpui_kit::component::{
@@ -265,6 +266,7 @@ impl OrdinaryStartupView {
         Button::new("ordinary.palette.open")
             .ghost().icon(ShellIcon::Command)
             .accessibility_label("Commands (Ctrl+P)").tooltip("Search commands · Ctrl+P")
+            .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
             .on_activate(
                 !self.palette_available(cx),
                 cx.listener(|view, _, w, cx| {
