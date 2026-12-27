@@ -23,7 +23,7 @@ fn imported_private_project_text_edit_undo_and_pending_recovery_preserve_externa
     let deadline=||Instant::now()+Duration::from_secs(15);
     let hash=|bytes:&[u8]|format!("{:x}",Sha256::digest(bytes));
     SavedProjectImport::review(profile.clone(),None,None,
-        ProjectDirectory::for_checkpoint_fixture(&external).unwrap(),||true,deadline())
+        ProjectDirectory::for_import_fixture(&external).unwrap(),||true,deadline())
         .unwrap().create(None,None,deadline()).unwrap();
     let (data,_)=roots.work_rehome_paths().unwrap();
     let app:Value={

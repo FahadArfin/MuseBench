@@ -65,7 +65,7 @@ def measure(process, desktop, start, idle_seconds):
             raise TimeoutError("No main window within 20 seconds")
         ui.EnumDesktopWindows(win.HANDLE(desktop), visit, 0)
         if not windows:
-            time.sleep(0.005)
+            time.sleep(0.001)
     startup_ms = (time.perf_counter() - start) * 1000
     if _winapi.WaitForSingleObject(process.process, round(idle_seconds * 1000)) == 0:
         raise RuntimeError("Process exited before memory sample")
@@ -85,33 +85,55 @@ def measure(process, desktop, start, idle_seconds):
     }
 
 
-def launch(exe, idle_seconds):
-    tag = "MuseBenchBench" + uuid.uuid4().hex
-    with tempfile.TemporaryDirectory(prefix=tag) as root:
-        command = ct.create_unicode_buffer(subprocess.list2cmdline([
-            str(exe), "--ordinary-code", "--new-native-data-dir", str(Path(root) / "profile"),
-        ]))
-        startup = StartupInfo(cb=ct.sizeof(StartupInfo), desktop=tag)
-        process = ProcessInfo()
-        desktop = ui.CreateDesktopW(tag, None, None, 0, 0x10000000, None)
-        if not desktop:
-            raise ct.WinError(ct.get_last_error())
-        try:
-            start = time.perf_counter()
-            if not kernel.CreateProcessW(str(exe), command, None, None, False,
-                                         subprocess.CREATE_NO_WINDOW, None, str(exe.parent),
-                                         ct.byref(startup), ct.byref(process)):
-                raise ct.WinError(ct.get_last_error())
-            _winapi.CloseHandle(process.thread)
+def launch(exe, idle_seconds, returning=False):
+    # Ordinary profiles reject system-managed directories such as %TEMP%.
+    base = Path(__file__).resolve().parents[2] / "rust" / "target"
+    base.mkdir(parents=True, exist_ok=True)
+    temp = tempfile.TemporaryDirectory(prefix="mbbench-", dir=base)
+    try:
+        profile = Path(temp.name) / "profile"
+        if returning:
+            launch_once(exe, idle_seconds, profile, "--new-native-data-dir")
+        mode = "--existing-native-data-dir" if returning else "--new-native-data-dir"
+        return launch_once(exe, idle_seconds, profile, mode)
+    finally:
+        # WebView2 can briefly hold the profile lock after the UI process exits.
+        for attempt in range(41):
             try:
-                return measure(process, desktop, start, idle_seconds)
-            finally:
-                if _winapi.WaitForSingleObject(process.process, 0) != 0:
-                    _winapi.TerminateProcess(process.process, 1)
-                    _winapi.WaitForSingleObject(process.process, 5000)
-                _winapi.CloseHandle(process.process)
+                temp.cleanup()
+                break
+            except PermissionError:
+                if attempt == 40:
+                    raise
+                time.sleep(0.25)
+
+
+def launch_once(exe, idle_seconds, profile, mode):
+    tag = "MuseBenchBench" + uuid.uuid4().hex
+    command = ct.create_unicode_buffer(subprocess.list2cmdline([
+        str(exe), "--ordinary-code", mode, str(profile),
+    ]))
+    startup = StartupInfo(cb=ct.sizeof(StartupInfo), desktop=tag)
+    process = ProcessInfo()
+    desktop = ui.CreateDesktopW(tag, None, None, 0, 0x10000000, None)
+    if not desktop:
+        raise ct.WinError(ct.get_last_error())
+    try:
+        start = time.perf_counter()
+        if not kernel.CreateProcessW(str(exe), command, None, None, False,
+                                     subprocess.CREATE_NO_WINDOW, None, str(exe.parent),
+                                     ct.byref(startup), ct.byref(process)):
+            raise ct.WinError(ct.get_last_error())
+        _winapi.CloseHandle(process.thread)
+        try:
+            return measure(process, desktop, start, idle_seconds)
         finally:
-            ui.CloseDesktop(desktop)
+            if _winapi.WaitForSingleObject(process.process, 0) != 0:
+                _winapi.TerminateProcess(process.process, 1)
+                _winapi.WaitForSingleObject(process.process, 5000)
+            _winapi.CloseHandle(process.process)
+    finally:
+        ui.CloseDesktop(desktop)
 
 
 def emit(**fields):
@@ -123,6 +145,8 @@ def main():
     parser.add_argument("packages", type=Path, nargs="+")
     parser.add_argument("--runs", type=int, default=5, help="Measured runs per build (default 5)")
     parser.add_argument("--idle-seconds", type=float, default=3, help="Wait after window appears (default 3)")
+    parser.add_argument("--returning", action="store_true",
+                        help="Initialize and close each disposable profile before timing its reopen")
     args = parser.parse_args()
     if args.runs < 1 or not math.isfinite(args.idle_seconds) or not 0 < args.idle_seconds <= 3600:
         parser.error("Use positive runs and an idle interval of up to 3600 seconds")
@@ -138,11 +162,11 @@ def main():
         if not any(f["path"] == exe.name and f["sha256"] == digest for f in manifest["files"]):
             parser.error(f"Manifest executable hash mismatch at {folder}")
         emit(package=str(folder), commit=manifest["sourceCommit"], sha256=digest,
-             runs=args.runs, idle_seconds=args.idle_seconds)
+             runs=args.runs, idle_seconds=args.idle_seconds, returning=args.returning)
         samples[exe] = []
     for index in range(args.runs + 1):
         for exe in reversed(samples) if index % 2 else samples:
-            sample = launch(exe, args.idle_seconds)
+            sample = launch(exe, args.idle_seconds, args.returning)
             emit(package=str(exe.parent), run=index, warmup=index == 0, **sample)
             if index:
                 samples[exe].append(sample)

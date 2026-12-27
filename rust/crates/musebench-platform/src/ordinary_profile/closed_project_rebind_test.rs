@@ -86,7 +86,7 @@ fn detached_code_project_rebind_preserves_task_draft_and_rejects_passed_check() 
     let eligible = || SavedProjectImport::rebind_eligible(profile.clone(),project_id,Some(task_id),deadline()).unwrap();
     let review = || SavedProjectImport::review_rebind(
         profile.clone(),project_id,Some(task_id),
-        ProjectDirectory::for_checkpoint_fixture(&selected_root).unwrap(),||true,deadline(),
+        ProjectDirectory::for_import_fixture(&selected_root).unwrap(),||true,deadline(),
     );
     assert!(eligible());
     let stale = review().unwrap();

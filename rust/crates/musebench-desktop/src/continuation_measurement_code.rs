@@ -1382,7 +1382,8 @@ impl CodeSelectMeasurement {
             || !bounded_identity(&attachment.owner.view.id, 200)
             || !bounded_identity(&attachment.owner.source_id, 200)
             || distinct.len() != 5
-            || attachment.targets.iter().any(|t| !bounded_identity(&t.project_id, 200)
+            || attachment.targets.iter().any(|t| t.project_id != current.project_id
+                || !bounded_identity(&t.project_id, 200)
                 || t.task_id.as_ref().is_none_or(|id| !bounded_identity(id, 200)))
             || !attachment.targets.iter().any(|t| same_target(&Some(t.clone()), &Some(current.clone())))
         {

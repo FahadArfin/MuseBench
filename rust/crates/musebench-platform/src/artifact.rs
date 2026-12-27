@@ -2336,9 +2336,10 @@ pub(crate) mod tests {
             // cannot authorize new helper bytes or helper source.
             package.replace_helper(&binary, &source, &receipt);
             let rejection = package.validate_production_helper().unwrap_err();
+            assert_eq!(rejection.stage, "build");
             assert_eq!(
-                rejection.stage,
-                if change_binary { "identity" } else { "build" }
+                rejection.message,
+                "pinned native helper build identity mismatch"
             );
         }
     }
@@ -2885,7 +2886,12 @@ pub(crate) mod tests {
         let files: Vec<FileRecord> =
             serde_json::from_value(package.manifest["files"].clone()).unwrap();
         package.manifest["artifactFingerprint"] = inventory_fingerprint(&files).into();
-        assert_eq!(package.validate().unwrap_err().stage, "identity");
+        let rejection = package.validate().unwrap_err();
+        assert_eq!(rejection.stage, "build");
+        assert_eq!(
+            rejection.message,
+            "pinned native helper build identity mismatch"
+        );
     }
 
     #[test]

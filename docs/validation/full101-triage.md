@@ -41,3 +41,39 @@ Distinct counts use the panic source filename and qualified test name. Seven des
 - Of the 141 missing file imports, 82 name `src/controller/index.mjs` and 25 name `src/work/index.mjs`. The two captured package errors name `@modelcontextprotocol/sdk` and `js-yaml`. An additional `@muse-code/sdk` diagnostic appears outside the SDK interop panic. The other original fixture exits and empty responses need their own stderr to confirm a cause.
 - Launch guard fixtures also require absolute paths for the pinned helper and broker fixture and the expected helper hash. Use the original verified fixture inputs. Setting the target directory variable alone cannot fix the three schedule tests that found an executable under `out` instead of `deps`.
 - Investigate independent assertions separately. Work reads were 1 versus 2, document image height was 288 versus 300, and artifact validation stopped at build before identity. Parity cases were `csv-errors-118`, `compat-render-document` and `motion-review-array-like-charts-11`. The report groups observed failures and does not establish whether they predate a change.
+
+## Follow-up on Rust 1.101.0
+
+The follow-up targeted the 473 distinct failing cases. It did not rerun all 25 targets end to end. Cargo built the standalone test binaries in batches. Each distinct case ran in a representative target using the crate as the working directory. Focused platform retries used the standalone-image feature. One parallel test host exited during the project interruption test. The interruption case passed in isolation and the unfinished cases were retried individually.
+
+**425 passed, 48 still failed.** Three added checks for inventory validation and chat history buffer reuse also passed. The four Python fixture-tool tests passed separately. This is a local result, with no release or CI claim.
+
+| Remaining group | Cases | Evidence |
+| --- | ---: | --- |
+| Launch guard | 35 | Historical helper and broker input failures, a gated helper exit and a Windows GUID-path failure. Some nested owner failures belong to the same outer case. |
+| Artifact validation | 5 | Historical helper build receipt and pinned measurement source closure unavailable. |
+| Ordinary profile | 6 | Timeline gain mismatch, checkpoint contents, new-chat model default, export recovery, missing Electron runtime for the scheduler oracle, fork outcome mismatch. |
+| Audio waveform | 1 | Requires the verified media package with FFmpeg and FFprobe. |
+| Workflow service | 1 | The operation request map remained populated after polling. |
+
+To stage optional comparison sources in a clean disposable checkout, run
+`python -B scripts/rust-migration/compat-fixtures.py stage` and then
+`python -B scripts/rust-migration/compat-fixtures.py dependencies`.
+Use `python -B scripts/rust-migration/compat-fixtures.py cleanup` after testing.
+These commands require the archived Git objects locally and do not reconstruct historical signed or pinned executable inputs. The local investigation started with 390eb374 and supplemented missing readers and exports from later revisions. The tool pins de210cc7 to include these inputs together. Set an absolute CARGO_TARGET_DIR. Use an external disposable directory for MUSEBENCH_PROJECT_IMPORT_FIXTURE_BASE outside the protected checkout path. No production guards were relaxed to run this batch.
+
+## Local packaged benchmark
+
+Compared standalone Windows builds 8f32e5f0 and 1a5bcbe2 with Rust 1.101.0. The script validates executable hashes, alternates order and excludes one warmup per build. The timer runs from process creation to detection of a visible main-sized window on a private desktop. It excludes the shortcut launcher and does not measure first paint or account readiness.
+
+| Median window time | Previous | Candidate | Reduction |
+| --- | ---: | ---: | ---: |
+| Fresh profile, 7 pairs | 388.00 ms | 255.60 ms | 34.1% |
+| Reopen disposable profile, 5 pairs | 334.89 ms | 272.05 ms | 18.8% |
+| Fresh profile under heavier load, 21 pairs | 786.13 ms | 508.77 ms | 35.3% |
+
+The 250 ms median goal remains open. Initial sampling used a 5 ms polling interval. The larger run used 1 ms polling, with 18 pairs plus 3 after a transient WebView2 lock during disposable profile cleanup. The script now retries that cleanup. Other applications were active throughout. Only the first batch measured idle memory after two seconds. Main-process median private memory went from 123.50 to 123.26 MiB and working set from 71.87 to 72.91 MiB. This does not show a material idle memory improvement.
+
+The native debug history probe retained 600 of 10,000 rows. After compilation, private bytes increased by 13.0 MiB from baseline through scrolling. Applying 250 pages took 11.54 ms median and 16.72 ms p95 per page. Across 120 samples, paced scroll callbacks were 58.83 ms median and 92.21 ms p95. These are debug callback intervals including pacing, not GPU timings. There is no comparable prior history trace to claim an improvement.
+
+Run `python -B scripts/rust-migration/benchmark-native-startup.py BASE_DIR CANDIDATE_DIR --runs 7 --idle-seconds 2` and add `--returning` to measure reopen. Use `verify-native-chat.py TEST_EXE SHA256 --history-benchmark` with the standalone desktop test executable for the debug history trace.

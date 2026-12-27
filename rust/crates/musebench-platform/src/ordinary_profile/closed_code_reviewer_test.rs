@@ -75,7 +75,7 @@ fn original_git_reviewer_uses_a_separate_read_only_job_and_cancels_its_own_child
                 events.push(format!("{event:?}"));
                 if cancel && matches!(event,SavedTurnProgress::Accepted){stop.store(true,Ordering::Release);}
             });
-            assert_eq!(events, ["Checking", "Probe", "Probe", "Probe", "Probe", "Started", "Accepted"]);
+            assert_eq!(events, ["Checking", "Probe", "Probe", "Probe", "Probe", "Admitted", "Started", "Accepted"]);
             assert!(result.cleanup_confirmed);
             assert_eq!(
                 result.result,
