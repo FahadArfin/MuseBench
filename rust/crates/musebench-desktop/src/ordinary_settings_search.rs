@@ -123,6 +123,9 @@ pub(super) struct Search {
     _keyboard: Subscription,
 }
 impl Search {
+    pub(super) fn reveal_category(&self, id: &str, w: &mut Window, cx: &mut App) {
+        if let Some(anchor) = self.anchors.get(id) { anchor.scroll_to(w, cx); }
+    }
     pub(super) fn collapse(&mut self) {
         self.cursor = None;
         self.expanded = false;
@@ -357,7 +360,7 @@ impl OrdinaryStartupView {
             let overview = self.actual_settings_page() == Page::Overview;
             categories = categories.child(Button::new("ordinary.settings.overview")
                 .accessibility_id("ordinary.settings.overview")
-                .ghost().w_full().h(px(31.)).px_2().rounded(px(7.))
+                .ghost().w_full().h(px(33.)).px_2().rounded(px(10.))
                 .accessibility_label("Overview").selected(overview).toggled(overview)
                 .child(workspace_rail::row(ShellIcon::LayoutDashboard, "Overview"))
                 .on_activate(locked || busy, cx.listener(|view, _, w, cx| {
@@ -388,10 +391,14 @@ impl OrdinaryStartupView {
                 let id = category.id;
                 let button_id = SharedString::from(format!("ordinary.settings.category.{id}"));
                 let button = Button::new(button_id.clone()).accessibility_id(button_id)
-                    .ghost().w_full().h(px(31.)).px_2().rounded(px(7.))
+                    .ghost().w_full().h(px(33.)).px_2().rounded(px(10.))
                     .accessibility_label(category.display_label()).selected(cursor.or(active) == Some(id))
                     .toggled(active == Some(id))
-                    .child(workspace_rail::row(category_icon(id), category.display_label()))
+                    .child(div().flex().items_center().w_full().gap_2()
+                        .child(Icon::new(category_icon(id)).size(px(16.)).text_color(
+                            if active == Some(id) { cx.theme().primary } else { cx.theme().muted_foreground }))
+                        .child(div().flex_1().min_w_0().truncate().child(category.display_label()))
+                        .when(active == Some(id), |r| r.child(div().size(px(6.)).rounded_full().bg(cx.theme().primary))))
                     .on_activate(
                         locked || (busy && (id != "billing" || self.billing_activity_blocks_navigation(cx))),
                         cx.listener(move |view, _, w, cx| { view.open_settings_match(id, w, cx); }),

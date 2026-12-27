@@ -116,7 +116,7 @@ impl OrdinaryStartupView {
     }
     pub(super) fn payer_panel(&self, busy: bool, cx: &mut Context<Self>) -> Div {
         let pane = &self.settings_routes.payer;
-        let mut panel = div().flex().flex_col().gap_2().child("Billing method");
+        let mut panel = div().flex().flex_col().gap_2();
         if !pane.notice.is_empty() {
             panel = panel.child(pane.notice.clone());
         }
@@ -169,15 +169,16 @@ impl OrdinaryStartupView {
         };
         let disabled = busy || pane.writing || self.settings_routes.account.running();
         let snapshot = review.snapshot();
-        panel = panel.child(match snapshot.mode {
-            NativeBillingMode::Cli => "Current method: Muse CLI sign-in",
-            NativeBillingMode::Account => "Current method: Muse Code account",
-            NativeBillingMode::Api => "Current method: API billing",
-        });
+        panel = panel.child(detail(cx).child(match snapshot.mode {
+            NativeBillingMode::Cli => "Billing method · Muse CLI sign-in",
+            NativeBillingMode::Account => "Billing method · Muse Code account",
+            NativeBillingMode::Api => "Billing method · API credits",
+        }));
         let account_blocked = self.settings_routes.account.sign_in_blocked();
-        panel = panel.child(
+        let mut row = actions();
+        row = row.child(
             Button::new("ordinary.billing.login.start")
-                .rounded_full()
+                .primary().rounded_full()
                 .label("Sign in to Muse Code")
                 .on_activate(
                     disabled || account_blocked,
@@ -195,8 +196,8 @@ impl OrdinaryStartupView {
                 ),
         );
         if self.settings_routes.account.payer_cli().is_some() {
-            panel = panel.child(
-                Button::new("ordinary.billing.payer.account")
+            row = row.child(
+                Button::new("ordinary.billing.payer.account").rounded_full()
                     .label("Use signed-in account")
                     .on_activate(
                         disabled || account_blocked,
@@ -204,7 +205,7 @@ impl OrdinaryStartupView {
                     ),
             );
         } else if !account_blocked {
-            panel = panel.child(
+            row = row.child(
                 Button::new("ordinary.billing.find-installed")
                     .ghost()
                     .rounded_full()
@@ -216,8 +217,8 @@ impl OrdinaryStartupView {
             );
         }
         if snapshot.has_api_key && snapshot.mode != NativeBillingMode::Api {
-            panel = panel.child(
-                Button::new("ordinary.billing.payer.api")
+            row = row.child(
+                Button::new("ordinary.billing.payer.api").rounded_full()
                     .label("Use saved API key")
                     .on_activate(
                         disabled,
@@ -226,6 +227,7 @@ impl OrdinaryStartupView {
             );
         }
         if let Some(input) = &pane.input {
+            let panel = panel.child(row);
             #[cfg(feature = "standalone")]
             let panel = panel.child(
                 Button::new("ordinary.billing.payer.keys")
@@ -266,8 +268,8 @@ impl OrdinaryStartupView {
                         ),
                 )
         } else {
-            panel.child(
-                Button::new("ordinary.billing.payer.add")
+            panel.child(row.child(
+                Button::new("ordinary.billing.payer.add").rounded_full()
                     .label(if snapshot.has_api_key {
                         "Replace API key"
                     } else {
@@ -288,7 +290,7 @@ impl OrdinaryStartupView {
                             cx.notify();
                         }),
                     ),
-            )
+            ))
         }
     }
     pub(super) fn change_payer(&mut self, action: Action, w: &mut Window, cx: &mut Context<Self>) {

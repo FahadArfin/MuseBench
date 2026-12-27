@@ -204,7 +204,8 @@ impl OrdinaryStartupView {
             .flex()
             .flex_col()
             .gap_2()
-            .child("Subscription allowance");
+            .pt_3().border_t_1().border_color(cx.theme().border)
+            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Subscription usage"));
         let api_mode = self.settings_routes.payer.using_api();
         if api_mode {
             panel = panel
@@ -303,26 +304,14 @@ impl OrdinaryStartupView {
         if !account.notice.is_empty() {
             panel = panel.child(account.notice.clone());
         }
-        panel = panel
-            .child("Banked resets")
-            .child("Meta does not offer banked resets to claim or use.")
-            .child(
-                Button::new("ordinary.billing.view_plans")
-                    .label("View subscription plans")
-                    .on_activate(
-                        busy,
-                        cx.listener(|view, _, window, cx| {
-                            view.select_billing_tab(BillingTab::Plans, window, cx);
-                        }),
-                    ),
-            );
+        let mut row = actions();
         if account.unknown {
             return panel.child("The previous account check could not confirm shutdown. Reopen the workspace to check again.");
         }
         let blocked = busy || account.running();
         if account.selected.is_some() && !api_mode {
-            panel = panel.child(
-                Button::new("ordinary.billing.refresh")
+            row = row.child(
+                Button::new("ordinary.billing.refresh").rounded_full()
                     .label("Refresh usage")
                     .on_activate(
                         blocked,
@@ -334,18 +323,26 @@ impl OrdinaryStartupView {
             let mut slot = account.picker_focus.borrow_mut();
             slot.get_or_insert_with(|| cx.focus_handle()).clone()
         };
-        panel.child(
-            Button::new("ordinary.billing.choose").track_focus(&focus)
+        row = row.child(
+            Button::new("ordinary.billing.choose").rounded_full().track_focus(&focus)
                 .label(if api_mode {
-                    "Choose Muse CLI to verify account sign-in"
+                    "Verify sign-in…"
                 } else {
-                    "Choose Muse CLI to check account usage"
+                    "Check usage…"
                 })
                 .on_activate(
                     blocked,
                     cx.listener(|v, _, w, cx| v.read_billing_account(BillingLookup::Choose, w, cx)),
                 ),
-        )
+        );
+        #[cfg(feature = "standalone")]
+        let row = row.child(Button::new("ordinary.billing.overview.manage")
+            .rounded_full().label("Manage plan").on_activate(busy,cx.listener(|v,_,_,cx|
+                v.open_billing_checkout(crate::webview::billing::Destination::Subscriptions,cx))));
+        panel.child(row.child(Button::new("ordinary.billing.view_plans").ghost().rounded_full()
+            .label("Compare plans").on_activate(busy, cx.listener(|v, _, w, cx| {
+                v.select_billing_tab(BillingTab::Plans, w, cx);
+            }))))
     }
 
     pub(super) fn refresh_after_payer(&mut self, w: &mut Window, cx: &mut Context<Self>) {

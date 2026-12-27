@@ -331,6 +331,35 @@ fn render_workspace(live_voice: bool) {
                     // Never open a provider browser in a private window.
                     view.personal_browser.default_chat_pending = false;
                     cx.spawn_in(w, async move |this, cx| {
+                        if !live_voice && std::env::var_os("MUSEBENCH_VISUAL_SETTINGS").is_some() {
+                            wait_when(&this, cx, Stage::Muse).await;
+                            this.update_in(cx, |v, w, cx| assert!(v.settings_overview(w, cx))).unwrap();
+                            capture_when(&this, cx, "overview.jpg", Stage::Settings).await;
+                            for (id, name) in [
+                                ("general", "general.jpg"), ("notifications", "notifications.jpg"),
+                                ("account", "account.jpg"), ("billing", "billing.jpg"),
+                            ] {
+                                this.update_in(cx, |v, w, cx| assert!(v.select_settings_category(id, w, cx))).unwrap();
+                                capture_when(&this, cx, name, Stage::Category(id)).await;
+                            }
+                            this.update_in(cx, |_, w, cx| {
+                                w.resize(size(px(800.), px(760.)));
+                                let prefs = serde_json::Map::from_iter([("theme".into(), serde_json::json!("light"))]);
+                                crate::settings_destination::apply_appearance_preferences(&prefs, w, cx);
+                                cx.notify();
+                            }).unwrap();
+                            capture_when(&this, cx, "compact.jpg", Stage::Category("billing")).await;
+                            this.update_in(cx, |v, w, cx| {
+                                v.appearance.apply(w,cx);
+                                w.resize(size(px(1200.), px(850.)));
+                            }).unwrap();
+                            for (plans, name) in [(true, "plans.jpg"), (false, "analytics.jpg")] {
+                                this.update_in(cx, |v, w, cx| v.fixture_usage_tab(plans, w, cx)).unwrap();
+                                capture_when(&this, cx, name, Stage::Category("billing")).await;
+                            }
+                            this.update_in(cx, |_, w, _| w.remove_window()).unwrap();
+                            return;
+                        }
                         if live_voice {
                             wait_when(&this, cx, Stage::SeededChat).await;
                             OrdinaryStartupView::exercise_voice_composer(&this, cx).await;
@@ -744,6 +773,12 @@ fn render_workspace(live_voice: bool) {
     if live_voice {
         assert!(profile.voice_keywords().is_err());
         assert!(cwd.join("voice-verified.json").is_file());
+        return;
+    }
+    if std::env::var_os("MUSEBENCH_VISUAL_SETTINGS").is_some() {
+        for name in ["overview","general","notifications","account","billing","plans","analytics"] {
+            assert!(cwd.join(format!("{name}.jpg")).metadata().unwrap().len() > 10000);
+        }
         return;
     }
     if seeded && std::env::var_os("MUSEBENCH_VISUAL_WAVEFORM").is_some() {

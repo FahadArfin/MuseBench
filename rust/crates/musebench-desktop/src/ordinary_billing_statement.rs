@@ -23,11 +23,7 @@ impl StatementPane {
 impl OrdinaryStartupView {
     pub(super) fn billing_statement_panel(&self, busy: bool, cx: &mut Context<Self>) -> Div {
         let state = &self.settings_routes.statement;
-        let mut panel = div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child("API balance & spending");
+        let mut panel = billing_group(ShellIcon::CreditCard, "Meta API billing", cx);
         let current = state.observation.as_ref().filter(|receipt| {
             self.billing_windows
                 .as_ref()
@@ -43,7 +39,8 @@ impl OrdinaryStartupView {
                 ("Payment threshold", b.payment_threshold),
             ] {
                 if let Some(cents) = value {
-                    panel = panel.child(format!("{label}: {}", b.currency.money(cents)));
+                    panel = panel.child(actions().justify_between().child(detail(cx).child(label))
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child(b.currency.money(cents))));
                 }
             }
             if let (Some(spent), Some(limit)) = (b.spent, b.alert_limit) {
@@ -107,14 +104,14 @@ impl OrdinaryStartupView {
                 "Reported by Meta billing. Recent activity can take up to an hour to appear.",
             );
         } else if state.notice.is_empty() {
-            panel = panel.child("Connect Meta billing to view balances reported by Meta.");
+            panel = panel.child(detail(cx).child("Connect to see your balance and monthly spending."));
         }
         if !state.notice.is_empty() {
             panel = panel.child(state.notice.clone());
         }
-        panel
+        let mut row = actions()
             .child(
-                Button::new("ordinary.billing.reader.connect")
+                Button::new("ordinary.billing.reader.connect").rounded_full()
                     .label("Connect Meta billing")
                     .on_activate(
                         busy,
@@ -138,15 +135,21 @@ impl OrdinaryStartupView {
                             cx.notify();
                         }),
                     ),
-            )
-            .child(
-                Button::new("ordinary.billing.reader.refresh")
+            );
+        if current.is_some() || state.observer.is_some() || !state.notice.is_empty() {
+            row = row.child(
+                Button::new("ordinary.billing.reader.refresh").ghost().rounded_full()
                     .label("Refresh billing")
                     .on_activate(
                         busy || state.busy,
                         cx.listener(|v, _, _, cx| v.refresh_billing_statement(cx)),
                     ),
-            )
+            );
+        }
+        panel.child(row.child(Button::new("ordinary.billing.overview.payments").ghost().rounded_full()
+            .label("Payments").on_activate(busy, cx.listener(|v, _, _, cx| {
+                v.open_billing_checkout(crate::webview::billing::Destination::ApiBilling, cx);
+            }))))
     }
 
     pub(in crate::ordinary_startup_view) fn watch_billing_statement(

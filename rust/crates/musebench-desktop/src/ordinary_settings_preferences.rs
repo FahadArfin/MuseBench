@@ -70,18 +70,25 @@ impl OrdinaryStartupView {
         cx.notify();
     }
 
+    pub(super) fn preference_reload(&self, busy: bool, cx: &mut Context<Self>) -> Button {
+        Button::new("ordinary.settings.preferences.reload")
+            .ghost().compact().rounded_full().icon(ShellIcon::RefreshCw)
+            .tooltip("Reload saved preferences").accessibility_label("Reload saved preferences")
+            .on_activate(busy || self.appearance.writing, cx.listener(|v, _, w, cx| {
+                v.reload_saved_preferences(w, cx);
+            }))
+    }
+
     pub(super) fn preference_status(
         &self,
         status_id: &'static str,
         busy: bool,
         cx: &mut Context<Self>,
     ) -> Div {
-        let mut row = div().flex().flex_wrap().items_center().gap_2()
-            .child(Button::new("ordinary.settings.preferences.reload")
-                .ghost().compact().icon(ShellIcon::RefreshCw).tooltip("Reload saved preferences").accessibility_label("Reload saved preferences")
-                .on_activate(busy || self.appearance.writing, cx.listener(|v, _, w, cx| {
-                    v.reload_saved_preferences(w, cx);
-                })));
+        let mut row = div().flex().flex_wrap().items_center().gap_2();
+        if self.section != Section::Appearance {
+            row = row.child(self.preference_reload(busy, cx));
+        }
         let message = if self.appearance.message.is_empty() && self.appearance.review.is_none() {
             "Saved preferences are unavailable for this profile."
         } else {

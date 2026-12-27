@@ -1,0 +1,263 @@
+{
+  "settings": {
+    "general": {
+      "id": "general",
+      "label": "General",
+      "group": "Preferences",
+      "keywords": "appearance theme light dark system response font transcript text size width reduce motion animations composer enter to send autocomplete prediction suggestions tab files document viewer preview generated"
+    },
+    "notifications": {
+      "id": "notifications",
+      "label": "Notifications",
+      "group": "Preferences",
+      "keywords": "task completion completions alerts needs attention approval notification sound background"
+    },
+    "voice": {
+      "id": "voice",
+      "label": "Voice",
+      "group": "Preferences",
+      "keywords": "dictation microphone speech recognition language transcribe audio processing availability"
+    },
+    "shortcuts": {
+      "id": "shortcuts",
+      "label": "Keyboard shortcuts",
+      "group": "Preferences",
+      "keywords": "keys keyboard commands hotkeys"
+    },
+    "skills": {
+      "id": "skills",
+      "label": "Skills",
+      "group": "Customize",
+      "keywords": "customize workflows commands catalog installed tools instructions"
+    },
+    "connectors": {
+      "id": "connectors",
+      "label": "Connectors",
+      "group": "Customize",
+      "keywords": "customize apps integrations catalog installed tools"
+    },
+    "plugins": {
+      "id": "plugins",
+      "label": "Plugins",
+      "group": "Customize",
+      "keywords": "customize bundles extensions catalog installed tools"
+    },
+    "mcp": {
+      "id": "mcp",
+      "label": "MCP servers",
+      "group": "Customize",
+      "keywords": "customize model context protocol servers catalog installed tools"
+    },
+    "hooks": {
+      "id": "hooks",
+      "label": "Hooks",
+      "group": "Customize",
+      "keywords": "customize project events commands automation"
+    },
+    "connections": {
+      "id": "connections",
+      "label": "Connections",
+      "group": "Customize",
+      "keywords": "connect Meta AI apps Gmail Google Drive calendar Outlook account plan upgrade Muse connected apps"
+    },
+    "code": {
+      "id": "code",
+      "label": "Muse Code",
+      "group": "Coding",
+      "keywords": "reasoning effort model default approval approvals access permission permissions sandbox new chat"
+    },
+    "memory": {
+      "id": "memory",
+      "label": "Memory",
+      "group": "Coding",
+      "keywords": "your instructions memories personalization prompt projects"
+    },
+    "connection": {
+      "id": "connection",
+      "label": "Muse connection",
+      "group": "Coding",
+      "keywords": "cli binary executable runtime version status sandbox shell"
+    },
+    "mobile": {
+      "id": "mobile",
+      "label": "Mobile devices",
+      "group": "Coding",
+      "keywords": "android tablet phone companion desktop pair devices connection"
+    },
+    "control": {
+      "id": "control",
+      "label": "App control",
+      "group": "Coding",
+      "keywords": "native mcp codex inspect automation screenshots tools connection"
+    },
+    "desktop": {
+      "id": "desktop",
+      "label": "Desktop Assist",
+      "group": "Coding",
+      "keywords": "windows apps native computer inspect screenshots automation permission allow revoke stop"
+    },
+    "account": {
+      "id": "account",
+      "label": "Account",
+      "group": "Account & data",
+      "keywords": "login sign in meta ai muse bot connections whatsapp facebook"
+    },
+    "billing": {
+      "id": "billing",
+      "label": "Usage & billing",
+      "group": "Account & data",
+      "keywords": "allowance credits tokens payment subscription"
+    },
+    "data": {
+      "id": "data",
+      "label": "Data & privacy",
+      "group": "Account & data",
+      "keywords": "storage local export download transcript current code chat project folder history"
+    },
+    "updates": {
+      "id": "updates",
+      "label": "Updates",
+      "group": "Account & data",
+      "keywords": "version download install restart upgrade check app"
+    },
+    "about": {
+      "id": "about",
+      "label": "About",
+      "group": "Account & data",
+      "keywords": "version desktop electron react documentation help"
+    }
+  },
+  "searches": [
+    [
+      "",
+      [
+        "general",
+        "notifications",
+        "voice",
+        "shortcuts",
+        "skills",
+        "connectors",
+        "plugins",
+        "mcp",
+        "hooks",
+        "connections",
+        "code",
+        "memory",
+        "connection",
+        "mobile",
+        "control",
+        "desktop",
+        "account",
+        "billing",
+        "data",
+        "updates",
+        "about"
+      ]
+    ],
+    [
+      "\ufeff",
+      [
+        "general",
+        "notifications",
+        "voice",
+        "shortcuts",
+        "skills",
+        "connectors",
+        "plugins",
+        "mcp",
+        "hooks",
+        "connections",
+        "code",
+        "memory",
+        "connection",
+        "mobile",
+        "control",
+        "desktop",
+        "account",
+        "billing",
+        "data",
+        "updates",
+        "about"
+      ]
+    ],
+    [
+      "THEME font",
+      [
+        "general"
+      ]
+    ],
+    [
+      "approval access",
+      [
+        "code"
+      ]
+    ],
+    [
+      "mcp",
+      [
+        "mcp",
+        "control"
+      ]
+    ],
+    [
+      "microphone",
+      [
+        "voice"
+      ]
+    ],
+    [
+      "charterxyz",
+      []
+    ],
+    [
+      "cusTOmize tools",
+      [
+        "skills",
+        "connectors",
+        "plugins",
+        "mcp"
+      ]
+    ],
+    [
+      "export \t history",
+      [
+        "data"
+      ]
+    ],
+    [
+      "mcp\u0085tools",
+      []
+    ]
+  ],
+  "controls": [
+    "customize",
+    "connectors",
+    "plugins",
+    "mcp",
+    "hooks",
+    "connections",
+    "general",
+    "notifications",
+    "voice",
+    "shortcuts",
+    "code",
+    "memory",
+    "skills",
+    "connection",
+    "mobile",
+    "control",
+    "desktop",
+    "account",
+    "billing",
+    "data",
+    "updates",
+    "about"
+  ],
+  "catalog": [
+    "skills",
+    "connectors",
+    "plugins",
+    "mcp",
+    "hooks"
+  ]
+}

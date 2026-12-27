@@ -42,7 +42,7 @@ fn settings_description(id: &str) -> Option<&'static str> {
         "control" => "Review application control access and permissions.",
         "desktop" => "Review approved desktop applications and access.",
         "account" => "Profile and sign-in",
-        "billing" => "Review usage, billing and the saved payer.",
+        "billing" => "Subscription, API credits and voice usage",
         "updates" => "Review the installed version and available updates.",
         "about" => "View information about MuseBench.",
         _ => return None,
@@ -396,6 +396,9 @@ impl OrdinaryStartupView {
         if page == Page::Overview {
             if let Some(search) = &self.settings_routes.search { search.focus(w, cx); }
         } else {
+            if let (Page::Category(id), Some(search)) = (page, &self.settings_routes.search) {
+                search.reveal_category(id, w, cx);
+            }
             self.keyboard.settings.focus(w, cx);
         }
         cx.notify();
@@ -513,11 +516,11 @@ impl OrdinaryStartupView {
             .child(div().flex().items_center().gap_2().pb_3().border_b_1().border_color(cx.theme().border)
                 .child(workspace_rail::meta_mark(26.))
                 .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).child("Muse Code"))
-                .child(Button::new("account.muse.signin").rounded_full().label("Sign-in & voice")
+                .child(Button::new("account.muse.signin").primary().rounded_full().label("Sign-in & voice")
                     .on_activate(busy,cx.listener(|v,_,w,cx|v.open_chat_account(true,w,cx)))))
             .child(div().flex().flex_wrap().items_center().gap_2().pb_3().border_b_1().border_color(cx.theme().border)
                 .child(div().flex_1().font_weight(FontWeight::SEMIBOLD).child("Local profile"))
-                .child(Button::new("ordinary.settings.account.activity")
+                .child(Button::new("ordinary.settings.account.activity").rounded_full()
                     .label("View profile")
                     .on_activate(busy, cx.listener(|this, _, w, cx| {
                         if this.selected_settings_category() == Some("account")
@@ -526,7 +529,7 @@ impl OrdinaryStartupView {
                             this.read_profile_activity(w, cx);
                         }
                     })))
-                .child(Button::new("ordinary.settings.account.local-profile")
+                .child(Button::new("ordinary.settings.account.local-profile").ghost().rounded_full()
                     .label("Edit via Meta AI")
                     .on_activate(busy, cx.listener(|this, _, w, cx| {
                         if this.selected_settings_category() == Some("account")
@@ -551,7 +554,7 @@ impl OrdinaryStartupView {
             ),
         ] {
             panel = panel.child(div().flex().items_center().gap_2().py_2().border_b_1().border_color(cx.theme().border).child(div().flex_1().child(title)).child(
-                Button::new(id).label(label).on_activate(
+                Button::new(id).rounded_full().label(label).on_activate(
                     busy,
                     cx.listener(move |this, _, w, cx| {
                         if this.selected_settings_category() == Some("account")
@@ -602,22 +605,20 @@ impl OrdinaryStartupView {
                 })));
         }
         let directory = matches!(page, Page::Customize(_));
-        let header = div().flex().flex_col().gap_1().px_4().pt_1().pb_2()
+        let header = div().flex().items_center().gap_3().px_4().h(px(52.)).flex_shrink_0()
             .border_b_1().border_color(cx.theme().border)
-            .child(div().flex().items_center().justify_between()
-                .child(arrows)
-                .child(Button::new("ordinary.settings.close").ghost().compact().size(px(28.))
-                    .icon(ShellIcon::X).tooltip("Close settings").accessibility_label("Close settings")
-                    .on_activate(blocked, cx.listener(|view, _, w, cx| {
-                        view.exit_settings(w, cx);
-                    }))))
-            .child(div().flex().items_center().gap_2()
-                .child(Icon::new(if directory { ShellIcon::Puzzle } else { ShellIcon::Settings }).size(px(20.)).text_color(cx.theme().muted_foreground))
-                .child(div().id("ordinary.settings.title").role(Role::Heading)
-                    .text_xl().font_weight(FontWeight::BOLD).text_color(cx.theme().foreground)
-                    .child(if directory { "Extensions" } else { "Settings" })));
+            .child(Icon::new(if directory { ShellIcon::Puzzle } else { ShellIcon::Settings })
+                .size(px(19.)).text_color(cx.theme().primary))
+            .child(div().id("ordinary.settings.title").role(Role::Heading).flex_1()
+                .text_size(px(17.)).font_weight(FontWeight::SEMIBOLD)
+                .child(if directory { "Extensions" } else { "Settings" }))
+            .child(arrows)
+            .child(div().w(px(1.)).h(px(16.)).bg(cx.theme().border))
+            .child(Button::new("ordinary.settings.close").ghost().compact().size(px(30.)).rounded_full()
+                .icon(ShellIcon::X).tooltip("Close settings").accessibility_label("Close settings")
+                .on_activate(blocked, cx.listener(|view, _, w, cx| { view.exit_settings(w, cx); })));
         let sidebar = (!directory).then(|| div().w(px(210.)).flex_shrink_0().min_h_0().flex().flex_col()
-            .p_3().border_r_1().border_color(cx.theme().border).bg(cx.theme().muted)
+            .p_3().border_r_1().border_color(cx.theme().border).bg(cx.theme().sidebar)
             .child(self.settings_directory(busy, cx).flex_1()));
         let content_id = match page {
             Page::Overview => "ordinary.settings.content.overview".to_owned(),
@@ -652,9 +653,13 @@ impl OrdinaryStartupView {
             .id("ordinary.settings.category.heading")
             .track_focus(&self.keyboard.settings)
             .role(Role::Heading)
-            .text_xl().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().foreground)
+            .text_size(px(23.)).font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().foreground)
             .child(title);
-        let mut panel = div().min_w_0().flex().flex_col().gap_4().child(heading);
+        let mut title_row = div().flex().items_center().justify_between().child(heading);
+        if matches!(page, Page::Category("general" | "notifications" | "voice" | "code")) {
+            title_row = title_row.child(self.preference_reload(busy, cx));
+        }
+        let mut panel = div().min_w_0().flex().flex_col().gap_4().child(title_row);
         if let Page::Customize(_) = page {
             return panel.child(self.customize_controls(busy, cx));
         }
@@ -733,19 +738,19 @@ impl OrdinaryStartupView {
 
         for (group, ids) in [("Workspace", ["general", "code"]), ("Account & data", ["account", "billing"])] {
             let heading_id = if group == "Workspace" { "ordinary.settings.quick-access" } else { "ordinary.settings.overview.account-data" };
-            let mut section = div().flex().flex_col().gap_1()
-                .child(div().id(heading_id).role(Role::Heading).pb_1()
+            let mut section = div().flex().flex_col().gap_1().p_3().rounded(px(16.)).border_1().border_color(cx.theme().border)
+                .child(div().id(heading_id).px_2().role(Role::Heading).pb_1()
                     .text_sm().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().muted_foreground).child(group));
             for id in ids {
                 if !self.supported_category(id) { continue; }
                 let Some(category) = CATEGORIES.iter().find(|category| category.id == id) else { continue; };
                 let row = div().w_full().flex().items_center().gap_3()
-                    .child(Icon::new(search::category_icon(id)).size(px(18.)).text_color(cx.theme().muted_foreground))
+                    .child(Icon::new(search::category_icon(id)).size(px(18.)).text_color(cx.theme().primary))
                     .child(div().flex_1().min_w_0().flex().flex_col().gap_1()
                         .child(div().text_sm().font_weight(FontWeight::MEDIUM).text_color(cx.theme().foreground).child(category.display_label()))
                         .child(div().text_xs().text_color(cx.theme().muted_foreground).child(settings_description(id).unwrap_or_default())))
                     .child(Icon::new(ShellIcon::ChevronRight).size(px(16.)).text_color(cx.theme().muted_foreground));
-                section = section.child(div().border_b_1().border_color(cx.theme().border)
+                section = section.child(div()
                     .child(Button::new(SharedString::from(format!("ordinary.settings.quick.{id}")))
                         .ghost().w_full().h(px(58.)).px_2().rounded(px(7.))
                         .accessibility_label(category.display_label()).child(row)
