@@ -552,6 +552,7 @@ impl OrdinaryStartupView {
         };
         let profile = self.saved.profile.clone();
         let bound = self.composer.bound.clone();
+        self.composer.control_view = Some(owner.view().clone());
         self.composer.review_control_labels = owner.chat_controls().cloned().map(|(approval, effort)| {
             match &change {
                 SavedOptionChange::Reasoning(next) => (approval, next.clone()),
@@ -573,6 +574,7 @@ impl OrdinaryStartupView {
             let _=this.update(cx,|s,cx|{
                 if s.composer.state!=State::Saving || s.composer.bound!=bound || !std::sync::Arc::ptr_eq(&s.saved.profile,&profile) {return;}
                 s.composer.review_control_labels = None;
+                s.composer.control_view = None;
                 match result {
                     Ok(next) if next.view()==owner.view() => {
                         // Only the settings revision changed. Preserve the input,

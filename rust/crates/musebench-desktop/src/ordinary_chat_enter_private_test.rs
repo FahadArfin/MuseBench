@@ -100,7 +100,7 @@ pub(in crate::ordinary_startup_view) fn remember_reset(
     RESET.set(boxes.get(1).map(|b| b.center()));
 }
 
-fn click(position: Target, w: &mut Window, cx: &mut App) -> Result<(), String> {
+pub(in crate::ordinary_startup_view) fn click(position: Target, w: &mut Window, cx: &mut App) -> Result<(), String> {
     use ::gpui::{InputEvent as _, MouseButton, MouseDownEvent, MouseUpEvent};
     let position = position.ok_or("No visible control")?;
     w.defer(cx, move |w, cx| {
@@ -189,6 +189,7 @@ enum Step {
 }
 
 struct Journey {
+    preference_editor: Option<gpui::FocusHandle>,
     step: Step,
     deadline: Instant,
     mode: Mode,
@@ -274,11 +275,16 @@ impl Journey {
             Step::Preference if view.section == Section::Code && !view.busy()
                 && view.composer.preview_ready(&view.selected) => {
                 use musebench_platform::ordinary_profile::SavedOptionChange;
+                self.preference_editor = view.composer.focus_input(cx);
+                if self.preference_editor.is_none() || !self.shot.take(w, "chat-before-control.jpg")? { return Ok(false); }
                 view.save_chat_control(SavedOptionChange::Reasoning("medium".into()), cx);
-                if !view.composer.saving_control() { return Err("Lost preference layout".into()); }
+                if !view.changing_chat_controls() || view.workspace_read_pending() { return Err("Lost preference layout".into()); }
                 self.step = Step::Dictate;
             }
             Step::Dictate if !view.busy() && view.composer.preview_ready(&view.selected) => {
+                if self.preference_editor != view.composer.focus_input(cx) || view.workspace_read_pending() {
+                    return Err("Changed editors after saving reasoning".into());
+                }
                 view.fixture_voice_setup(1, w, cx);
                 if !self.shot.take(w, "chat-dictate.jpg")? { return Ok(false); }
                 view.dismiss_live_voice(w, cx);
@@ -290,7 +296,8 @@ impl Journey {
                     return Ok(false);
                 }
                 let check = if full { Check::Connect } else { Check::RestrictedAccess };
-                if cli.expanded || !view.composer_access_current()
+                if cli.expanded || !view.composer_access_current() || !view.changing_chat_controls()
+                    || self.preference_editor != view.composer.focus_input(cx) || view.workspace_read_pending()
                     || cli.review.as_ref().map(|(_, c)| *c) != Some(check) || marker.exists() {
                     return Err("Unexpected access review".into());
                 }
@@ -870,6 +877,7 @@ pub(in crate::ordinary_startup_view) fn run() {
         let WorkspaceStart::Saved(saved) = prepare(OrdinaryProfileMode::Existing);
         fs::File::create_new(folder.join("chat-enter.paced")).unwrap();
         let mut journey = Journey {
+            preference_editor: None,
             step: Step::Ready,
             deadline: Instant::now()
                 + Duration::from_secs(if mode == Mode::SignedOut { 90 } else { 60 }),

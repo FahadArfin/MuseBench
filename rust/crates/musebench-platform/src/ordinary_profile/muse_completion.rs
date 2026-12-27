@@ -54,6 +54,7 @@ impl super::OrdinaryProfile {
         };
         let body = Zeroizing::new(draft_body(prefix));
         authorized_request(
+            HOST,
             &secret.key,
             verify,
             live,

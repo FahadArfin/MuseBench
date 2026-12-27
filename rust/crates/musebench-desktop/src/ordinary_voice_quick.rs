@@ -75,10 +75,11 @@ impl OrdinaryStartupView {
         call: Option<bool>,
         cx: &mut Context<Self>,
     ) -> bool {
+        if self.hosted_voice_pending() { return true; }
         self.composer.voice.quick = None;
         self.composer.voice.quick_error = None;
-        let key = self.saved.profile.voice_keywords().is_err();
-        let cap = match self.saved.profile.voice_budget_status() {
+        let key = !self.saved.profile.voice_ready();
+        let cap = match self.saved.profile.effective_voice_budget_status() {
             Ok(b) => b.cap_dollars == 0,
             Err(msg) => {
                 self.voice_inline_error(input, revision, call, msg);
@@ -105,7 +106,7 @@ impl OrdinaryStartupView {
             cap,
             headset,
             suggested: if key { suggested_key_path() } else { None },
-            show_setup: std::cell::Cell::new(call.is_some()),
+            show_setup: std::cell::Cell::new(call.is_some() && !(key && self.saved.profile.hosted_voice_available())),
         }));
         cx.notify();
         true
@@ -213,6 +214,27 @@ impl OrdinaryStartupView {
             .gap_2()
             .text_sm();
         let mut actions = div().flex().items_center().flex_wrap().gap_2();
+        if q.key && !q.show_setup.get() && self.saved.profile.hosted_voice_available() {
+            let pending = q.clone();
+            return div().w_full().flex().flex_col().gap_1()
+                .child(self.hosted_voice_panel(false, false, cx))
+                .when(!self.hosted_voice_pending(), |group| group.child(
+                    div().flex().justify_end().items_center().gap_1()
+                        .child(Button::new("voice.personal").ghost().rounded_full().compact()
+                            .label("Use my own key")
+                            .on_activate(false, cx.listener(move |_,_,_,cx| {
+                                pending.show_setup.set(true);
+                                cx.notify();
+                            })))
+                        .child(Button::new("voice.dismiss.hosted").ghost().rounded_full().compact()
+                            .icon(ShellIcon::X).accessibility_label("Dismiss voice sign-in")
+                            .on_activate(false, cx.listener(|s,_,_,cx| {
+                                s.cancel_voice_login();
+                                s.composer.voice.quick = None;
+                                cx.notify();
+                            })))
+                )).into_any_element();
+        }
         if !q.show_setup.get() {
             let pending = q.clone();
             return div().flex().items_center().justify_end().gap_1()
@@ -240,8 +262,10 @@ impl OrdinaryStartupView {
         if q.headset {
             info.push("Headphones on");
         }
-        if !info.is_empty() {
+        if !info.is_empty() && !self.hosted_voice_selected() {
             info.push("Uses Meta API credits");
+        }
+        if !info.is_empty() {
             panel = panel.child(info.join(" · "));
         }
         if let Some(msg) = self.composer.voice.quick_error {
@@ -446,6 +470,7 @@ impl OrdinaryStartupView {
                     assert!(patch.apply(&input, Some("that"), w, cx));
                     let control = VoiceArc::<LiveVoice>::default();
                     self.composer.voice.live = Some(VoiceDraft {
+                        hosted: false,
                         patch: Some(patch),
                         input: input.clone(),
                         revision,

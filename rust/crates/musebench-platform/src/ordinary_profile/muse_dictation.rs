@@ -130,7 +130,7 @@ impl OrdinaryProfile {
         let live = || voice_foreground(hwnd, cancel);
         let roots = OrdinarySourceRoots::prepare(self.clone())
             .map_err(|_| "Couldn’t open the local profile.")?;
-        let connection = self.voice_secret()?;
+        let connection = self.active_voice_secret()?;
         let mut nonce = [0; 16];
         getrandom::fill(&mut nonce).map_err(|_| "Couldn’t start a recording session.")?;
         let id = format!("voice-{:032x}", u128::from_be_bytes(nonce));
@@ -139,7 +139,7 @@ impl OrdinaryProfile {
             return Err(DISCARD);
         }
         let seconds = ((audio.len().saturating_sub(44) as u64).div_ceil(u64::from(RATE) * 2)).max(1);
-        let reservation = super::voice_budget::Reservation::new(self, super::voice_budget::Kind::Dictation, seconds)?;
+        let reservation = super::voice_budget::Reservation::for_voice(self, &connection, super::voice_budget::Kind::Dictation, seconds)?;
         phase.store(3, Ordering::Release);
         let submitted = api::submit_voice(&roots, self, &connection, &id, &audio, live);
         reservation.settle(seconds)?;

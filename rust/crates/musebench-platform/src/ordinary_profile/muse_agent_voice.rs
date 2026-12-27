@@ -105,8 +105,8 @@ impl OrdinaryProfile {
             .build()
             .map_err(|_| NETWORK)?;
         let limit = cfg.minutes * 60;
-        let voice = Reservation::new(self, Kind::Call, limit)?;
-        let asr = match Reservation::new(self, Kind::Dictation, limit) {
+        let voice = Reservation::for_voice(self, key, Kind::Call, limit)?;
+        let asr = match Reservation::for_voice(self, key, Kind::Dictation, limit) {
             Ok(r) => r,
             Err(e) => {
                 voice.settle(0)?;
@@ -126,10 +126,10 @@ impl OrdinaryProfile {
                     }
                     c.phase("Connecting…");
                     let connect=async {
-                        let mut ws=voice_transport(ENDPOINT).await?;
+                        let mut ws=voice_transport(ENDPOINT, key).await?;
                         let mut settings:Value=serde_json::from_str(&handshake(key)).map_err(|_|NETWORK)?;
                         settings["mode"]=json!("ENDPOINTING");
-                        if !live() || self.voice_secret()?.key!=key.key{return Err(CANCEL);}
+                        if !live() || self.active_voice_secret()?.key!=key.key{return Err(CANCEL);}
                         ws.send(Message::text(settings.to_string())).await.map_err(|_|NETWORK)?;
                         let Some(Ok(Message::Text(raw)))=ws.next().await else{return Err(NETWORK)};
                         let ack:Value=serde_json::from_str(&raw).map_err(|_|NETWORK)?;
@@ -192,8 +192,8 @@ impl OrdinaryProfile {
                     c.replace_live_caption(&answer)?;
                     c.caption("Muse · ",&answer);
                     c.phase("Speaking");
-                    let mut ws=voice_transport(CALL_ENDPOINT).await?;
-                    if !live()||self.voice_secret()?.key!=key.key{return Err(CANCEL);}
+                    let mut ws=voice_transport(CALL_ENDPOINT, key).await?;
+                    if !live()||self.active_voice_secret()?.key!=key.key{return Err(CANCEL);}
                     ws.send(Message::text(hello(key,cfg))).await.map_err(|_|NETWORK)?;
                     let mut requested=false;
                     loop {
@@ -225,7 +225,7 @@ impl OrdinaryProfile {
             while live() && !clock.expired(Instant::now()) {
                 c.seconds.store(started.elapsed().as_secs(),Ordering::Release);
                 if checked.elapsed()>=Duration::from_secs(2){
-                    if self.voice_secret()?.key!=key.key{return Err(CANCEL);}
+                    if self.active_voice_secret()?.key!=key.key{return Err(CANCEL);}
                     checked=Instant::now();
                 }
                 if let Ok(done)=tokio::time::timeout(Duration::from_millis(40),work.as_mut()).await{return done;}

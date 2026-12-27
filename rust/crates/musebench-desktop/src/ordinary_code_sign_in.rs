@@ -129,7 +129,7 @@ impl OrdinaryStartupView {
         };
         let account = &self.settings_routes.account;
         let pending = flow.pending.is_some();
-        let blocked = busy || pane.writing || pending || account.running() || pane.reading;
+        let blocked = busy || pane.writing || pending || account.running() || pane.reading || self.hosted_voice_pending();
         let muted = cx.theme().muted_foreground;
         let title = if flow.connected {
             "You’re signed in"
@@ -273,6 +273,7 @@ impl OrdinaryStartupView {
                 );
             }
             let saved = flow.voice_saved;
+            let hosted = !saved && self.saved.profile.hosted_voice_available() && !flow.key_options;
             let header = div();
             #[cfg(all(test, feature = "standalone", debug_assertions))]
             let header = header.on_children_prepainted(
@@ -447,6 +448,9 @@ impl OrdinaryStartupView {
             if let Some(error) = flow.error {
                 audio = audio.child(div().text_sm().child(error));
             }
+            if hosted {
+                audio = self.hosted_voice_panel(self.saved.profile.hosted_voice_active(), blocked, cx);
+            }
             #[cfg(all(test,feature="standalone",debug_assertions))]
             let audio = audio.on_children_prepainted(crate::ordinary_startup_view::local_cli::private_window::chat_enter::remember_import);
             let button = Button::new("auth.back")
@@ -465,6 +469,7 @@ impl OrdinaryStartupView {
                     let Some(flow) = v.settings_routes.payer.onboarding.take() else {
                         return;
                     };
+                    v.cancel_voice_login();
                     if flow.from_chat {
                         if v.exit_settings(w, cx) && v.section == Section::Code {
                             if let Some(input) = v.composer.focus_input(cx) {

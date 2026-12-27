@@ -307,6 +307,11 @@ impl OrdinaryStartupView {
             other => other,
         }
     }
+    pub(super) fn voice_onboarding_visible(&self) -> bool {
+        self.selected_settings_category() == Some("billing")
+            && self.settings_routes.payer.onboarding.is_some()
+            && !self.settings_routes.payer.private_input_visible()
+    }
     pub(super) fn selected_settings_category(&self) -> Option<&'static str> {
         if self.section != Section::Appearance {
             return None;
@@ -558,6 +563,9 @@ impl OrdinaryStartupView {
                     }),
                 ),
             ));
+        }
+        if self.saved.profile.hosted_voice_active() {
+            panel = panel.child(self.hosted_voice_panel(true, busy, cx));
         }
         panel.child(div().id("ordinary.settings.account.logout").role(Role::Group)
             .aria_label("Sign-out guidance").pt_3().flex().flex_col().gap_2()

@@ -84,7 +84,7 @@ fn live_muse_provider_roundtrip() {
         }
         let result=rt.block_on(async{tokio::time::timeout(Duration::from_secs(22),async{
             let reply=mode=="reply";
-            let mut ws=voice_transport(if reply{CALL_ENDPOINT}else{ENDPOINT}).await?;
+            let mut ws=voice_transport(if reply{CALL_ENDPOINT}else{ENDPOINT}, &secret).await?;
             let mut payload:Value=serde_json::from_str(&handshake(&secret)).unwrap();
             payload["mode"]=json!(mode);
             let cfg=CallSettings{minutes:1,idle:30,voice:"jade",language:"English",output:0};

@@ -3,6 +3,8 @@ use gpui_kit::prelude::FluentBuilder;
 use musebench_platform::ordinary_profile::{SavedSpeechReview, SpeechRecoverySource};
 #[path = "ordinary_startup_microphone.rs"]
 mod microphone;
+#[path = "ordinary_hosted_voice.rs"]
+mod hosted;
 #[cfg(all(test, feature = "standalone"))]
 mod private_check {
     include!("ordinary_voice_private_test.rs");
@@ -17,6 +19,7 @@ include!("ordinary_conversation.rs");
 #[cfg(all(test, feature = "standalone", debug_assertions))]
 include!("ordinary_voice_probe.rs");
 pub(super) struct VoicePane {
+    hosted: hosted::HostedVoice,
     #[cfg(all(test, feature = "standalone", debug_assertions))]
     probe_audio: Option<VoiceArc<[u8]>>,
     quick: Option<std::rc::Rc<VoiceStart>>,
@@ -59,6 +62,7 @@ impl VoicePane {
             }
         });
         Self {
+            hosted: Default::default(),
             #[cfg(all(test, feature = "standalone", debug_assertions))]
             probe_audio: None,
             quick:None,quick_error:None,headset_ok:false,awaiting_headset:None,live: None,call:None,suggestion:None,autocomplete:false,agent_calls:false,
@@ -116,6 +120,7 @@ impl VoicePane {
         self.notice = "Unsaved words from an earlier recording are available for review.".into();
     }
     pub(super) fn reset(&mut self) {
+        self.hosted.finish(None);
         self.quick=None;self.live=None;self.call=None;self.suggestion=None;
         self.generation = std::rc::Rc::new(());
         self.capture.take();
@@ -343,8 +348,13 @@ impl OrdinaryStartupView {
         let muted=cx.theme().muted_foreground;
         let mut panel = div().id("ordinary.settings.voice").role(Role::Group)
             .aria_label("Voice and dictation").flex().flex_col().gap_3()
-            .child(self.preference_status("ordinary.settings.voice.save",busy,cx))
-            .child(self.voice_key_controls(busy,cx));
+            .child(self.preference_status("ordinary.settings.voice.save",busy,cx));
+        let hosted = self.hosted_voice_selected();
+        if self.saved.profile.hosted_voice_available() && self.saved.profile.voice_keywords().is_err() {
+            panel = panel.child(self.hosted_voice_panel(hosted, busy || pane.setup.is_some(), cx));
+        }
+        if !hosted {
+        panel = panel.child(self.voice_key_controls(busy || self.hosted_voice_pending(),cx));
         match self.saved.profile.voice_budget_status() {
             Ok(status) => {
                 let warning = if status.warning { " · Warning: 80% of cap reserved or used" } else { "" };
@@ -365,6 +375,9 @@ impl OrdinaryStartupView {
                     }))));
             }
             Err(error) => panel = panel.child(div().id("voice.budget.error").role(Role::Status).child(error)),
+        }
+        } else if !pane.setup_notice.is_empty() {
+            panel = panel.child(div().text_sm().child(pane.setup_notice.clone()));
         }
         if let Some(review)=self.appearance.review.clone() {
             panel = panel.child(self.call_preferences(busy, cx));

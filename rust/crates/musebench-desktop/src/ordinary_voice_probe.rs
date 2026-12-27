@@ -1,6 +1,40 @@
 // Ignored native integration test. The operator supplies two synthetic WAVs.
 // Only the device layer is replaced. No chat request or live mic is needed.
+thread_local! {
+    static VOICE_ACTIONS: std::cell::Cell<[Option<gpui::Point<gpui::Pixels>>; 2]> =
+        const { std::cell::Cell::new([None; 2]) };
+}
+
+pub(super) fn remember_voice_actions(
+    boxes: Vec<gpui::Bounds<gpui::Pixels>>,
+    _: &mut Window,
+    _: &mut App,
+) {
+    let mut end = boxes.iter().rev().map(|b| b.center());
+    // Waveform (or Send for nonempty text), then the dictation mic.
+    VOICE_ACTIONS.set([end.next(), end.next()]);
+}
+
 impl OrdinaryStartupView {
+    pub(in crate::ordinary_startup_view) fn preview_waveform_pointer(
+        pressed: bool, w: &mut Window, cx: &mut App,
+    ) {
+        use ::gpui::{InputEvent as _, MouseButton, MouseDownEvent, MouseMoveEvent};
+        let position = VOICE_ACTIONS.get()[0].expect("visible waveform");
+        w.defer(cx, move |w, cx| {
+            if pressed {
+                w.dispatch_event(MouseDownEvent {
+                    position, button: MouseButton::Left, modifiers: Default::default(),
+                    click_count: 1, first_mouse: false,
+                }.to_platform_input(), cx);
+            } else {
+                w.dispatch_event(MouseMoveEvent {
+                    position, pressed_button: None, modifiers: Default::default(),
+                }.to_platform_input(), cx);
+            }
+        });
+    }
+
     pub(in crate::ordinary_startup_view) async fn exercise_voice_composer(
         this: &gpui_kit::WeakEntity<Self>,
         cx: &mut gpui_kit::AsyncWindowContext,
@@ -51,26 +85,61 @@ impl OrdinaryStartupView {
             let jpg = crate::capture_windows::capture_client_jpeg(hwnd).unwrap();
             fs::write(name, jpg).unwrap();
         };
-        this.update_in(cx, |v, w, cx| {
-            assert!(v.live_voice_shortcut(w, cx), "microphone did not open");
-            let q = v
-                .composer
-                .voice
-                .quick
-                .as_ref()
-                .expect("inline setup")
-                .clone();
-            assert!(q.key && q.cap && q.call.is_none());
+        let configured = env::var("MB_TEST_PRECONFIGURED").as_deref() == Ok("1");
+        let press = async |index: usize, cx: &mut gpui_kit::AsyncWindowContext| {
+            cx.background_executor()
+                .timer(Duration::from_millis(550))
+                .await;
+            this.update_in(cx, |_, w, cx| {
+                crate::ordinary_startup_view::local_cli::private_window::chat_enter::click(
+                    VOICE_ACTIONS.get()[index],
+                    w,
+                    cx,
+                )
+                .unwrap();
+            })
+            .unwrap();
+            cx.background_executor()
+                .timer(Duration::from_millis(100))
+                .await;
+            this.update_in(cx, |v, _, _| {
+                assert!(v.composer.voice.quick.is_none());
+                assert!(!matches!(v.section, Section::Appearance | Section::Profile));
+            })
+            .unwrap();
+        };
+        if configured {
             let path = PathBuf::from(env::var_os("MB_TEST_KEY_FILE").unwrap());
-            assert!(
-                q.suggested.as_deref() == Some(path.as_path()),
-                "expected Downloads key file"
-            );
             let text = read_voice_key_file(&path).expect("read test key");
-            v.complete_voice_start(&q, Some(text.as_str()), w, cx);
-            assert!(v.composer.voice.live.is_some(), "dictation did not start");
-        })
-        .unwrap();
+            profile
+                .save_voice_key(text.trim_start_matches('\u{feff}').trim(), "")
+                .unwrap();
+            profile.set_voice_budget_cap(1).unwrap();
+            press(1, cx).await;
+            this.update_in(cx, |v, _, _| assert!(v.composer.voice.live.is_some()))
+                .unwrap();
+        } else {
+            this.update_in(cx, |v, w, cx| {
+                assert!(v.live_voice_shortcut(w, cx), "microphone did not open");
+                let q = v
+                    .composer
+                    .voice
+                    .quick
+                    .as_ref()
+                    .expect("inline setup")
+                    .clone();
+                assert!(q.key && q.cap && q.call.is_none());
+                let path = PathBuf::from(env::var_os("MB_TEST_KEY_FILE").unwrap());
+                assert!(
+                    q.suggested.as_deref() == Some(path.as_path()),
+                    "expected Downloads key file"
+                );
+                let text = read_voice_key_file(&path).expect("read test key");
+                v.complete_voice_start(&q, Some(text.as_str()), w, cx);
+                assert!(v.composer.voice.live.is_some(), "dictation did not start");
+            })
+            .unwrap();
+        }
         let started = Instant::now();
         let mut previews = 0;
         let mut previous = String::new();
@@ -144,7 +213,16 @@ impl OrdinaryStartupView {
             assert!(input.read(cx).value().as_ref() == draft);
             input.update(cx, |i, cx| i.set_value("", w, cx));
             v.composer.voice.probe_audio = Some(conversation);
-            v.begin_voice_call(&input, false, w, cx);
+            if !configured {
+                v.begin_voice_call(&input, false, w, cx);
+            }
+            cx.notify();
+        })
+        .unwrap();
+        if configured {
+            press(0, cx).await;
+        }
+        this.update_in(cx, |v, _, _| {
             let call = v
                 .composer
                 .voice
@@ -227,6 +305,7 @@ impl OrdinaryStartupView {
         drop(cleanup);
         assert!(profile.voice_keywords().is_err());
         fs::write("voice-verified.json", serde_json::to_vec(&serde_json::json!({
+            "oneClick": configured,
             "previews": previews, "singleUnsentDraft": true, "spokenAnswer": true, "keyRemoved": true,
             "replyCaption": reply_visible, "finishMic": finished_by_mic, "stopMic": stopped_by_mic
         })).unwrap()).unwrap();

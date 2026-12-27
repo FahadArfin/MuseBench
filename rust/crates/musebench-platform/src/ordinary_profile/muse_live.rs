@@ -39,7 +39,11 @@ fn voice_socket_config(endpoint: &str) -> WebSocketConfig {
         .max_frame_size(Some(limit))
 }
 const MODEL: &str = "muse-voice-transcribe-1.0";
+mod hosted { include!("muse_hosted.rs"); }
+pub use hosted::HostedVoiceLogin;
+
 pub(super) struct VoiceSecret {
+    pub(super) hosted: bool,
     pub(super) key: Zeroizing<String>,
     keywords: Vec<String>,
 }
@@ -61,7 +65,7 @@ fn terms(raw: &str) -> Result<Vec<String>> {
     Ok(words)
 }
 fn valid(key: &str) -> bool {
-    (10..=2048).contains(&key.len()) && key.bytes().all(|c| c.is_ascii_graphic())
+    !key.starts_with("mbv_") && (10..=2048).contains(&key.len()) && key.bytes().all(|c| c.is_ascii_graphic())
 }
 impl OrdinaryProfile {
     fn voice_slot(&self) -> Result<Vec<u16>> {
@@ -76,12 +80,18 @@ impl OrdinaryProfile {
         Ok(self.voice_secret()?.keywords.join(", "))
     }
     pub(super) fn voice_secret(&self) -> Result<VoiceSecret> {
-        let name = self.voice_slot()?;
+        let bytes = Self::read_credential(&self.voice_slot()?)?;
+        Self::parse_voice_key(&bytes)
+    }
+    fn read_credential(name: &[u16]) -> Result<Zeroizing<Vec<u8>>> {
         let mut raw = std::ptr::null_mut();
         // CredRead owns this allocation until CredFree. Copy only the bounded
         // blob and erase the temporary OS copy before returning.
         let bytes = unsafe {
-            CredReadW(PCWSTR(name.as_ptr()), CRED_TYPE_GENERIC, None, &mut raw).map_err(|_| KEY)?;
+            CredReadW(PCWSTR(name.as_ptr()), CRED_TYPE_GENERIC, None, &mut raw).map_err(|e| {
+                use windows::{core::HRESULT, Win32::Foundation::ERROR_NOT_FOUND};
+                if e.code() == HRESULT::from_win32(ERROR_NOT_FOUND.0) { KEY } else { STORE }
+            })?;
             let c = &*raw;
             let len = c.CredentialBlobSize as usize;
             let data = if (1..=2560).contains(&len) && !c.CredentialBlob.is_null() {
@@ -93,9 +103,12 @@ impl OrdinaryProfile {
                 None
             };
             CredFree(raw.cast());
-            data.ok_or(KEY)?
+            data.ok_or(STORE)?
         };
-        let (key, hints) = std::str::from_utf8(&bytes)
+        Ok(bytes)
+    }
+    fn parse_voice_key(bytes: &[u8]) -> Result<VoiceSecret> {
+        let (key, hints) = std::str::from_utf8(bytes)
             .map_err(|_| KEY)?
             .split_once('\n')
             .ok_or(KEY)?;
@@ -103,6 +116,7 @@ impl OrdinaryProfile {
             return Err(KEY);
         }
         Ok(VoiceSecret {
+            hosted: false,
             key: Zeroizing::new(key.to_owned()),
             keywords: terms(hints)?,
         })
@@ -121,7 +135,9 @@ impl OrdinaryProfile {
         if bytes.len() > 2560 {
             return Err("Shorten your vocabulary list.");
         }
-        let mut name = self.voice_slot()?;
+        Self::write_credential(self.voice_slot()?, &mut bytes)
+    }
+    fn write_credential(mut name: Vec<u16>, bytes: &mut [u8]) -> Result<()> {
         let mut user = "Muse Voice\0".encode_utf16().collect::<Vec<_>>();
         let c = CREDENTIALW {
             Type: CRED_TYPE_GENERIC,
@@ -379,7 +395,9 @@ fn handshake(secret: &VoiceSecret) -> String {
     if !secret.keywords.is_empty() {
         hello["keywords"] = json!(secret.keywords);
     }
-    hello["authorization"] = json!({"accessToken":format!("Bearer {}",secret.key.as_str())});
+    if !secret.hosted {
+        hello["authorization"] = json!({"accessToken":format!("Bearer {}",secret.key.as_str())});
+    }
     hello.to_string()
 }
 
@@ -397,7 +415,7 @@ impl OrdinaryProfile {
         if !active() {
             return Err(CANCEL);
         }
-        let secret = self.voice_secret()?;
+        let secret = self.active_voice_secret()?;
         if tokio::runtime::Handle::try_current().is_ok() {
             return Err(NETWORK);
         }
@@ -405,7 +423,7 @@ impl OrdinaryProfile {
             .enable_all()
             .build()
             .map_err(|_| NETWORK)?;
-        let reservation = super::voice_budget::Reservation::new(self, super::voice_budget::Kind::Dictation, 601)?;
+        let reservation = super::voice_budget::Reservation::for_voice(self, &secret, super::voice_budget::Kind::Dictation, 601)?;
         let mut submitted_bytes = 0u64;
         let mut clip = Zeroizing::new(Vec::new());
         let result = rt.block_on(async {
@@ -428,9 +446,9 @@ impl OrdinaryProfile {
         // One contiguous clip avoids split words at chunk boundaries. Replace
         // the preview, never append a second copy of the same utterance.
         if !active() {return Err(CANCEL);}
-        if clip.is_empty() || !control.finish.load(Ordering::Acquire) || self.voice_secret()?.key!=secret.key {return result;}
+        if clip.is_empty() || !control.finish.load(Ordering::Acquire) || self.active_voice_secret()?.key!=secret.key {return result;}
         let roots=super::OrdinarySourceRoots::prepare(self.clone()).map_err(|_| STORE)?;
-        let Ok(batch)=super::voice_budget::Reservation::new(self,super::voice_budget::Kind::Dictation,seconds) else {return result};
+        let Ok(batch)=super::voice_budget::Reservation::for_voice(self,&secret,super::voice_budget::Kind::Dictation,seconds) else {return result};
         let mut nonce=[0u8;16];
         getrandom::fill(&mut nonce).map_err(|_| STORE)?;
         let wav=super::muse_dictation::pcm_wav(&clip,24_000);
@@ -458,10 +476,10 @@ impl OrdinaryProfile {
     ) -> Result<String> {
         use tokio::time::timeout;
         let mut socket = timeout(Duration::from_secs(12), async {
-            let mut ws=voice_transport(ENDPOINT).await?;
+            let mut ws=voice_transport(ENDPOINT, secret).await?;
             if !active()
                 || control.finish.load(Ordering::Acquire)
-                || self.voice_secret()?.key != secret.key
+                || self.active_voice_secret()?.key != secret.key
             {
                 return Err(CANCEL);
             }
@@ -488,7 +506,7 @@ impl OrdinaryProfile {
                 return Err(CANCEL);
             }
             if last_check.elapsed() > Duration::from_secs(2) {
-                if self.voice_secret()?.key != secret.key {
+                if self.active_voice_secret()?.key != secret.key {
                     return Err(CANCEL);
                 }
                 last_check = Instant::now();
@@ -623,6 +641,7 @@ mod tests {
     #[test]
     fn live_uses_explicit_voice_secret_and_bounded_vocabulary() {
         let secret = VoiceSecret {
+            hosted: false,
             key: Zeroizing::new("fixture-voice-only".into()),
             keywords: terms("Muse, GPUI, Muse\nRust").unwrap(),
         };
@@ -647,32 +666,41 @@ mod tests {
     }
 }
 
-async fn voice_transport(endpoint:&str)->Result<tokio_tungstenite::WebSocketStream<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>>{
+async fn voice_transport(
+    endpoint: &str,
+    secret: &VoiceSecret,
+) -> Result<tokio_tungstenite::WebSocketStream<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>> {
     use musebench_public_web::{discovery_destination, discovery_tls};
-            let host = "api.meta.ai";
-            let url = url::Url::parse("https://api.meta.ai/").map_err(|_| NETWORK)?;
-            let addr = std::net::SocketAddr::new(
-                discovery_destination(&url).await.map_err(|_| NETWORK)?,
-                443,
-            );
-            let tcp = tokio::net::TcpStream::connect(addr)
-                .await
-                .map_err(|_| NETWORK)?;
-            if tcp.peer_addr().ok() != Some(addr) {
-                return Err(NETWORK);
-            }
-            let tls = tokio_rustls::TlsConnector::from(discovery_tls().map_err(|_| NETWORK)?)
-                .connect(
-                    rustls::pki_types::ServerName::try_from(host).map_err(|_| NETWORK)?,
-                    tcp,
-                )
-                .await
-                .map_err(|_| NETWORK)?;
-            let config = voice_socket_config(endpoint);
-            let (ws, _) =
-                tokio_tungstenite::client_async_with_config(endpoint, tls, Some(config))
-                    .await
-                    .map_err(|_| NETWORK)?;
+    use tokio_tungstenite::tungstenite::Error;
+    let host = secret.voice_host()?;
+    let request = hosted::socket_request(host, endpoint, secret)?;
+    let url = url::Url::parse(&format!("https://{host}/")).map_err(|_| NETWORK)?;
+    let addr = std::net::SocketAddr::new(
+        discovery_destination(&url).await.map_err(|_| NETWORK)?,
+        443,
+    );
+    let tcp = tokio::net::TcpStream::connect(addr).await.map_err(|_| NETWORK)?;
+    if tcp.peer_addr().ok() != Some(addr) {
+        return Err(NETWORK);
+    }
+    let tls = tokio_rustls::TlsConnector::from(discovery_tls().map_err(|_| NETWORK)?)
+        .connect(
+            rustls::pki_types::ServerName::try_from(host).map_err(|_| NETWORK)?,
+            tcp,
+        )
+        .await
+        .map_err(|_| NETWORK)?;
+    let config = voice_socket_config(endpoint);
+    let (ws, _) = tokio_tungstenite::client_async_with_config(request, tls, Some(config))
+        .await
+        .map_err(|err| match err {
+            Error::Http(reply) if secret.hosted => match reply.status().as_u16() {
+                401 | 403 => "Voice session rejected. Disconnect and sign in to Voice again.",
+                429 => "Voice limit reached. Please try again later.",
+                _ => NETWORK,
+            },
+            _ => NETWORK,
+        })?;
     Ok(ws)
 }
 mod conversation { include!("muse_conversation.rs"); }

@@ -200,10 +200,14 @@ pub struct CallSettings {
     pub output: u32,
 }
 fn hello(secret: &VoiceSecret, cfg: CallSettings) -> String {
-    json!({"model":"muse-realtime-voice-1.0","authorization":{"access_token":secret.key.as_str()},"session":{
+    let mut msg = json!({"model":"muse-realtime-voice-1.0","session":{
     "instructions":format!("Speak in {}. Keep replies brief. This call is conversational only. You cannot access the project, approve or perform actions.",cfg.language),
     "audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"turn_detection":{"create_response":true,"vad_settings":{"type":"native_vad","endpointing_delay_ms":600}}},
-    "output":{"voice":cfg.voice,"format":{"type":"audio/pcm","rate":24000}}}}}).to_string()
+    "output":{"voice":cfg.voice,"format":{"type":"audio/pcm","rate":24000}}}}});
+    if !secret.hosted {
+        msg["authorization"] = json!({"access_token":secret.key.as_str()});
+    }
+    msg.to_string()
 }
 // Do not deserialize or retain a second copy of microphone data. Only
 // playback deltas are allowed to expand the normal JSON decoding budget.
@@ -312,7 +316,7 @@ impl OrdinaryProfile {
         let _reservation = AUDIO
             .try_lock()
             .map_err(|_| "Finish your other call first.")?;
-        let secret = self.voice_secret()?;
+        let secret = self.active_voice_secret()?;
         let mut output = open_speaker(cfg.output)?;
         if c.agent.load(Ordering::Acquire){
             return c.end_session(self.agent_voice(cfg, c, &secret, &mut output, &active, open_mic));
@@ -321,13 +325,13 @@ impl OrdinaryProfile {
             .enable_all()
             .build()
             .map_err(|_| NETWORK)?;
-        let reservation = super::super::voice_budget::Reservation::new(self, super::super::voice_budget::Kind::Call, cfg.minutes * 60)?;
+        let reservation = super::super::voice_budget::Reservation::for_voice(self, &secret, super::super::voice_budget::Kind::Call, cfg.minutes * 60)?;
         let connected = std::cell::Cell::new(None::<Instant>);
         let result = rt.block_on(async{
         let started=Instant::now();
         let connect=async{
-            let mut ws=voice_transport(CALL_ENDPOINT).await?;
-            if !active()||self.voice_secret()?.key!=secret.key{return Err(CANCEL);}
+            let mut ws=voice_transport(CALL_ENDPOINT, &secret).await?;
+            if !active()||self.active_voice_secret()?.key!=secret.key{return Err(CANCEL);}
             ws.send(Message::text(hello(&secret,cfg))).await.map_err(|_|NETWORK)?;
             let mut ready=false;
             let mut mic=None;
@@ -415,7 +419,7 @@ impl OrdinaryProfile {
         let mut checked=Instant::now();
         while active() && started.elapsed()<Duration::from_secs(cfg.minutes*60){
             if checked.elapsed()>=Duration::from_secs(2) {
-                if self.voice_secret()?.key!=secret.key {return Err(CANCEL);}
+                if self.active_voice_secret()?.key!=secret.key {return Err(CANCEL);}
                 checked=Instant::now();
             }
             c.seconds.store(connected.get().map_or(0, |t| t.elapsed().as_secs()),Ordering::Release);
@@ -447,6 +451,7 @@ fn call_caps_silence_and_secret_isolation() {
     assert!(expired(60, 0, cfg) && expired(40, 30, cfg) && !expired(59, 29, cfg));
     let value: Value = serde_json::from_str(&hello(
         &VoiceSecret {
+            hosted: false,
             key: Zeroizing::new("fixture".into()),
             keywords: vec![],
         },
@@ -454,6 +459,11 @@ fn call_caps_silence_and_secret_isolation() {
     ))
     .unwrap();
     assert_eq!(value["session"]["audio"]["output"]["voice"], "jade");
+    assert_eq!(value["authorization"]["access_token"], "fixture");
+    let hosted = hello(&VoiceSecret {
+        hosted: true, key: Zeroizing::new("test-token".into()), keywords: vec![],
+    }, cfg);
+    assert!(!hosted.contains("authorization") && !hosted.contains("test-token"));
     assert!(value["session"].get("delegation").is_none());
     let c = RealtimeCall::default();
     c.caption("You", "private");

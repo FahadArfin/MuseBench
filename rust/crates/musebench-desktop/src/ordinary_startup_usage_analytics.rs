@@ -240,6 +240,9 @@ impl OrdinaryStartupView {
         match state.tab {
             BillingTab::Overview => {
                 panel = panel.child(self.payer_panel(busy, cx)).child(self.billing_account_panel(busy || self.settings_routes.payer.writing, cx));
+                if self.hosted_voice_selected() {
+                    panel = panel.child(div().mt_3().child("Hosted voice · Separate from Muse Code"));
+                } else {
                 panel = panel.child(div().mt_3().font_weight(FontWeight::SEMIBOLD).child("Voice API · Profile estimate"));
                 panel = match self.saved.profile.voice_budget_status() {
                     Ok(voice) => panel.child(format!("${:.4} estimated or reserved of ${} cap · Calls {}s · Dictation {}s{}",
@@ -248,6 +251,7 @@ impl OrdinaryStartupView {
                         .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Lifetime local estimate, including active or interrupted reservations. Rates version 2026-12. Separate from subscription usage and provider charges.")),
                     Err(error) => panel.child(error),
                 };
+                }
                 #[cfg(feature = "standalone")]
                 {
                     use crate::webview::billing::Destination;

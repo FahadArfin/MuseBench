@@ -722,7 +722,7 @@ impl OrdinaryStartupView {
         row
     }
 
-    fn composer_access_current(&self) -> bool {
+    pub(super) fn composer_access_current(&self) -> bool {
         let cli = &self.local_cli;
         cli.composer_access.as_ref().is_some_and(|(owner, check)| {
             !cli.expanded && !cli.live.connected() && self.cli_target().as_ref() == Some(owner)

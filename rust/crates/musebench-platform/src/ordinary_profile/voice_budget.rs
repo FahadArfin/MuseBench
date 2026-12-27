@@ -102,6 +102,14 @@ impl OrdinaryProfile {
 pub(super) enum Kind { Call, Dictation }
 pub(super) struct Reservation<'a> { profile: &'a OrdinaryProfile, units: u64, kind: Kind }
 impl<'a> Reservation<'a> {
+    // Hosted sessions reserve quota at the service. Bind this decision to
+    // the same credential used for transport, never to changing UI state.
+    pub(super) fn for_voice(profile: &'a OrdinaryProfile, secret: &super::muse_live::VoiceSecret, kind: Kind, seconds: u64) -> Result<Self, &'static str> {
+        if secret.hosted {
+            return Ok(Self { profile, units: 0, kind });
+        }
+        Self::new(profile, kind, seconds)
+    }
     pub(super) fn new(profile: &'a OrdinaryProfile, kind: Kind, seconds: u64) -> Result<Self, &'static str> {
         let rate = match kind { Kind::Call => CALL_SECOND, Kind::Dictation => DICTATION_SECOND };
         let units = seconds.checked_mul(rate).ok_or(UNAVAILABLE)?;
@@ -109,6 +117,7 @@ impl<'a> Reservation<'a> {
         Ok(Self { profile, units, kind })
     }
     pub(super) fn settle(self, seconds: u64) -> Result<(), &'static str> {
+        if self.units == 0 { return Ok(()); }
         let rate = match self.kind { Kind::Call => CALL_SECOND, Kind::Dictation => DICTATION_SECOND };
         let used = seconds.checked_mul(rate).filter(|v| *v <= self.units).ok_or(UNAVAILABLE)?;
         transaction(self.profile, true, |l| {

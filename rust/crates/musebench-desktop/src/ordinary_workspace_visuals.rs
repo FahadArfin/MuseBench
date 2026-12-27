@@ -337,6 +337,18 @@ fn render_workspace(live_voice: bool) {
                             this.update_in(cx, |_, w, _| w.remove_window()).unwrap();
                             return;
                         }
+                        if seeded && std::env::var_os("MUSEBENCH_VISUAL_WAVEFORM").is_some() {
+                            wait_when(&this, cx, Stage::SeededChat).await;
+                            this.update_in(cx, |v,w,cx| v.fixture_voice_setup(0,w,cx)).unwrap();
+                            capture_when(&this,cx,"idle.jpg",Stage::SeededChat).await;
+                            for (pressed, name) in [(false,"hover.jpg"), (true,"pressed.jpg")] {
+                                this.update_in(cx, |_,w,cx| OrdinaryStartupView::preview_waveform_pointer(pressed,w,cx)).unwrap();
+                                capture_when(&this,cx,name,Stage::SeededChat).await;
+                            }
+                            // Close before mouse-up so this visual check cannot start a call.
+                            this.update_in(cx, |_,w,_| w.remove_window()).unwrap();
+                            return;
+                        }
                         if diff {
                             diff_proof::exercise(&this, cx).await;
                             this.update_in(cx, |_, w, _| w.remove_window()).unwrap();
@@ -723,6 +735,12 @@ fn render_workspace(live_voice: bool) {
     if live_voice {
         assert!(profile.voice_keywords().is_err());
         assert!(cwd.join("voice-verified.json").is_file());
+        return;
+    }
+    if seeded && std::env::var_os("MUSEBENCH_VISUAL_WAVEFORM").is_some() {
+        for name in ["idle.jpg","hover.jpg","pressed.jpg"] {
+            assert!(cwd.join(name).metadata().unwrap().len()>10000);
+        }
         return;
     }
     if diff {

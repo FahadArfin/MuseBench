@@ -1562,7 +1562,7 @@ impl OrdinaryStartupView {
                 let ready = self.composer.preview_ready(&self.selected);
                 let keep_layout = self.composer.saving_control_for(&self.selected);
                 let start = !reviewing && empty_chat && (ready || keep_layout) && !self.chat_tools_expanded && !self.chat_find_open()
-                    && !self.local_cli.connected_muse() && !self.local_cli.preview_blocked()
+                    && !self.local_cli.connected_muse() && (!self.local_cli.preview_blocked() || self.composer_access_current())
                     && !self.composer.speech_recording() && !self.composer.reviewing_close()
                     && window.viewport_size().height >= px(520.);
                 if ready && !busy && self.focus_new_chat.take().is_some_and(|owner| self.selected.as_ref() == Some(&owner))
@@ -1592,8 +1592,11 @@ impl OrdinaryStartupView {
                 }
                 let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if reviewing || self.appearance.wide(){1080.}else{800.}))
                     .flex().flex_col().child(if reviewing { self.quick_review_panel(cx).into_any_element() } else { history.into_any_element() }).children(self.chat_dispatch(window, cx)).children((!live_rows && !self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.inline_send_feedback(cx))
-                    .children(self.composer_access_card(window,cx))
-                    .child(self.render_composer(busy,window,cx))
+                    .child(div().relative().flex().flex_col().flex_shrink_0().w_full()
+                        .child(self.render_composer(busy,window,cx))
+                        .children(self.composer_access_card(window,cx).map(|card|
+                            div().absolute().bottom(relative(1.)).left_0().right_0()
+                                .occlude().child(card.shadow_lg()))))
                     .children(start.then(||div().flex_1().min_h_0()
                         .children(self.chat_starters(busy,workspace_width,window,cx))));
                 let docked_summary=compact && self.summary_visible() && workspace_width>=px(912.);

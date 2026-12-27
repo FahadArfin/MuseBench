@@ -351,6 +351,7 @@ mod prompt_window_tests {
                 i.set_selected_range(long.len()..long.len(), cx);
             });
             let mut draft = super::VoiceDraft {
+                hosted:false,
                 input: input.clone(), revision:0, owner: None,
                 patch:Some(DictatedRange {
                     original: long.clone(), expected:long.clone(),

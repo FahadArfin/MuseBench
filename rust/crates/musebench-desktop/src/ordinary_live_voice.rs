@@ -72,6 +72,7 @@ impl DictatedRange {
     }
 }
 struct VoiceDraft {
+    hosted: bool,
     patch:Option<DictatedRange>,
     input: Entity<TextareaState>,
     owner: Option<Selection>,
@@ -310,6 +311,8 @@ impl OrdinaryStartupView {
             }
         } else if self.composer.voice.quick.take().is_none() {
             return false;
+        } else {
+            self.cancel_voice_login();
         }
         cx.notify();
         true
@@ -318,6 +321,9 @@ impl OrdinaryStartupView {
     // affects rendering. Activation still requires a fresh voice_target.
     fn show_voice_control(&self, input: &Entity<TextareaState>, locked: bool) -> bool {
         self.voice_target().is_some_and(|(target, _)| target == *input)
+            || (locked && self.changing_chat_controls() && self.composer.input == *input
+                && !self.composer.voice.open && !self.session_browser_open()
+                && !self.composer.files.reviewing_paste())
             || (locked && self.loading && self.summary_diff_visible()
                 && self.composer.bound == self.selected && self.composer.input == *input
                 && !self.composer.voice.open && !self.session_browser_open()
@@ -350,6 +356,7 @@ impl OrdinaryStartupView {
             self.composer.voice.setup_notice.clear();
         }
         if self.composer.voice.quick.as_ref().is_some_and(|q| q.owner!=self.selected || (!self.appearance.writing && !self.voice_start_current(q))) {
+            self.cancel_voice_login();
             self.composer.voice.quick=None;
         }
         if self.composer.voice.call.as_ref().is_some_and(|v|v.owner!=self.selected || self.room_visible() || !self.call_target_valid(v)){
@@ -393,6 +400,7 @@ impl OrdinaryStartupView {
         let hwnd = native.hwnd.get();
         let token = VoiceArc::<LiveVoice>::default();
         self.composer.voice.live = Some(VoiceDraft {
+            hosted:self.hosted_voice_selected(),
             patch,input,
             revision,
             owner: self.selected.clone(),
@@ -501,7 +509,7 @@ impl OrdinaryStartupView {
                 .ghost().rounded_full().w(px(36.)).h(px(36.)).p_0()
                 .icon(ShellIcon::Mic)
                 .accessibility_label("Dictate with Muse Voice")
-                .tooltip("Dictate · Alt+V · Live preview + recording use API credits")
+                .tooltip(if self.saved.profile.hosted_voice_available() { "Dictate · Alt+V" } else { "Dictate · Alt+V · Live preview + recording use API credits" })
                 .on_activate(
                     locked,
                     cx.listener(move |s, _, w, cx| {
@@ -542,7 +550,7 @@ impl OrdinaryStartupView {
                 .label(format!("{}:{:02}", secs/60, secs%60))
                 .icon(if finished { ShellIcon::Check } else if paused { ShellIcon::Play } else { ShellIcon::Pause })
                 .accessibility_label(label)
-                .tooltip(format!("{label} · Preview and recording ≈ ${estimate:.4}"))
+                .tooltip(if v.hosted { format!("{label} · Hosted voice") } else { format!("{label} · Preview and recording ≈ ${estimate:.4}") })
                 .selected(paused)
                 .on_activate(finished || (!frame.listening && !paused), cx.listener(move |_, _, _, cx| {
                     pause.paused.store(!paused, Order::Release);
@@ -695,6 +703,7 @@ impl OrdinaryStartupView {
             Some(Ok(text)) => text.clone(),
             Some(Err(e)) => e.to_string(),
             None if v.patch.is_some() => String::new(),
+            None if frame.words.is_empty() && v.hosted => "Hosted voice · Audio streams to Meta".into(),
             None if frame.words.is_empty() => "Audio streams to Meta · Voice API credits".into(),
             None => match frame.words.char_indices().rev().nth(179) {
                 Some((start, _)) if start > 0 => format!("…{}", &frame.words[start..]),
@@ -708,7 +717,7 @@ impl OrdinaryStartupView {
                 .flex_col()
                 .py_1().px_1().gap_1()
                 .child(row)
-                .when(frame.frames>0,|g|g.child(div().text_sm().text_color(cx.theme().muted_foreground)
+                .when(frame.frames>0 && !v.hosted,|g|g.child(div().text_sm().text_color(cx.theme().muted_foreground)
                     .child(format!("Preview + recording · ≈ ${:.4}",frame.frames as f64*0.08*0.36/3600.))))
                 .when(!words.is_empty(),|g|g.child(
                     div()

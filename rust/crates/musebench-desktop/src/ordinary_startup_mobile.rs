@@ -89,6 +89,7 @@ impl OrdinaryStartupView {
             || self.customize.pending
             || self.navigation.writing
             || self.settings_routes.private_input_visible()
+            || self.hosted_voice_pending()
             || self.chat_library.deleting()
         {
             receipt.failed("Finish the current desktop operation first.");

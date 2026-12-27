@@ -162,7 +162,7 @@ pub struct ImportedPageSource {
 }
 
 #[cfg(windows)]
-pub use native::muse_live::{LiveVoice,VoiceFrame,CallSettings,RealtimeCall,headset_outputs,headset_test};
+pub use native::muse_live::{HostedVoiceLogin,LiveVoice,VoiceFrame,CallSettings,RealtimeCall,headset_outputs,headset_test};
 #[cfg(windows)]
 pub use native::voice_budget::VoiceBudgetStatus;
 #[cfg(windows)]

@@ -125,18 +125,27 @@ impl OrdinaryStartupView {
         }
         let target = input.clone();
         let linked=self.agent_call_target().is_some();
+        // Keep the inverse surface behind the waveform throughout pointer interaction.
+        let surface = cx.theme().foreground;
+        let ink = cx.theme().background;
+        let voice_style = gpui_kit::component::button::ButtonCustomVariant::new(cx)
+            .color(surface)
+            .foreground(ink)
+            .hover(surface.opacity(0.92))
+            .active(surface.opacity(0.82));
         Some(
             Button::new("voice.conversation")
-                .ghost()
+                .custom(voice_style)
+                // GPUI blends custom fills toward transparent in the idle state.
+                .bg(surface)
                 .w(px(36.)).h(px(36.)).p_0().rounded_full()
-                .bg(cx.theme().foreground)
                 .accessibility_label("Start voice chat")
                 .child(div().flex().items_center().gap(px(2.)).children(
                     [6., 13., 18., 10., 6.].into_iter().map(|height|
-                        div().w(px(2.)).h(px(height)).rounded_full().bg(cx.theme().background)
+                        div().w(px(2.)).h(px(height)).rounded_full().bg(ink)
                     )
                 ))
-                .tooltip(if linked {"Talk to this agent · Sends spoken turns and reads replies"} else {"Start Muse Voice · Voice API, 2¢/min"})
+                .tooltip(if linked {"Talk to this agent · Sends spoken turns and reads replies"} else if self.saved.profile.hosted_voice_available() {"Start Muse Voice"} else {"Start Muse Voice · Voice API, 2¢/min"})
                 .on_activate(
                     locked,
                     cx.listener(move |s, _, w, cx| {
@@ -163,7 +172,7 @@ impl OrdinaryStartupView {
         prefs.headphones |= s.composer.voice.headset_ok;
         let outputs = headset_outputs();
         let config = call_config(&prefs, &outputs);
-        let issue = match s.saved.profile.voice_budget_status() {
+        let issue = match s.saved.profile.effective_voice_budget_status() {
                 Err(e) => Some(e),
                 Ok(b) => call_setup_issue(&prefs, config.as_ref(), b.committed_dollars + if linked { config.as_ref().map_or(0., |v|v.minutes as f64 * 0.003) }else{0.}, b.cap_dollars),
             };
@@ -314,9 +323,10 @@ impl OrdinaryStartupView {
         let cfg = call_config(p, &devices);
         let locked = busy || self.appearance.writing || self.composer.voice.call.is_some();
         let muted = cx.theme().muted_foreground;
+        let hosted = self.hosted_voice_selected();
         let mut group = div().flex().flex_col().gap_2().py_3().border_t_1().border_color(cx.theme().border)
             .child(div().font_weight(FontWeight::SEMIBOLD).child("Voice calls"))
-            .child(div().text_sm().text_color(muted).child("The waveform starts a paid call. Use headphones to prevent echo. Switching apps ends the call."));
+            .child(div().text_sm().text_color(muted).child(if hosted {"Use headphones to prevent echo. Switching apps ends the call."} else {"The waveform starts a paid call. Use headphones to prevent echo. Switching apps ends the call."}));
         #[cfg(feature="standalone")]
         {
             let linked=self.composer.voice.agent_calls;
@@ -331,7 +341,7 @@ impl OrdinaryStartupView {
         for (i, (name, value)) in [
             ("Voice", if p.rain { "Rain" } else { "Jade" }.to_owned()),
             ("Language", LANGUAGES.get(p.language).unwrap_or(&"English").to_string()),
-            ("Call limit", format!("{minutes} min · ≈ {:.1}¢", minutes as f64 * if self.composer.voice.agent_calls {2.3} else {2.})),
+            ("Call limit", if hosted { format!("{minutes} min") } else { format!("{minutes} min · ≈ {:.1}¢", minutes as f64 * if self.composer.voice.agent_calls {2.3} else {2.}) }),
             ("End after silence", format!("{}s", IDLE.get(p.idle).unwrap_or(&60))),
             ("Output", if p.output.is_empty() { "Windows default".to_owned() } else { p.output.clone() }),
             ("Use headphones", if p.headphones { "Confirmed" } else { "Confirm" }.to_owned()),

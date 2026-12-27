@@ -66,6 +66,8 @@ pub(super) struct Composer {
     owner: Option<OrdinarySavedComposer>,
     // Presentation only while verification exclusively holds the draft.
     review_control_labels: Option<(String, String)>,
+    // Presentation only. The worker keeps exclusive ownership of the saved draft.
+    control_view: Option<musebench_platform::ordinary_profile::ColdDraft>,
     input: Entity<TextareaState>,
     _change: Subscription,
     keys: InputKeys,
@@ -154,6 +156,7 @@ impl Composer {
             first_send: None,
             owner: None,
             review_control_labels: None,
+            control_view: None,
             input,
             _change: change,
             keys,
@@ -249,6 +252,7 @@ impl Composer {
         self.voice.reset();
         self.owner = None;
         self.review_control_labels = None;
+        self.control_view = None;
         self.bound = None;
     }
 }
@@ -311,7 +315,7 @@ impl OrdinaryStartupView {
         if width<px(560.) || w.viewport_size().height<px(600.) || self.composer.tools_open
             || !self.composer.input.read(cx).value().is_empty() || self.voice_in_progress()
             || self.composer.voice.setup_pending() || self.pending_project_request(cx).is_some()
-            || !self.composer_available() {return None;}
+            || (!self.composer_available() && !self.changing_chat_controls()) {return None;}
         let mut row=div().flex().flex_wrap().items_center().justify_center().gap_2().mt_3();
         for (id,icon,label,prompt) in [
             ("tour",ShellIcon::Layers,"Explore code","Walk me through this project’s architecture, entry points and how to run it locally."),
@@ -332,6 +336,11 @@ impl OrdinaryStartupView {
             row.with_animation("chat.starters.in",Animation::new(motion).with_easing(|t|1.-(1.-t).powi(3)),
                 |el,t|el.relative().top(px(5.*(1.-t))).opacity(t)).into_any_element()
         })
+    }
+
+    pub(super) fn changing_chat_controls(&self) -> bool {
+        self.composer.saving_control_for(&self.selected) ||
+            (self.composer.preview_ready(&self.selected) && self.composer_access_current())
     }
 
     fn composer_available(&self) -> bool {
@@ -1352,7 +1361,8 @@ impl OrdinaryStartupView {
         if let Some(progress) = self.inline_progress_composer(window, cx) { return progress; }
         let composing = self.composer.composing(window, cx);
         let focused = self.composer.input.read(cx).focus_handle(cx).is_focused(window);
-        let editing_busy = self.selected_chat_busy();
+        let saving_control = self.composer.saving_control_for(&self.selected);
+        let editing_busy = self.selected_chat_busy() && !saving_control;
         if !self.composer.close_review {
             if composing || !window.is_window_active() || !window.is_visible()
                 || self.composer.skills.open() || self.composer.media.editing()
@@ -1368,8 +1378,9 @@ impl OrdinaryStartupView {
             }
         }
         let mut panel = div().flex_shrink_0().flex().flex_col().gap_2();
-        let owner = self.composer.owner.as_ref().map(|o| o.view());
-        let editable = self.composer.state == State::Ready;
+        let owner = self.composer.owner.as_ref().map(|o| o.view())
+            .or_else(|| self.composer.control_view.as_ref().filter(|_| saving_control));
+        let editable = self.composer.state == State::Ready || saving_control;
         if matches!(self.composer.state, State::Empty | State::Loading) {
             return panel;
         }
@@ -1753,6 +1764,8 @@ impl OrdinaryStartupView {
         if self.summary_diff_visible() {
             actions = actions.min_h(px(36.));
         }
+        #[cfg(all(test, feature = "standalone", debug_assertions))]
+        let actions = actions.on_children_prepainted(voice::remember_voice_actions);
         panel.child(actions).child(scroll_details(details))
     }
 }
