@@ -77,3 +77,35 @@ The 250 ms median goal remains open. Initial sampling used a 5 ms polling interv
 The native debug history probe retained 600 of 10,000 rows. After compilation, private bytes increased by 13.0 MiB from baseline through scrolling. Applying 250 pages took 11.54 ms median and 16.72 ms p95 per page. Across 120 samples, paced scroll callbacks were 58.83 ms median and 92.21 ms p95. These are debug callback intervals including pacing, not GPU timings. There is no comparable prior history trace to claim an improvement.
 
 Run `python -B scripts/rust-migration/benchmark-native-startup.py BASE_DIR CANDIDATE_DIR --runs 7 --idle-seconds 2` and add `--returning` to measure reopen. Use `verify-native-chat.py TEST_EXE SHA256 --history-benchmark` with the standalone desktop test executable for the debug history trace.
+
+## Follow-up on the 48 remaining cases (62fc33fc)
+
+The standalone Rust 1.101 test batch ran with one Cargo job. The 48 previously failing tests ran by exact name in isolated processes. 42 passed initially. Two more passed after configuring the independent pending-transfer peer in place of the normal broker. The nine additional history and prompt timeline checks also passed. This accounts for 469 of the original 473 distinct cases across the two targeted passes. It does not imply that a fresh full-workspace run passes.
+
+The Windows fixtures require the archived compatibility inputs. Run the preparation tools outside the production package. See `build-artifact-probes.py` and `build-launch-guard-probes.py` under scripts/rust-migration. The rebuilt helper has a separate test digest. The pending-transfer peer supplies a suspended process for ownership checks. Neither can authorize a production launch.
+
+Four cases remain open.
+
+- production_helper_pins_accept_current_repository_build requires the historical Windows helper and its original receipt. The rebuilt fixture has a different digest.
+- packaged_same_arc_survives_unjoined_writer and packaged_same_arc_through_real_owner_normal_cleanup reach launch_packaged_identity_for_test, which always returns Rejected. The identity and handle accessors are also unimplemented. These require a real test transport and lifetime checks.
+- original_held_node_path_stays_suspended_until_verified_and_mismatch_never_resumes observed one active Job process when it expected zero, including on an isolated retry. Waiting for process exit alone did not establish that the Job had drained.
+
+### Paired benchmark against 1a5bcbe2
+
+The native package validator accepted all 399 payload files after Windows blocked the staging rename and the validated directory was copied intact. The old and new standalone executables were measured in alternating order with warmups excluded. Visibility means the first visible native window. It does not measure interactive readiness.
+
+| Metric | Previous | Candidate |
+| --- | ---: | ---: |
+| Fresh median, 9 pairs | 332.02 ms | 312.16 ms |
+| Returning median, 7 pairs | 245.83 ms | 235.14 ms |
+| Fresh working set after 2 s | 75.41 MiB | 70.51 MiB |
+| Fresh private after 2 s | 121.30 MiB | 121.08 MiB |
+| Apply history page, median | 10.94 ms | 0.82 ms |
+| Apply history page, p95 | 18.79 ms | 1.19 ms |
+| Scroll interval, median | 51.30 ms | 38.03 ms |
+| Scroll interval, p95 | 69.63 ms | 60.58 ms |
+| History private growth | 11.53 MiB | 8.70 MiB |
+
+Only the returning median was under 250 ms. Both builds varied substantially between launches. Idle private memory was nearly unchanged. History results average two separate runs per debug executable in old/new/new/old order, retaining 600 of 10,000 rows with 250 page samples and 120 paced callbacks per run. Scroll intervals include pacing. They do not measure GPU frame time. Private growth is the difference between the baseline and the end of scrolling.
+
+The standalone debug desktop checks for background navigation, keyboard input, reload, and welcome all passed using disposable profiles and fixture replies.

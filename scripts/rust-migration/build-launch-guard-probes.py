@@ -163,6 +163,15 @@ def main():
                                             purpose="test-only-instrumented-broker")), "utf8")
         for key, value in dict(SOURCE=source, BINARY=binary, RECEIPT=receipt, SHA256=digest).items():
             env[f"MUSEBENCH_LG_{kind}_{key}"] = str(value)
+    # The pre-admission transfer tests speak a smaller, deliberately separate
+    # protocol. They need a peer with a real suspended Node process, not the
+    # packaged broker's --broker-v1 command line.
+    transfer = root / "Transfer.exe"
+    peer = Path(__file__).resolve().with_name("pending-transfer-peer.cs")
+    subprocess.run([compiler, "/nologo", "/target:exe", "/platform:x64", "/optimize+",
+                    "/out:" + str(transfer), peer], check=True)
+    env["MUSEBENCH_LG_BROKER_FIXTURE"] = str(transfer)
+    env["MUSEBENCH_LG_BROKER_FIXTURE_SHA256"] = sha(transfer.read_bytes())
     path = root / "env.ps1"
     path.write_text("\n".join("$env:" + k + "='" + v.replace("'", "''") + "'" for k,v in env.items()), "utf8")
     print(path)
