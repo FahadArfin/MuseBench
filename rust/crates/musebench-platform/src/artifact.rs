@@ -217,7 +217,7 @@ fn restore_verification_order<T>(expected: usize, mut values: Vec<(usize, T)>) -
 /// The compiler creates this source after the pre-build inventory. Admit only
 /// the fixed GPUI shader output bound to this build and its packaged executable.
 fn recorded_shader_output(build: &serde_json::Value, file: &FileRecord) -> bool {
-    let Some(id) = file.path.strip_prefix("rust/target/release/build/gpui-pre-windows-")
+    let Some(id) = file.path.strip_prefix("rust/target/release/build/gpui-pre-windows/")
         .and_then(|tail| tail.strip_suffix("/out/shaders_bytes.rs")) else { return false };
     if id.len() != 16 || !id.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) {
         return false;
@@ -1669,7 +1669,7 @@ pub(crate) mod tests {
     #[test]
     fn admits_only_the_generated_shader_bound_to_this_executable() {
         let file = FileRecord {
-            path: "rust/target/release/build/gpui-pre-windows-0123456789abcdef/out/shaders_bytes.rs".into(),
+            path: "rust/target/release/build/gpui-pre-windows/0123456789abcdef/out/shaders_bytes.rs".into(),
             bytes: 6,
             sha256: sha(b"shader"),
         };
@@ -1690,7 +1690,7 @@ pub(crate) mod tests {
     #[test]
     fn build_receipt_projection_preserves_shader_checks_and_rejects_bad_json() {
         let file = FileRecord {
-            path: "rust/target/release/build/gpui-pre-windows-0123456789abcdef/out/shaders_bytes.rs".into(),
+            path: "rust/target/release/build/gpui-pre-windows/0123456789abcdef/out/shaders_bytes.rs".into(),
             bytes: 6, sha256: sha(b"shader"),
         };
         let exe = json!({"path":"rust/target/release/MuseBenchPilot.exe","bytes":10,"sha256":"0".repeat(64),"extra":"bound"});
