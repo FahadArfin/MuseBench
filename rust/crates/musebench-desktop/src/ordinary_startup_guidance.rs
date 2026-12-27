@@ -35,7 +35,7 @@ fn title(field: Field) -> &'static str {
 }
 impl Guidance {
     pub(super) fn new(window: &mut Window, cx: &mut Context<OrdinaryStartupView>) -> Self {
-        let input = cx.new(|cx| TextareaState::new(window, cx).placeholder("Instructions"));
+        let input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(4, 12).placeholder("Instructions"));
         let watch = cx.subscribe_in(&input, window, |view, field, event, _, cx| {
             if matches!(event, InputEvent::Change) {
                 if view.guidance.input.entity_id() == field.entity_id() { view.guidance.binding = Arc::new(()); }
@@ -193,6 +193,7 @@ impl OrdinaryStartupView {
                         this.guidance.owner = Some(owner);
                         this.status = match field {
                             Field::Project => "These instructions apply to the selected project.",
+                            Field::Workspace if this.selected_settings_category() == Some("memory") => "",
                             Field::Workspace => "These instructions apply across this workspace.",
                         }
                         .into();
@@ -313,13 +314,14 @@ impl OrdinaryStartupView {
         panel
     }
     pub(super) fn render_guidance(&self, cx: &mut Context<Self>) -> Div {
-        let mut panel = div().flex().flex_col().gap_2();
+        let mut panel = div().flex().flex_col().gap_3();
+        let memory = self.selected_settings_category() == Some("memory");
         if let Some(field) = self.guidance.field {
             let label = title(field);
             let text = self.guidance.input.read(cx).value();
             let dirty = text.as_ref() != self.guidance.original;
             let reviewed = guidance_review_matches(self.guidance.review.as_ref(), &self.guidance.original, text.as_ref());
-            let save_label = format!("Save {}", label.to_lowercase());
+            let save_label = if memory { "Save changes".to_owned() } else { format!("Save {}", label.to_lowercase()) };
             let action = GuidanceActionBinding { field, input: self.guidance.input.clone(), selection: self.selected.clone(),
                 profile: self.saved.profile.clone(), generation: self.saved.generation.clone(), epoch: self.guidance.binding.clone(),
                 original: self.guidance.original.clone(), text: text.to_string() };
@@ -328,8 +330,8 @@ impl OrdinaryStartupView {
                     div()
                         .id("ordinary.guidance.heading")
                         .role(Role::Heading)
-                        .aria_label(label)
-                        .child(label),
+                        .aria_label(label).text_sm().text_color(cx.theme().muted_foreground)
+                        .child(if memory { "Applies to every chat in this workspace." } else { label }),
                 )
                 .child(
                     Textarea::new(&self.guidance.input)
@@ -338,9 +340,11 @@ impl OrdinaryStartupView {
                         .disabled(self.guidance.pending),
                 )
                 ;
+            let mut controls = div().flex().items_center().flex_wrap().gap_2();
             if field == Field::Workspace {
                 let expected = action.clone();
-                panel = panel.child(Button::new("ordinary.guidance.review").label("Review memory changes")
+                if !reviewed {
+                controls = controls.child(Button::new("ordinary.guidance.review").primary().rounded_full().label("Review changes")
                     .on_activate(!dirty || text.encode_utf16().count() > field.limit() || self.guidance.pending
                         || self.guidance.owner.is_none(), cx.listener(move |this, _, w, cx| {
                             if !this.guidance_action_current(&expected, w, cx) || this.guidance.uncertain || this.guidance.field != Some(Field::Workspace)
@@ -353,17 +357,19 @@ impl OrdinaryStartupView {
                             this.guidance.review = Some((before, after));
                             cx.notify();
                         })));
+                }
                 if let Some((before, after)) = self.guidance.review.as_ref().filter(|_| reviewed) {
-                    panel = panel.child(div().id("memory.review.heading").role(Role::Heading).child("Review memory change"))
-                        .child("Saved before:").child(if before.is_empty() { "(empty)".to_owned() } else { before.clone() })
-                        .child("Proposed after:").child(if after.is_empty() { "(empty)".to_owned() } else { after.clone() });
+                    panel = panel.child(div().id("memory.review.heading").role(Role::Heading).font_weight(FontWeight::SEMIBOLD).child("Review changes"))
+                        .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Saved")).child(if before.is_empty() { "(empty)".to_owned() } else { before.clone() })
+                        .child(div().text_sm().text_color(cx.theme().primary).child("Proposed")).child(if after.is_empty() { "(empty)".to_owned() } else { after.clone() });
                 } else if self.guidance.review.is_some() {
                     panel = panel.child("The draft changed. Review the current text again before saving.");
                 }
             }
             let expected_save = action.clone();
-            panel = panel.child(
-                    Button::new("ordinary.guidance.save")
+            if field != Field::Workspace || reviewed {
+            controls = controls.child(
+                    Button::new("ordinary.guidance.save").primary().rounded_full()
                         .label(save_label)
                         .on_activate(
                             !dirty
@@ -376,14 +382,15 @@ impl OrdinaryStartupView {
                             }),
                         ),
                 );
+            }
             if !text.is_empty() {
                 let expected_field = field;
                 let expected_input = self.guidance.input.clone();
                 let expected_owner = self.selected.clone();
                 let expected_profile = self.saved.profile.clone();
                 let expected_generation = self.saved.generation.clone();
-                panel = panel.child("Copying puts this text on the system clipboard, where other applications may read it.")
-                    .child(Button::new("ordinary.guidance.copy-held").label("Copy held guidance text")
+                controls = controls.child(Button::new("ordinary.guidance.copy-held").rounded_full().label("Copy")
+                    .tooltip("Other apps can read the clipboard").accessibility_label("Copy text to the system clipboard, readable by other apps")
                         .on_activate(self.guidance.pending, cx.listener(move |this, _, w, cx| {
                             if this.guidance.pending || this.guidance.field != Some(expected_field)
                                 || this.guidance.input != expected_input || this.selected != expected_owner
@@ -401,8 +408,8 @@ impl OrdinaryStartupView {
                         })));
             }
             if self.guidance.owner.is_none() && !self.guidance.uncertain {
-                panel = panel.child("Retry reads the saved value only when this field is empty. If text remains, copy it if needed, explicitly discard it, then leave and reopen the editor before retrying.")
-                    .child(Button::new("ordinary.guidance.retry").label("Retry guidance review")
+                panel = panel.child("Retry requires an empty field. Copy any draft before discarding it and reopening.")
+                    .child(Button::new("ordinary.guidance.retry").rounded_full().label("Retry")
                         .on_activate(self.guidance.pending || !text.is_empty(), cx.listener(move |this, _, w, cx| {
                             if this.guidance.pending || this.guidance.uncertain || this.guidance.owner.is_some()
                                 || this.guidance.field != Some(field) || this.selected != this.saved.sidebar.active
@@ -414,9 +421,9 @@ impl OrdinaryStartupView {
             }
             if dirty || self.guidance.uncertain {
                 let expected_discard = action.clone();
-                panel = panel.child(
-                    Button::new("ordinary.guidance.discard")
-                        .label("Discard guidance draft")
+                controls = controls.child(
+                    Button::new("ordinary.guidance.discard").ghost().rounded_full()
+                        .label("Discard draft")
                         .on_activate(
                             self.guidance.pending,
                             cx.listener(move |this, _, w, cx| {
@@ -445,6 +452,12 @@ impl OrdinaryStartupView {
                         ),
                 );
             }
+            let units = text.encode_utf16().count();
+            if units > field.limit() { panel = panel.child("Shorten this draft before saving."); }
+            controls = controls.child(div().flex_1()).child(div().text_sm()
+                .text_color(if units > field.limit() { cx.theme().primary } else { cx.theme().muted_foreground })
+                .child(format!("{units} / {}", field.limit())));
+            panel = panel.child(controls);
         }
         if !self.guidance.uncertain && self.selected_settings_category()!=Some("memory") {
             panel = panel.child(

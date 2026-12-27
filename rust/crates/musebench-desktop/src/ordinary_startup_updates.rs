@@ -21,13 +21,13 @@ pub(super) struct Updates {
 }
 impl OrdinaryStartupView {
     pub(super) fn native_update_settings(&self, category:Option<&str>, cx: &mut Context<Self>) -> Div {
-        let mut panel = div().flex().flex_col().gap_2();
+        let mut panel = div().flex().flex_col().items_start().gap_3();
         if category.is_none() { panel=panel.child(Button::new("ordinary.settings.about").label(if self.updates.show_about { "Hide About MuseBench" } else { "About MuseBench" })
                 .on_activate(false, cx.listener(|this, _, _, cx| { this.updates.show_about = !this.updates.show_about; cx.notify(); })));
         }
         if category==Some("about") || category.is_none() && self.updates.show_about {
-            panel = panel.child(format!("MuseBench · Native component {}", env!("CARGO_PKG_VERSION")))
-                .child("Windows x64 · Rust and GPUI · Official Muse CLI")
+            panel = panel.child(format!("Native version {}", env!("CARGO_PKG_VERSION")))
+                .child("Windows x64 · Muse CLI")
                 .child("MuseBench is independent. Meta provides sign-in and model access.")
                 .child(Button::new("ordinary.settings.about.docs").label("Muse documentation ↗")
                     .on_activate(self.busy(), cx.listener(|view, _, w, cx| {
@@ -43,6 +43,15 @@ impl OrdinaryStartupView {
                         }
                     })));
             if let OrdinaryPayload::Native(package) = &self.saved.inputs {
+                if category.is_some() {
+                    panel = panel.child(Button::new("ordinary.settings.build").ghost()
+                        .label(if self.updates.show_about { "Hide build details" } else { "Build details" })
+                        .on_activate(false, cx.listener(|this, _, _, cx| {
+                            this.updates.show_about = !this.updates.show_about;
+                            cx.notify();
+                        })));
+                    if !self.updates.show_about { return panel; }
+                }
                 panel = panel.child("Local portable distribution")
                     .child(format!("Source commit {}", package.source_commit()))
                     .child(format!("Package manifest SHA-256 {}", package.manifest_sha256()))
@@ -56,11 +65,11 @@ impl OrdinaryStartupView {
         if category.is_none() && !self.updates.show_updates { return panel; }
         let native_view = self.updates.native.view(self.busy() || self.temporary_chat.busy());
         let native_status = match native_view.status {
-            musebench_platform::native_updates::NativeUpdateStatus::NoConfiguredChannel => "This local portable has no configured signed native update channel.",
+            musebench_platform::native_updates::NativeUpdateStatus::NoConfiguredChannel => "Portable build · No signed update channel configured.",
         };
         panel = panel.child(div().id("ordinary.settings.updates.native-status").role(Role::Status).child(native_status))
-            .child("Published release source: github.com/FahadArfin/MuseBench")
-            .child(Button::new("ordinary.settings.updates.check").label(if self.updates.checking { "Checking published releases…" } else { "Check published releases" })
+            .child("GitHub · FahadArfin/MuseBench")
+            .child(Button::new("ordinary.settings.updates.check").rounded_full().label(if self.updates.checking { "Checking published releases…" } else { "Check published releases" })
                 .on_activate(self.updates.checking || self.closing, cx.listener(|this, _, _, cx| this.check_releases(cx))));
         if native_view.work_active {
             panel = panel.child("Active work would need to finish before an update could be prepared.");

@@ -144,16 +144,15 @@ impl OrdinaryStartupView {
     fn voice_key_controls(&self, busy: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let voice = &self.composer.voice;
         let muted = cx.theme().muted_foreground;
-        let description = "Separate Meta API credits · Dictation bills preview and recording.";
+        let description = "Uses separate Meta credits for both preview and final dictation.";
         let mut group = div()
             .flex()
             .flex_col()
             .gap_2()
-            .py_2()
-            .child(div().font_weight(FontWeight::SEMIBOLD).child("Muse Voice"))
-            .child(div().text_sm().text_color(muted).child(description));
+            ;
         if let Some(form) = &voice.setup {
-            let save = Button::new("voice.save")
+            group = group.child(div().text_sm().text_color(muted).child(description));
+            let save = Button::new("voice.save").rounded_full()
                 .primary()
                 .label("Save")
                 .on_activate(
@@ -178,7 +177,7 @@ impl OrdinaryStartupView {
                         cx.notify();
                     }),
                 );
-            let cancel = Button::new("voice.dismiss")
+            let cancel = Button::new("voice.dismiss").rounded_full()
                 .ghost()
                 .label("Cancel")
                 .on_activate(
@@ -189,7 +188,7 @@ impl OrdinaryStartupView {
                         cx.notify();
                     }),
                 );
-            let remove = Button::new("voice.remove")
+            let remove = Button::new("voice.remove").rounded_full()
                 .ghost()
                 .label("Remove voice key")
                 .on_activate(
@@ -233,10 +232,10 @@ impl OrdinaryStartupView {
                 .child(buttons);
         } else {
             group = group.child(
-                div().child(
-                    Button::new("voice.configure")
-                        .icon(ShellIcon::Mic)
-                        .label("Configure Muse Voice")
+                div().flex().items_center().flex_wrap().gap_2()
+                    .child(div().flex_1().min_w(px(160.)).text_sm().text_color(muted).child(description))
+                    .child(Button::new("voice.configure").primary().rounded_full()
+                        .label("Configure")
                         .on_activate(
                             busy,
                             cx.listener(|s, _, w, cx| {
@@ -271,15 +270,15 @@ impl OrdinaryStartupView {
         }
         if voice.setup.is_none() {
             if let Some(name)=["MODEL_API_KEY","META_API_KEY"].into_iter().find(|name|std::env::var_os(name).is_some()){
-                group=group.child(Button::new("voice.import").label(format!("Save {name} on this PC")).on_activate(busy,cx.listener(move|s,_,_,cx|{
+                group=group.child(div().flex().child(Button::new("voice.import").rounded_full().label(format!("Save {name} on this PC")).on_activate(busy,cx.listener(move|s,_,_,cx|{
                     s.composer.voice.setup_notice=s.saved.profile.import_meta_key(name).err().unwrap_or("Key saved in Windows Credential Manager.").into();
                     cx.notify();
-                })));
+                }))));
             }
             let on=voice.autocomplete;
             group=group.child(div().flex().items_center().gap_2()
                 .child(div().flex_1().child("Prompt autocomplete").child(div().text_sm().text_color(muted)
-                    .child("Send up to 240 draft characters to Meta this session. Tab accepts.")))
+                    .child("Shares up to 240 draft characters with Meta this session. Tab accepts.")))
                 .child(voice_switch("voice.autocomplete","Prompt autocomplete",on,cx).on_activate(busy,cx.listener(move|s,_,_,cx|{
                     if !on && s.saved.profile.voice_keywords().is_err(){s.composer.voice.setup_notice="Add a Meta API key first.".into();}
                     else{s.composer.voice.autocomplete=!on;s.composer.voice.suggestion=None;s.composer.voice.setup_notice.clear();}

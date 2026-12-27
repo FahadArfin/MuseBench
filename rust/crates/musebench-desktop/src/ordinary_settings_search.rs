@@ -283,11 +283,14 @@ impl OrdinaryStartupView {
     {
         let Some(search) = &self.settings_routes.search else { return (div(), String::new(), "All") };
         let query = search.connections.read(cx).value().trim().to_lowercase();
-        let mut tabs = div().flex().items_center().rounded_lg().p_1().bg(cx.theme().muted);
+        let mut tabs = div().flex().items_center().rounded(px(15.)).p_1().bg(cx.theme().muted);
         for (i, provider) in ["All", "Google", "Microsoft", "Other"].into_iter().enumerate() {
             let active = search.provider == provider;
             tabs = tabs.child(Button::new(("connections.provider",i)).ghost().compact()
-                .label(provider).selected(active).toggled(active)
+                .rounded(px(11.)).label(provider)
+                .bg(if active { cx.theme().primary.opacity(0.15) } else { cx.theme().muted })
+                .text_color(if active { cx.theme().primary } else { cx.theme().muted_foreground })
+                .selected(active).toggled(active)
                 .on_activate(busy, cx.listener(move |v,_,_,cx| {
                     if let Some(state) = &mut v.settings_routes.search {
                         state.provider = provider;

@@ -23,6 +23,16 @@ fn catalog(id: &str) -> bool {
     matches!(id, "skills" | "connectors" | "plugins" | "mcp" | "hooks")
 }
 
+pub(super) fn setting_group(icon: ShellIcon, title: &'static str, cx: &App) -> Div {
+    div().flex().flex_col().min_w_0().gap_3().p_4().rounded(px(17.))
+        .border_1().border_color(cx.theme().border).bg(cx.theme().sidebar)
+        .child(div().flex().items_center().gap_3()
+            .child(div().size(px(32.)).rounded(px(11.)).flex().items_center().justify_center()
+                .bg(cx.theme().primary.opacity(0.12))
+                .child(Icon::new(icon).size(px(18.)).text_color(cx.theme().primary)))
+            .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).child(title)))
+}
+
 fn settings_description(id: &str) -> Option<&'static str> {
     Some(match id {
         "general" => "Appearance, chat preferences and storage",
@@ -216,7 +226,7 @@ impl SettingsRoutes {
 }
 
 impl OrdinaryStartupView {
-    fn read_code_settings_summary(&mut self, w:&mut Window, cx:&mut Context<Self>) {
+    pub(super) fn read_code_settings_summary(&mut self, w:&mut Window, cx:&mut Context<Self>) {
         if self.selected_settings_category()!=Some("code") || self.busy() || self.closing || self.opening {
             return;
         }
@@ -278,11 +288,11 @@ impl OrdinaryStartupView {
         };
         let target = self.cli_target();
         let profile = self.saved.profile.clone();
-        div().flex().flex_wrap().items_center().gap_2().py_3().border_b_1().border_color(cx.theme().border)
+        div().flex().flex_wrap().items_center().gap_2()
             .child(div().id("ordinary.settings.code.model").flex_1().min_w_0().flex().flex_col().gap_1()
-                .child(div().font_weight(FontWeight::SEMIBOLD).child("Requested model"))
+                .child(div().font_weight(FontWeight::SEMIBOLD).child("Model"))
                 .child(div().text_sm().text_color(cx.theme().muted_foreground).child(model)))
-            .child(Button::new("ordinary.settings.code.execution.models")
+            .child(Button::new("ordinary.settings.code.execution.models").rounded_full()
                 .label("Choose model")
                 .on_activate(!settings_model_route_allowed(self.selected_settings_category(), target.is_some(),
                     busy || self.closing || self.opening || self.has_full_view()),
@@ -293,9 +303,7 @@ impl OrdinaryStartupView {
                             v.open_settings_connection(w,cx);
                         }
                     })))
-            .child(Button::new("ordinary.settings.code.execution.refresh").ghost().icon(ShellIcon::RefreshCw).tooltip("Refresh model").accessibility_label("Refresh saved model")
-                .on_activate(busy || self.cli_target().is_none() || state.ticket.is_some(),
-                    cx.listener(|v,_,w,cx|v.read_code_settings_summary(w,cx))))
+
     }
 
     fn actual_settings_page(&self) -> Page {
@@ -671,14 +679,14 @@ impl OrdinaryStartupView {
                     panel.child(self.general_chat_preferences(busy, cx))
                 },
                 "notifications" => panel.child(self.render_notification_preferences(busy, cx)),
-                "shortcuts" => panel.child(shortcuts::shortcut_reference(
+                "shortcuts" => panel.child(setting_group(ShellIcon::Keyboard, "Key bindings", cx).child(shortcuts::shortcut_reference(
                     self.appearance
                         .review
                         .as_ref()
                         .is_none_or(|s| s.value.enter_to_send),
                     &self.keyboard,
                     cx,
-                )),
+                ))),
                 "voice" => panel.child(self.render_voice_settings(busy, cx)),
                 "code" => {
                     let panel = if self.appearance.review.is_none() {
@@ -686,26 +694,25 @@ impl OrdinaryStartupView {
                     } else {
                         panel
                     };
-                    let panel = panel.child(self.code_execution_summary(&self.settings_routes.code_summary, busy, cx));
+                    let panel = panel.child(setting_group(ShellIcon::CodeXml, "Current chat", cx)
+                        .child(self.code_execution_summary(&self.settings_routes.code_summary, busy, cx)));
                     if let Some(review) = &self.appearance.review {
-                        panel.child(self.render_new_chat_defaults(
-                            &review.value.chat_defaults,
-                            busy,
-                            cx,
-                        ))
+                        panel.child(setting_group(ShellIcon::SlidersHorizontal, "New chat defaults", cx).child(self.render_new_chat_defaults(
+                            &review.value.chat_defaults, busy, cx,
+                        )))
                     } else {
                         panel
                     }
                 }
                 "memory" => {
                     if self.selected == self.saved.sidebar.active {
-                        panel.child(self.render_guidance(cx))
+                        panel.child(setting_group(ShellIcon::Brain, "Workspace instructions", cx).child(self.render_guidance(cx)))
                     } else {
                         panel.child("Reopen the selected workspace to edit its instructions.")
                     }
                 }
-                "mobile" => panel.child(self.render_mobile_devices(busy,cx)),
-                "desktop" => panel.child(self.render_desktop_assist(busy,cx)),
+                "mobile" => panel.child(setting_group(ShellIcon::Smartphone, "Device pairing", cx).child(self.render_mobile_devices(busy,cx))),
+                "desktop" => panel.child(setting_group(ShellIcon::Monitor, "App permissions", cx).child(self.render_desktop_assist(busy,cx))),
                 "billing" => {
                     let billing_busy = busy && self.billing_activity_blocks_navigation(cx);
                     panel.child(self.analytics_panel(billing_busy,cx))
@@ -713,7 +720,7 @@ impl OrdinaryStartupView {
                 #[cfg(feature="standalone")]
                 "connections" => panel.child(self.settings_connections_controls(busy, cx)),
                 "control" => panel.child(self.control_settings(frame, cx)),
-                "updates" | "about" => panel.child(self.native_update_settings(Some(id), cx)),
+                "updates" | "about" => panel.child(setting_group(search::category_icon(id), if id == "updates" { "Release channel" } else { "MuseBench" }, cx).child(self.native_update_settings(Some(id), cx))),
                 #[cfg(feature = "standalone")]
                 "account" => panel.child(self.account_settings_controls(busy, cx)),
                 "connection" => {

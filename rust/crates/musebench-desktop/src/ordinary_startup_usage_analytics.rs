@@ -10,15 +10,7 @@ pub(super) mod account;
 #[path = "ordinary_billing_statement.rs"]
 pub(super) mod statement;
 
-fn billing_group(icon: ShellIcon, title: &'static str, cx: &App) -> Div {
-    div().flex().flex_col().min_w_0().gap_3().p_4().rounded(px(17.))
-        .border_1().border_color(cx.theme().border).bg(cx.theme().sidebar)
-        .child(div().flex().items_center().gap_3()
-            .child(div().size(px(32.)).rounded(px(11.)).flex().items_center().justify_center()
-                .bg(cx.theme().primary.opacity(0.12))
-                .child(Icon::new(icon).size(px(18.)).text_color(cx.theme().primary)))
-            .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).child(title)))
-}
+use super::setting_group as billing_group;
 
 fn actions() -> Div {
     div().min_w_0().flex().items_center().flex_wrap().gap_2()

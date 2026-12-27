@@ -75,6 +75,9 @@ impl OrdinaryStartupView {
             .ghost().compact().rounded_full().icon(ShellIcon::RefreshCw)
             .tooltip("Reload saved preferences").accessibility_label("Reload saved preferences")
             .on_activate(busy || self.appearance.writing, cx.listener(|v, _, w, cx| {
+                if v.selected_settings_category() == Some("code") && v.cli_target().is_some() {
+                    v.read_code_settings_summary(w, cx);
+                }
                 v.reload_saved_preferences(w, cx);
             }))
     }

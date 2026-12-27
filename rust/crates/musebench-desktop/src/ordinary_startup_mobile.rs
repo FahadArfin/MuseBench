@@ -260,12 +260,12 @@ impl OrdinaryStartupView {
         let state = &self.settings_routes.mobile;
         let mut panel = div()
             .flex()
-            .flex_col()
-            .gap_2()
+            .flex_col().items_start()
+            .gap_3()
             .child(self.pairing_controls(busy, cx));
         if let Some(at) = &state.last_applied {
-            let label = format!("Device list last updated {}", at.format("%b %d · %H:%M:%S"));
-            panel = panel.child(div().id("ordinary.mobile.last-applied").role(Role::Status)
+            let label = format!("Updated {}", at.format("%b %d · %H:%M:%S"));
+            panel = panel.child(div().id("ordinary.mobile.last-applied").text_sm().text_color(cx.theme().muted_foreground).role(Role::Status)
                 .aria_label(label.clone()).child(label));
         }
         if !state.status.is_empty() {
@@ -290,8 +290,8 @@ impl OrdinaryStartupView {
                     div()
                         .id("ordinary.mobile.empty")
                         .role(Role::Group)
-                        .aria_label("No devices are paired with this workspace.")
-                        .child("No devices are paired with this workspace."),
+                        .aria_label("No paired devices.")
+                        .child("No paired devices."),
                 );
             } else {
                 panel = panel.child("Disconnect revokes the selected device’s access. A command already accepted by the desktop may continue.");
@@ -338,7 +338,7 @@ impl OrdinaryStartupView {
         }
         panel.child(
             Button::new("ordinary.mobile.refresh")
-                .label("Refresh device list")
+                .rounded_full().label("Refresh devices")
                 .on_activate(
                     self.closing || self.opening || self.has_full_view() || state.reading || state.writing,
                     cx.listener(|this, _, w, cx| this.load_mobile_devices(w, cx)),

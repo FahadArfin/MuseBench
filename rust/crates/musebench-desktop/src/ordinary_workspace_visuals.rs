@@ -337,7 +337,11 @@ fn render_workspace(live_voice: bool) {
                             capture_when(&this, cx, "overview.jpg", Stage::Settings).await;
                             for (id, name) in [
                                 ("general", "general.jpg"), ("notifications", "notifications.jpg"),
-                                ("account", "account.jpg"), ("billing", "billing.jpg"),
+                                ("account", "account.jpg"), ("code", "code.jpg"),
+                                ("voice", "voice.jpg"), ("connections", "connections.jpg"),
+                                ("shortcuts", "shortcuts.jpg"), ("desktop", "desktop.jpg"),
+                                ("mobile", "mobile.jpg"), ("memory", "memory.jpg"),
+                                ("billing", "billing.jpg"),
                             ] {
                                 this.update_in(cx, |v, w, cx| assert!(v.select_settings_category(id, w, cx))).unwrap();
                                 capture_when(&this, cx, name, Stage::Category(id)).await;
@@ -776,7 +780,7 @@ fn render_workspace(live_voice: bool) {
         return;
     }
     if std::env::var_os("MUSEBENCH_VISUAL_SETTINGS").is_some() {
-        for name in ["overview","general","notifications","account","billing","plans","analytics"] {
+        for name in ["overview","general","notifications","account","code","voice","connections","shortcuts","desktop","mobile","memory","billing","plans","analytics","compact"] {
             assert!(cwd.join(format!("{name}.jpg")).metadata().unwrap().len() > 10000);
         }
         return;

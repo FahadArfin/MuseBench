@@ -324,15 +324,14 @@ impl OrdinaryStartupView {
         let locked = busy || self.appearance.writing || self.composer.voice.call.is_some();
         let muted = cx.theme().muted_foreground;
         let hosted = self.hosted_voice_selected();
-        let mut group = div().flex().flex_col().gap_2().py_3().border_t_1().border_color(cx.theme().border)
-            .child(div().font_weight(FontWeight::SEMIBOLD).child("Voice calls"))
-            .child(div().text_sm().text_color(muted).child(if hosted {"Use headphones to prevent echo. Switching apps ends the call."} else {"The waveform starts a paid call. Use headphones to prevent echo. Switching apps ends the call."}));
+        let mut group = crate::ordinary_startup_view::settings_routes::setting_group(ShellIcon::Mic, "Voice calls", cx)
+            .child(div().text_sm().text_color(muted).child(if hosted {"Use headphones to prevent echo. Switching apps ends the call."} else {"Calls are paid. Use headphones. Switching apps ends the call."}));
         #[cfg(feature="standalone")]
         {
             let linked=self.composer.voice.agent_calls;
             group=group.child(div().flex().items_center().gap_2()
                 .child(div().flex_1().child("Talk to the connected agent").child(div().text_sm().text_color(muted)
-                .child("Send finished speech to this Code chat and read replies via Meta. Current permissions apply.")))
+                .child("Send final speech to this chat. Meta reads replies aloud. Chat permissions apply.")))
                 .child(voice_switch("voice.link.agent","Talk to the connected agent",linked,cx).on_activate(locked,cx.listener(move|v,_,_,cx|{
                     v.composer.voice.agent_calls=!linked;cx.notify();
                 }))));
@@ -345,7 +344,7 @@ impl OrdinaryStartupView {
             ("End after silence", format!("{}s", IDLE.get(p.idle).unwrap_or(&60))),
             ("Output", if p.output.is_empty() { "Windows default".to_owned() } else { p.output.clone() }),
             ("Use headphones", if p.headphones { "Confirmed" } else { "Confirm" }.to_owned()),
-            ("Keep transcript until closed", if p.retain { "On" } else { "Off" }.to_owned()),
+            ("Keep transcript until close", if p.retain { "On" } else { "Off" }.to_owned()),
         ].into_iter().enumerate() {
             let review = review.clone();
             let devices = devices.clone();
@@ -367,7 +366,7 @@ impl OrdinaryStartupView {
                         }).detach();
                     })));
             }
-            group = group.child(row.child(Button::new(("voice.option", i)).compact()
+            group = group.child(row.child(Button::new(("voice.option", i)).rounded_full().px_3()
                 .accessibility_label(format!("{name} · {value}")).label(value)
                 .on_activate(locked, cx.listener(move |v, _, w, cx| {
                     if v.selected_settings_category() != Some("voice") { return; }

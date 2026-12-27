@@ -421,7 +421,7 @@ impl OrdinaryStartupView {
             return panel.child(Button::new("settings.customize.open").label("Customize")
                 .on_activate(busy || dirty,cx.listener(|this,_,w,cx| this.route_catalog_button(w,cx))));
         }
-        let mut tabs = div().flex().items_center().flex_wrap().gap_1().p_1().rounded_lg().bg(cx.theme().muted);
+        let mut tabs = div().flex().items_center().flex_wrap().gap_1().p_1().rounded(px(15.)).bg(cx.theme().muted);
         for (kind, label) in [
             ("plugins", "Plugins"), ("skills", "Skills"), ("connectors", "Connectors"),
             ("mcp", "MCP servers"), ("hooks", "Hooks"),
@@ -432,8 +432,8 @@ impl OrdinaryStartupView {
             };
             tabs = tabs.child(Button::new(SharedString::from(format!("settings.customize.tab.{kind}")))
                 .ghost().icon(icon).rounded(px(14.)).h(px(34.)).selected(state.kind == kind).toggled(state.kind == kind).label(label)
-                .bg(if state.kind == kind {cx.theme().background} else {cx.theme().muted})
-                .text_color(if state.kind == kind {cx.theme().foreground} else {muted})
+                .bg(if state.kind == kind {cx.theme().primary.opacity(0.15)} else {cx.theme().muted})
+                .text_color(if state.kind == kind {cx.theme().primary} else {muted})
                 .on_activate(busy || dirty, cx.listener(move |this, _, w, cx| {
                     if this.customize.shown_tab() != Some(kind) {
                         this.select_customize_tab(kind, w, cx);

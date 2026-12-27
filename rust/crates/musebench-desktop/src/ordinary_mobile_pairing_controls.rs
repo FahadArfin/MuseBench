@@ -313,7 +313,7 @@ impl OrdinaryStartupView {
     pub(super) fn pairing_controls(&self, busy: bool, cx: &mut Context<Self>) -> Div {
         let state = &self.settings_routes.mobile;
         let pane = &state.pairing;
-        let mut row = div().flex().flex_col().gap_2()
+        let mut row = div().flex().flex_col().items_start().w_full().gap_3()
             .child(div().id("ordinary.mobile.stage").role(Role::Status).child(
                 if pane.host.as_ref().is_some_and(MobilePairingHost::sharing_code) { "Listening · Code access on" }
                 else if pane.host.is_some() { "Listening · Pairing only" }
@@ -321,7 +321,7 @@ impl OrdinaryStartupView {
                 else if state.writing { "Updating local pairing" }
                 else { "Local connection off" }
             ))
-            .child("Pairing saves a device on this desktop. You can separately allow paired devices to read Muse chats, switch chats, send messages and stop sessions. Approvals stay on the desktop.");
+            .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Pairing saves this device. Optional Code access lets it read and switch chats, send messages and stop sessions. Approvals stay on this PC."));
         if !pane.notice.is_empty() {
             row = row.child(div().id("ordinary.mobile.notice").role(Role::Status).child(pane.notice.clone()));
         }
@@ -329,11 +329,12 @@ impl OrdinaryStartupView {
         let Some(host) = &pane.host else {
             let chosen = pane.selected.unwrap_or(Ipv4Addr::LOCALHOST);
             let generation = state.generation;
-            row = row.child("Desktop address");
+            row = row.child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Desktop address"));
+            let mut addresses = div().w_full().flex().flex_wrap().gap_2();
             for (index, &address) in pane.addresses.iter().enumerate() {
                 let name = if address.is_loopback() { "This PC only" } else { "Private network" };
                 let flag = if chosen == address { "Selected · " } else { "" };
-                row = row.child(Button::new(("ordinary.mobile.address", index))
+                addresses = addresses.child(Button::new(("ordinary.mobile.address", index)).rounded_full()
                     .label(format!("{flag}{name} · {address}"))
                     .on_activate(blocked || chosen == address, cx.listener(move |this,_,_,cx| {
                         if this.selected_settings_category() != Some("mobile") || this.busy() { return; }
@@ -347,12 +348,13 @@ impl OrdinaryStartupView {
                         cx.notify();
                     })));
             }
+            row = row.child(addresses);
             if !chosen.is_loopback() {
                 row = row.child(format!("Turning on pairing lets devices reach {chosen}. Use only a trusted network or private VPN. Pairing turns off when this workspace closes."));
             }
             return row
                 .child(
-                    Button::new("ordinary.mobile.start")
+                    Button::new("ordinary.mobile.start").primary().rounded_full()
                         .label(if chosen.is_loopback() { "Turn on local pairing".to_owned() }
                             else { format!("Turn on pairing at {chosen}") })
                         .on_activate(
