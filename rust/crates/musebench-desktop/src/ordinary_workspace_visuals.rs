@@ -611,6 +611,15 @@ fn render_workspace(live_voice: bool) {
                                 v.navigate_saved(navigation::Action::CreateProject(
                                     PROJECT.into(), String::new(), String::new()), w, cx);
                             }).unwrap();
+                            // A project opens its empty hub. Creating it must neither send
+                            // the Home draft nor silently create the first conversation.
+                            capture_when(&this, cx, "empty-project.jpg", Stage::EmptyProject).await;
+                            this.update_in(cx, |v, w, cx| {
+                                assert_eq!(v.navigation.request.read(cx).value().as_ref(), REQUEST);
+                                let project = v.selected.as_ref().unwrap().project_id.clone();
+                                v.navigate_saved(navigation::Action::CreateChat(
+                                    project, REQUEST.to_owned(), true), w, cx);
+                            }).unwrap();
                             capture_when(&this, cx, "created.jpg", Stage::Created).await;
                             this.update_in(cx, |v, _, cx| {
                                 assert!(v.navigation.request.read(cx).value().is_empty());

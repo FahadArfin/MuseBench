@@ -122,7 +122,6 @@ impl Composer {
         }
     }
     pub(super) fn speech_recording(&self)->bool{self.voice.recording()}
-    #[cfg(test)]
     pub(super) fn saved_chat_controls(&self) -> Option<&(String, String)> {
         self.owner.as_ref()?.chat_controls()
     }
