@@ -161,7 +161,10 @@ fn saved_checkpoint_review_reports_authoritative_completed_prefix_pending_and_un
     // (create) publishes its bytes, then the grant is revoked before the
     // completion entry. The third (delete) has never been admitted.
     let paths = vec!["replace.txt".into(), "delete.txt".into(), "nested/create.txt".into()];
-    let authorized = || !folder.join("delete.txt").exists();
+    // Preparing a create reserves an empty file before the final grant check.
+    // Revoke only after the actual publication, when its bytes are readable.
+    let authorized = || !std::fs::read(folder.join("delete.txt"))
+        .is_ok_and(|bytes| bytes == b"created since checkpoint\n");
     assert_eq!(redo.apply(&paths, directory(), authorized, until()).err(), Some(Error::Unknown));
 
     assert_eq!(std::fs::read(folder.join("replace.txt")).unwrap(), b"current changed version\n");

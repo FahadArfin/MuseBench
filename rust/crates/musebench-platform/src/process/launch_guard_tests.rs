@@ -2391,6 +2391,9 @@ function reply(kind) {const body=Buffer.from(JSON.stringify({kind,version:1,nonc
             } else { inert }
         } else { INERT_HOST.to_owned() };
         let (mut validation, package_root) = if entry_probe {
+            // Opt in only inside this disposable profile. The same instrumented
+            // helper also runs unobserved in the measurement closure test.
+            fs::write(f.0.join("observe-managed-entry"), b"enabled").unwrap();
             crate::artifact::tests::owner_broker_entry_fixture(&node, worker.as_bytes())
         } else {
             crate::artifact::tests::owner_broker_hello_fixture(&node, worker.as_bytes())
@@ -4608,14 +4611,27 @@ function reply(kind) {const body=Buffer.from(JSON.stringify({kind,version:1,nonc
         let ordinary = PathBuf::from(normal_path(&copy));
         direct(&ordinary, &cwd, &held).expect("direct ordinary-path control");
         eprintln!("direct CreateProcessW ordinary control succeeded");
-        match direct(&guid, &cwd, &held) {
-            Ok(()) => eprintln!("direct CreateProcessW GUID path succeeded"),
-            Err(error) => eprintln!(
-                "direct CreateProcessW GUID path failed: {error}; raw={:?}",
-                error.raw_os_error()
-            ),
-        }
-        let child = Command::new(&guid)
+        let application = match direct(&guid, &cwd, &held) {
+            Ok(()) => guid,
+            // CreateProcessW rejects volume-GUID application names on some
+            // versions of Windows. Resolve the exact GUID file back to its
+            // DOS name. Keep the original no-delete/no-write handle and
+            // verify the suspended control and actual Job member by file ID.
+            Err(error) if error.raw_os_error() == Some(87) => {
+                let alias = fs::File::open(&guid).expect("open volume-GUID alias");
+                let n = unsafe {
+                    GetFinalPathNameByHandleW(alias.as_raw_handle(), buffer.as_mut_ptr(), buffer.len() as u32, 0)
+                } as usize;
+                assert!(n > 0 && n < buffer.len());
+                let resolved = PathBuf::from(OsString::from_wide(&buffer[..n]));
+                assert_eq!(fs::canonicalize(&resolved).unwrap(), fs::canonicalize(&copy).unwrap());
+                let dos = PathBuf::from(normal_path(&resolved));
+                direct(&dos, &cwd, &held).expect("direct held GUID alias via DOS name");
+                dos
+            }
+            Err(error) => panic!("unexpected GUID application failure: {error}"),
+        };
+        let child = Command::new(&application)
             .args([
                 "--duplex",
                 "--root-handle-v1",
@@ -4904,7 +4920,15 @@ function reply(kind) {const body=Buffer.from(JSON.stringify({kind,version:1,nonc
             assert_ne!(created, 0);
             (pid, created)
         }
-        let mut helper = Command::new(&launch.helper_exe)
+        // Observe the real managed Dispose point with an explicitly selected
+        // fixture executable. The production helper contains no test gates.
+        let slot_helper = required_path("MUSEBENCH_LG_ENTRY_BINARY");
+        assert_eq!(
+            format!("{:x}", Sha256::digest(fs::read(&slot_helper).unwrap())),
+            std::env::var("MUSEBENCH_LG_ENTRY_SHA256").expect("pinned disposal probe digest")
+        );
+        fs::write(f.0.join("observe-slot-dispose"), b"enabled").unwrap();
+        let mut helper = Command::new(&slot_helper)
             .args([
                 "--duplex",
                 "--root-handle-v1",

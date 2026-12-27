@@ -4,6 +4,8 @@ From the repository root, with the pinned commit available locally:
 
     python scripts/rust-migration/compat-fixtures.py stage
     python scripts/rust-migration/compat-fixtures.py dependencies
+    # After staging the pinned Windows Job helper, for the pilot workflow test:
+    python scripts/rust-migration/compat-fixtures.py workflow
     # Run compatibility tests. Do not commit the staged sources.
     python scripts/rust-migration/compat-fixtures.py cleanup
 
@@ -26,6 +28,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PIN = "de210cc7440fc05b7d69a8f24d47b573887c1320"
+# The last pilot controller before ordinary-only workflow admission was introduced.
+WORKFLOW_PIN = "294bbeed0d2fcfae699ac962c6bd9cbc803b775f"
+WORKFLOW_DIR = "rust/target/workflow-pilot-" + WORKFLOW_PIN[:8]
 SOURCES = ("src", "electron", "test/helpers", "reference/patchlight",
            "scripts/native-release/updater.mjs", "scripts/release-assets.mjs", "scripts/offline-muse-sandbox",
            "scripts/rust-migration-fixtures.mjs", "scripts/rust-work-media-runtime-probe.mjs",
@@ -45,9 +50,9 @@ def git(*args, data=b""):
                           stdout=subprocess.PIPE, check=True).stdout
 
 
-def archived(paths):
+def archived(paths, revision=None):
     entries = {}
-    for record in git("ls-tree", "-rz", PIN, "--", *paths).split(b"\0"):
+    for record in git("ls-tree", "-rz", revision or PIN, "--", *paths).split(b"\0"):
         if not record:
             continue
         meta, name = record.split(b"\t", 1)
@@ -112,8 +117,22 @@ def raise_error(error):
     raise error
 
 
+def workflow():
+    helper = ROOT / "native/bin/MuseBenchJob.exe"
+    inspect(helper)
+    data = helper.read_bytes()
+    if hashlib.sha256(data).hexdigest() != "6adde6e087bbfd9d7feaccb3f50d27d2ec5788b0134a24907a66ad190142393d":
+        raise ValueError("Unexpected pilot helper digest")
+    yield WORKFLOW_DIR + "/native/bin/MuseBenchJob.exe", data
+    for name, data in archived(("src", "electron", "scripts", "reference/patchlight"), WORKFLOW_PIN):
+        if name.endswith((".mjs", ".cjs", ".js", ".json", ".html")):
+            yield WORKFLOW_DIR + "/" + name, data
+
+
 def destination(name, action, receipt=None):
     prefixes = SOURCES if action == "stage" else ("node_modules",)
+    if action == "workflow":
+        prefixes = (WORKFLOW_DIR,)
     parts = name.split("/")
     if (not any(name == p or name.startswith(p + "/") or p.startswith(name + "/")
                 for p in prefixes)
@@ -144,13 +163,16 @@ def record(receipt, path, data):
 
 def stage(action, journal):
     created = matched = different = 0
-    inputs = archived(SOURCES) if action == "stage" else dependencies()
+    inputs = {"stage": lambda: archived(SOURCES), "workflow": workflow,
+              "dependencies": dependencies}[action]()
     with journal.open("x", encoding="utf-8") as receipt:
         for name, data in inputs:
             path = destination(name, action, receipt)
             if inspect(path):
                 if path.read_bytes() == data:
                     matched += 1
+                elif action == "workflow":
+                    raise ValueError(f"Conflicting workflow fixture: {name}")
                 else:
                     different += 1
                     if different <= 10:
@@ -195,12 +217,12 @@ def cleanup(action, journal):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["stage", "dependencies", "cleanup"])
+    parser.add_argument("action", choices=["stage", "dependencies", "workflow", "cleanup"])
     action = parser.parse_args().action
     for folder in (STATE.parent, STATE):
         if not inspect(folder):
             folder.mkdir()
-    for kind in ("stage", "dependencies"):
+    for kind in ("stage", "dependencies", "workflow"):
         journal = STATE / (kind + ".jsonl")
         if action == "cleanup":
             if inspect(journal):

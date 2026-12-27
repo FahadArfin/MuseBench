@@ -336,7 +336,11 @@ impl OrdinaryMspSession {
                     .3;
                     json!({"before":before,"after":after})
                 } else {
-                    let deadline=if late && frame["method"]==METHOD && frame["params"]==grant.params {Instant::now()+Duration::from_millis(900)}else{until()};
+                    let deadline = if late && frame["method"] == METHOD && frame["params"] == grant.params {
+                        Instant::now() + Duration::from_secs(5)
+                    } else {
+                        until()
+                    };
                     grant.request(&frame, deadline).unwrap()
                 }
             },

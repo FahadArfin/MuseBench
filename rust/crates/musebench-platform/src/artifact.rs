@@ -1987,9 +1987,18 @@ pub(crate) mod tests {
         }
     }
 
+    // Roslyn deterministic rebuild of the exact historical source. This
+    // independent test pin is never accepted by validate_production_helper.
+    #[cfg(windows)]
+    const REBUILT_TEST_HELPER_SHA: &str = "3d7cebaf9dacbccf287f069adef5858e8db13b795070d105ad14cb8a274cc803";
+
     #[cfg(windows)]
     fn repository_helper_build() -> (Vec<u8>, Vec<u8>, Value) {
-        let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        read_helper_build(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+    }
+
+    #[cfg(windows)]
+    fn read_helper_build(repository: &Path) -> (Vec<u8>, Vec<u8>, Value) {
         let binary = fs::read(repository.join(HELPER))
             .expect("build the Windows Job helper before running repository package checks");
         let source = fs::read(repository.join("native/windows-job.cs")).unwrap();
@@ -2002,6 +2011,18 @@ pub(crate) mod tests {
         (binary, source, receipt)
     }
 
+    #[cfg(windows)]
+    fn pinned_fixture_helper() -> (Vec<u8>, Vec<u8>, Value, &'static str) {
+        let (files, pin) = match std::env::var_os("MUSEBENCH_REBUILT_HELPER_FIXTURE") {
+            Some(root) => (read_helper_build(Path::new(&root)), REBUILT_TEST_HELPER_SHA),
+            None => (repository_helper_build(), HELPER_SHA),
+        };
+        let (binary, source, receipt) = files;
+        assert_eq!(sha(&source), HELPER_SOURCE_SHA);
+        assert_eq!(sha(&binary), pin);
+        (binary, source, receipt, pin)
+    }
+
     // Private fixture runs the exact validate_launch control flow with the real
     // pinned Node/helper but a synthetic license pin. It cannot mint a real
     // production marker; all paths are fresh disposable and deliberately kept.
@@ -2011,7 +2032,7 @@ pub(crate) mod tests {
         node: &Path,
         worker: &[u8],
     ) -> (LaunchValidation, PathBuf) {
-        let (binary, source, receipt) = repository_helper_build();
+        let (binary, source, receipt, pin) = pinned_fixture_helper();
         owner_fixture_with_helper(
             mode,
             node,
@@ -2019,7 +2040,7 @@ pub(crate) mod tests {
             binary,
             source,
             receipt,
-            HELPER_SHA,
+            pin,
             HELPER_SOURCE_SHA,
             None,
         )
@@ -2045,10 +2066,10 @@ pub(crate) mod tests {
         .unwrap();
         let binary_hash = sha(&binary);
         let source_hash = sha(&source);
-        assert_eq!(
-            source_hash,
-            "a0b7cdf8ed34d97f7117529acbd0a4bf564a3dc64a32ce323edf5b8e88b33063"
-        );
+        // Historical hello probe or the tracked owned broker in LF form.
+        assert!(matches!(source_hash.as_str(),
+            "a0b7cdf8ed34d97f7117529acbd0a4bf564a3dc64a32ce323edf5b8e88b33063" |
+            "67f59b34e0928e163dba3b1066dfb4d2e073384d868d0dc56744ad42efdfaffe"));
         assert_eq!(
             binary_hash,
             std::env::var("MUSEBENCH_LG_HELLO_SHA256").expect("candidate executable digest")
@@ -2098,6 +2119,8 @@ pub(crate) mod tests {
         let binary_hash = sha(&binary);
         let source_hash = sha(&source);
         assert!(matches!(source_hash.as_str(),
+            // Test-only gated ENTRY probe from build-launch-guard-probes.py.
+            "d59a1de52110dc5128cfc91d3608dec44e3b05f31ec0ef066867e225a9a59f08" |
             "fe5c2cac4d34e931ed897dc51fc31d7e97d50594dc6761ce91d2d7a28a547f3e" |
             "ffc40b5b7bea266fdfc4783a05463fa2fcee7c577f144a2bc4c71ade5c61a568" |
             "bff0a87c50367be9cfc6e5ae39f5a9566b7fc8a6b95e4f2bbc31e31f93281bc2" |
@@ -2317,11 +2340,25 @@ pub(crate) mod tests {
     #[test]
     #[cfg(windows)]
     fn production_helper_pins_reject_self_consistent_tampering() {
-        let (binary, source, receipt) = repository_helper_build();
+        let (binary, source, receipt, pin) = pinned_fixture_helper();
         for change_binary in [true, false] {
             let mut package = Package::new();
             package.replace_helper(&binary, &source, &receipt);
-            drop(package.validate_production_helper().unwrap());
+            let validate_fixture = |package: &Package| {
+                package.save();
+                let identity = TrustedIdentity {
+                    node: &package.node,
+                    node_license: &package.license,
+                    helper: pin,
+                    helper_source: HELPER_SOURCE_SHA,
+                };
+                validate_package_identity(&package.root, None, &identity)
+            };
+            drop(validate_fixture(&package).unwrap());
+            if pin != HELPER_SHA {
+                assert_eq!(package.validate_production_helper().unwrap_err().message,
+                    "pinned native helper build identity mismatch");
+            }
             let mut binary = binary.clone();
             let mut source = source.clone();
             let mut receipt = receipt.clone();
@@ -2335,6 +2372,8 @@ pub(crate) mod tests {
             // Even a fully refreshed receipt and both inventory fingerprints
             // cannot authorize new helper bytes or helper source.
             package.replace_helper(&binary, &source, &receipt);
+            assert_eq!(validate_fixture(&package).unwrap_err().message,
+                "pinned native helper build identity mismatch");
             let rejection = package.validate_production_helper().unwrap_err();
             assert_eq!(rejection.stage, "build");
             assert_eq!(

@@ -2318,10 +2318,11 @@ mod tests {
         Arc<musebench_platform::profile::PilotProfile>,
         HostOwner,
     ) {
-        fixture_host_mode(false)
+        fixture_host_mode(false, None)
     }
     fn fixture_host_mode(
         runtime: bool,
+        host_subdir: Option<&str>,
     ) -> (
         PathBuf,
         Arc<musebench_platform::profile::PilotProfile>,
@@ -2353,7 +2354,7 @@ mod tests {
         let owner = launch(
             profile.clone(),
             HostConfig {
-                directory: repo.clone(),
+                directory: host_subdir.map_or_else(|| repo.clone(), |dir| repo.join(dir)),
                 node: repo.join("artifacts/rust-migration/runtime-download/node.exe"),
                 generation: "runtime-panel".into(),
             },
@@ -2470,7 +2471,7 @@ mod tests {
         stale_control: bool,
     ) {
         cx.update(gpui_kit::init);
-        let (fixture, profile, mut host) = fixture_host_mode(true);
+        let (fixture, profile, mut host) = fixture_host_mode(true, None);
         let manual = mode == CodeTaskCreateParamsMode::Manual;
         let (mut service, mut state) = fixture_state_mode(&host.handle, mode);
         let target = state.active.clone().unwrap();
@@ -2947,7 +2948,14 @@ mod tests {
     }
     fn successive_native_operations(cx: &mut TestAppContext, handoff: bool) {
         cx.update(gpui_kit::init);
-        let (fixture, profile, mut owner) = fixture_host();
+        // The later ordinary host requires reviewedWorkflow, which the pilot
+        // adapter cannot supply. Exercise the last matching pilot controller
+        // (compat-fixtures.py workflow), including its real queue receipts.
+        let (fixture, profile, mut owner) = if handoff {
+            fixture_host()
+        } else {
+            fixture_host_mode(false, Some("rust/target/workflow-pilot-294bbeed"))
+        };
         let (mut service, mut state) = fixture_state(&owner.handle);
         let source = state.active.clone().unwrap();
         let recipient = if handoff {

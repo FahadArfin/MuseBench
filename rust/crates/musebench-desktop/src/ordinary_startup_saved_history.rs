@@ -96,7 +96,8 @@ pub(super) struct Message {
     #[serde(default)]
     attachments: Vec<Attachment>,
     #[serde(skip)]
-    screenshot: Option<screenshot::Preview>,
+    // Only the open preview needs the texture, target and zoom state.
+    screenshot: Option<Box<screenshot::Preview>>,
     #[serde(default)]
     unverified_attachments: bool,
     #[serde(skip)]
@@ -156,6 +157,11 @@ enum Page {
     Resume(history_viewport::Bookmark),
     Before(String),
     After(String),
+}
+
+fn disjoint_page(incoming: &[Message], retained: &[Message]) -> bool {
+    let ids: std::collections::HashSet<&str> = incoming.iter().map(|m| m.id.as_str()).collect();
+    ids.len() == incoming.len() && !retained.iter().any(|m| ids.contains(m.id.as_str()))
 }
 
 fn load_page(
@@ -351,14 +357,17 @@ impl Message {
     fn size(&self) -> usize {
         let fixed=std::mem::size_of::<Self>()+self.id.capacity()+self.role.capacity()+self.revision.capacity()
             + self.turn_id.as_ref().map_or(0, String::capacity) + self.at.as_ref().map_or(0, String::capacity);
+        let preview = self.screenshot.as_deref().map_or(0, std::mem::size_of_val);
+        let body = fixed + preview + self.text.capacity() + self.display_text.as_ref().map_or(0,String::capacity)
+            + self.matched.as_ref().map_or(0, |(_, text)| text.capacity());
+        if self.preview_links.capacity() == 0 && self.attachments.capacity() == 0 { return body; }
         let links=self.preview_links.capacity()*std::mem::size_of::<PreviewLink>()
             +self.preview_links.iter().map(|r|r.title.capacity()).sum::<usize>();
         let attachments=self.attachments.capacity()*std::mem::size_of::<Attachment>()
             +self.attachments.iter().map(|a|a.kind.capacity()+a.name.capacity()
                 +[&a.snapshot,&a.hash,&a.image_revision,&a.mime,&a.original_name,&a.note].iter().filter_map(|s|s.as_ref()).map(String::capacity).sum::<usize>()
                 +a.styles.as_ref().map_or(0,|v|v.to_string().len())).sum::<usize>();
-        fixed+self.text.capacity()+self.display_text.as_ref().map_or(0,String::capacity)+links+attachments
-            + self.matched.as_ref().map_or(0, |(_, text)| text.capacity())
+        body + links + attachments
     }
 }
 impl Attachment {
@@ -548,7 +557,7 @@ impl OrdinaryStartupView {
                         this.status="The comparison changed. Select a current reply to open it.".into();
                     } else if reviewed.as_ref().is_some_and(|hit| this.reviewed_history_hit(cx).as_ref() != Some(hit)) {
                         this.status = "The search changed. Select a current result.".into();
-                    } else if let Some(page)=result.filter(|p|!(older||newer)||p.messages.iter().all(|m|this.messages.iter().all(|old|old.id!=m.id))){
+                    } else if let Some(page)=result.filter(|p|!(older||newer)||disjoint_page(&p.messages, &this.messages)){
                         // A scroll during a background read wins over its dispatch-time
                         // bookmark. Explicit navigation has its own target.
                         let mut restore = restore;
@@ -622,8 +631,10 @@ impl OrdinaryStartupView {
         let follow=(older||newer)&&self.history_viewport.state.is_following_tail();
         if older {
             self.before = page.before;
-            page.messages.append(&mut self.messages);
-            self.messages = page.messages;
+            // Keep the existing window allocation while paging upward.
+            let added = page.messages.len();
+            self.messages.append(&mut page.messages);
+            self.messages.rotate_right(added);
         } else if newer {
             self.after = page.after;
             self.messages.append(&mut page.messages);
@@ -636,7 +647,7 @@ impl OrdinaryStartupView {
         self.trim_history_window(older,requested.as_ref().map(|a|a.id.as_str()));
         let anchor=requested.filter(|b|self.messages.iter().any(|m|m.id==b.id));
         let tail=self.after.is_none()&&anchor.is_none()&&(!older&&!newer||follow);
-        self.history_viewport.apply(&self.messages,anchor,tail,self.after.is_none());
+        self.history_viewport.apply_page(&self.messages,anchor,tail,self.after.is_none(),older||newer);
         self.remeasure_activity();
         if let Some(old) = previous {
             let closed_reader = self.response_actions.reader.take().is_some();

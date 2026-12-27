@@ -875,6 +875,14 @@ impl PlatformWindow for WindowsWindow {
     }
 
     fn activate(&self) {
+        // First presentation of an initially hidden window uses the same
+        // placement as a visible launch. No synthetic Alt key or foreground
+        // override is needed until reactivating an existing window.
+        if let Some(status) = self.0.state.initial_placement.take() {
+            self.0.state.initial_placement.set(Some(status));
+            self.0.set_window_placement().log_err();
+            return;
+        }
         let hwnd = self.0.hwnd;
         let this = self.0.clone();
         self.0

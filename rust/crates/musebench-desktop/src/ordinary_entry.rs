@@ -105,28 +105,51 @@ fn run_ordinary_admitted(args: &[String], selected: Option<ordinary_payload::Ord
         if let Some(palette) = settings_destination::SystemContrast::read() {
             gpui_kit::component::Theme::update(cx, |theme| palette.apply(theme));
         }
-        let ready = (|| -> Result<WorkspaceStart, Box<dyn std::error::Error>> {
-            let inputs = match pending {
-                Ok(package) => package,
-                Err(worker) => worker.join().map_err(|_| "Package verification failed")??,
-            };
-            prepare_workspace(&args, inputs)
-        })();
-        let startup = match ready {
-            Ok(startup) => startup,
-            Err(error) => {
-                *report.borrow_mut() = Some(error);
-                cx.quit();
-                return;
-            }
-        };
         cx.on_window_closed(|cx,_|if cx.windows().is_empty(){cx.quit();}).detach();
-        let options=WindowOptions{titlebar:Some(TitlebarOptions{title:Some("MuseBench".into()),appears_transparent:cfg!(all(windows,feature="standalone")),..Default::default()}),window_bounds:Some(WindowBounds::Windowed(Bounds::centered(None,size(px(1200.),px(850.)),cx))),app_id:Some(PILOT_ID.into()),..Default::default()};
-        let opened=match startup {
-            #[cfg(not(feature = "standalone"))]
-            WorkspaceStart::Full(actor)=>gpui_kit::open_window(options,cx,|window,cx|cx.new(|cx|OrdinaryCodeView::new(actor,window,cx))).map(|_|()),
-            WorkspaceStart::Saved(saved)=>gpui_kit::open_window(options,cx,|window,cx|cx.new(|cx|OrdinaryStartupView::new(saved,window,cx))).map(|_|()),
+        // Creating the DirectX swap chain can take several frames. Do that in
+        // parallel with inventory hashing. Never show an unverified window,
+        // initialize a profile early or let a failed admission render content.
+        let options = WindowOptions {
+            show: false,
+            titlebar: Some(TitlebarOptions {
+                title: Some("MuseBench".into()),
+                appears_transparent: cfg!(all(windows, feature="standalone")),
+                ..Default::default()
+            }),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                None, size(px(1200.), px(850.)), cx,
+            ))),
+            app_id: Some(PILOT_ID.into()),
+            ..Default::default()
         };
+        let opened = cx.open_window(options, |window, cx| {
+            let ready = (|| -> Result<WorkspaceStart, Box<dyn std::error::Error>> {
+                let inputs = match pending {
+                    Ok(package) => package,
+                    Err(worker) => worker.join().map_err(|_| "Package verification failed")??,
+                };
+                prepare_workspace(&args, inputs)
+            })();
+            let content: AnyView = match ready {
+                #[cfg(not(feature = "standalone"))]
+                Ok(WorkspaceStart::Full(actor)) =>
+                    cx.new(|cx| OrdinaryCodeView::new(actor, window, cx)).into(),
+                Ok(WorkspaceStart::Saved(saved)) =>
+                    cx.new(|cx| OrdinaryStartupView::new(saved, window, cx)).into(),
+                Err(error) => {
+                    *report.borrow_mut() = Some(error);
+                    let empty = cx.new(|_| gpui_kit::Empty);
+                    return cx.new(|cx| gpui_kit::base::Root::new(empty, window, cx));
+                }
+            };
+            let root = cx.new(|cx| gpui_kit::base::Root::new(content, window, cx));
+            window.activate_window();
+            root
+        });
+        if report.borrow().is_some() {
+            cx.quit();
+            return;
+        }
         if let Err(error) = opened {
             *report.borrow_mut() = Some(format!("Ordinary Code window unavailable: {error}").into());
             cx.quit();

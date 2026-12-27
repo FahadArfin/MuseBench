@@ -172,13 +172,13 @@ impl Timeline {
             }
             tracks.push(track);
         }
-        // A sidechain can contain clips outside the current inspector page.
+        // Match the saved timeline's gain calculation, including off-page
+        // clips. Ducking uses mute and gain even on image and title clips.
         let sources:std::collections::HashSet<_>=clips.iter().filter_map(|clip|clip.duck.as_ref().map(|d|d.track.as_str())).collect();
         let envelope_tracks=data["tracks"].as_array()?.iter()
             .filter(|track|track["id"].as_str().is_some_and(|id|sources.contains(id)))
             .map(|track|{
                 let clips=track["clips"].as_array()?.iter()
-                    .filter(|c| matches!(c["kind"].as_str(), Some("audio" | "video")))
                     .map(|c|json!({"start":c["start"],"duration":c["duration"],
                     "audio":{"gain":c["audio"]["gain"],"muted":c["audio"]["muted"]}})).collect::<Vec<_>>();
                 Some(json!({"id":track["id"],"gain":track["gain"],"muted":track["muted"],"clips":clips}))

@@ -22,7 +22,7 @@ pub(super) struct HistoryViewport {
     pub state: ListState,
     owner: Option<Selection>,
     ids: Vec<String>,
-    positions: Vec<Option<ReadingPosition>>,
+    positions: Vec<(usize, ReadingPosition)>,
     layouts: Vec<Option<[u8; 32]>>,
     parked: VecDeque<(Selection, Bookmark)>,
     paused: bool,
@@ -57,10 +57,10 @@ impl HistoryViewport {
         // GPUI backfills the top of a viewport when a short last part
         // leaves spare space. Its body and the top pixel can belong to
         // different rows. Keep both without retaining offscreen messages.
-        let position = self.positions.get(pos.item_ix)?.as_ref().or_else(|| {
-            self.positions.iter().enumerate().skip(pos.item_ix + 1).find_map(|(i, part)| {
-                part.as_ref().filter(|_| self.state.item_is_below_viewport(i) == Some(false))
-            })
+        // Most pages have no multipart or search positions at all.
+        let position = self.positions.iter().find_map(|(i, part)| {
+            (*i == pos.item_ix || (*i > pos.item_ix && self.state.item_is_below_viewport(*i) == Some(false)))
+                .then_some(part)
         });
         Some(Bookmark {
             id: self.ids.get(pos.item_ix)?.clone(),
@@ -151,61 +151,80 @@ impl HistoryViewport {
         follow: bool,
         at_live_edge: bool,
     ) {
+        self.apply_page(messages, anchor, follow, at_live_edge, false);
+    }
+
+    pub(super) fn apply_page(
+        &mut self,
+        messages: &[Message],
+        anchor: Option<Bookmark>,
+        follow: bool,
+        at_live_edge: bool,
+        extending: bool,
+    ) {
         if std::mem::take(&mut self.waiting_for_chat) && follow && anchor.is_none() {
             self.entered_at = Some(Instant::now());
         }
         self.sync_live_rows(0, 0);
-        let ids: Vec<_> = messages.iter().map(|row| row.id.clone()).collect();
         let old_count = self.ids.len();
-        let prefix = self
-            .ids
-            .iter()
-            .zip(&ids)
-            .take_while(|(a, b)| a == b)
-            .count();
-        let suffix = self
-            .ids
-            .iter()
-            .rev()
-            .zip(ids.iter().rev())
-            .take(old_count.min(ids.len()) - prefix)
-            .take_while(|(a, b)| a == b)
-            .count();
+        let count = messages.len();
+        let prefix = self.ids.iter().zip(messages)
+            .take_while(|(id, row)| *id == &row.id).count();
+        let suffix = self.ids.iter().rev().zip(messages.iter().rev())
+            .take(old_count.min(count) - prefix)
+            .take_while(|(id, row)| *id == &row.id).count();
+
         // A full window can simultaneously add a page and evict the opposite end.
         // Preserve the cached variable heights for the common run in the middle.
         let overlap = if prefix == 0 && suffix == 0 {
-            ids.first()
-                .and_then(|first| self.ids.iter().position(|id| id == first))
+            messages.first()
+                .and_then(|first| self.ids.iter().position(|id| id == &first.id))
                 .map(|old| (old, 0))
-                .or_else(|| {
-                    self.ids
-                        .first()
-                        .and_then(|first| ids.iter().position(|id| id == first))
-                        .map(|new| (0, new))
-                })
+                .or_else(|| self.ids.first()
+                    .and_then(|first| messages.iter().position(|row| &row.id == first))
+                    .map(|new| (0, new)))
         } else {
             None
         };
-        if let Some((old, new)) = overlap {
-            let same = self.ids[old..]
-                .iter()
-                .zip(&ids[new..])
-                .take_while(|(a, b)| a == b)
-                .count();
-            self.state
-                .splice(old + same..old_count, ids.len() - new - same);
+        let (old, new, same) = if let Some((old, new)) = overlap {
+            let same = self.ids[old..].iter().zip(&messages[new..])
+                .take_while(|(id, row)| *id == &row.id).count();
+            self.state.splice(old + same..old_count, count - new - same);
             self.state.splice(0..old, new);
-        } else if prefix + suffix != old_count || prefix + suffix != ids.len() {
-            self.state
-                .splice(prefix..old_count - suffix, ids.len() - prefix - suffix);
+            (old, new, same)
+        } else {
+            if prefix + suffix != old_count || prefix + suffix != count {
+                self.state.splice(prefix..old_count - suffix, count - prefix - suffix);
+            }
+            if prefix >= suffix { (0, 0, prefix) }
+            else { (old_count - suffix, count - suffix, suffix) }
+        };
+
+        // Only Before/After extend the same in-memory rows. A replacement page
+        // can carry new bodies under the same IDs and must be fingerprinted anew.
+        self.layouts.resize(old_count.max(count), None);
+        if extending && same != 0 {
+            self.layouts.copy_within(old..old + same, new);
         }
-        self.ids = ids;
+        self.layouts.truncate(count);
+        self.ids.resize_with(count, String::new);
         self.positions.clear();
-        self.positions.extend(messages.iter().map(Message::reading_position));
-        // Share scratch capacity across rows, then release it with this page update.
         let mut bytes = Vec::new();
-        self.layouts.clear();
-        self.layouts.extend(messages.iter().map(|row| row.row_layout_identity_in(&mut bytes)));
+        for (index, row) in messages.iter().enumerate() {
+            if self.ids[index] != row.id {
+                self.ids[index].clone_from(&row.id);
+            }
+            if let Some(part) = row.reading_position() {
+                self.positions.push((index, part));
+            }
+            // Helpful feedback can change without replacing the body. Dynamic
+            // previews and attachments never have a reusable layout identity.
+            if !extending || !(new..new + same).contains(&index)
+                || row.is_helpful().is_some() || self.layouts[index].is_none()
+            {
+                self.layouts[index] = row.row_layout_identity_in(&mut bytes);
+            }
+        }
         if follow {
             self.set_reading_pause(false);
         } else {
@@ -312,6 +331,29 @@ mod tests {
         messages[1].text.push('!');
         assert_ne!(messages[1].row_layout_identity_in(&mut scratch), Some(identity));
     }
+    #[gpui_kit::test]
+    fn paged_layout_cache_tracks_both_edges_and_refreshes_replaced_rows(cx: &mut TestAppContext) {
+        let _cx = cx.add_empty_window();
+        let mut v = HistoryViewport::new();
+        v.apply(&rows(20..80), None, true, true);
+        for range in [20..100, 40..120, 30..110, 10..110, 10..70, 10..10] {
+            let mut next = rows(range);
+            if let Some(row) = next.iter_mut().find(|row| row.id == "message-00040") {
+                row.set_helpful(true);
+            }
+            v.apply_page(&next, None, true, true, true);
+            assert_eq!(v.layouts, next.iter().map(Message::row_layout_identity).collect::<Vec<_>>());
+            assert!(v.positions.is_empty());
+        }
+        let mut replacement = rows(0..20);
+        v.apply(&replacement, None, true, true);
+        let before = v.layouts[7];
+        replacement[7].text.push('!');
+        v.apply(&replacement, None, true, true);
+        assert_ne!(before, v.layouts[7]);
+        assert_eq!(v.layouts[7], replacement[7].row_layout_identity());
+    }
+
     #[gpui_kit::test]
     fn chat_switch_animates_once_and_obsolete_reads_cannot_land_on_return(cx: &mut TestAppContext) {
         let cx = cx.add_empty_window();
