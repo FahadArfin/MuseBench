@@ -47,8 +47,15 @@ impl Capture {
 
 // Keep asynchronous results off the UI thread until the in-flight frame is captured.
 thread_local! {
+    static TOOLBAR: std::cell::Cell<Vec<gpui::Bounds<gpui::Pixels>>> = const { std::cell::Cell::new(Vec::new()) };
     static EDITOR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static HOLD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(in crate::ordinary_startup_view) fn record_toolbar(
+    bounds: Vec<gpui::Bounds<gpui::Pixels>>, _: &mut Window, _: &mut App,
+) {
+    TOOLBAR.set(bounds);
 }
 
 pub(in crate::ordinary_startup_view) fn holding_editor() -> bool {
@@ -207,6 +214,7 @@ enum Step {
 }
 
 struct Journey {
+    toolbar: Vec<gpui::Bounds<gpui::Pixels>>,
     preference_editor: Option<gpui::FocusHandle>,
     step: Step,
     deadline: Instant,
@@ -292,6 +300,8 @@ impl Journey {
             }
             Step::Switch if !view.busy() && view.composer.preview_ready(&view.selected) => {
                 if !self.shot.take(w, "chat-before-switch.jpg")? { return Ok(false); }
+                self.toolbar = TOOLBAR.take();
+                if self.toolbar.len() < 6 { return Err("Incomplete chat toolbar".into()); }
                 HOLD.set(true);
                 view.navigate_saved(navigation::Action::Task(self.other.project_id.clone(),
                     self.other.task_id.clone().unwrap()), w, cx);
@@ -300,11 +310,16 @@ impl Journey {
             Step::Returning if HOLD.get() => {
                 if !view.navigation.switching_chat || !view.steady_chat() { return Err("Lost switch".into()); }
                 if !self.shot.take(w, "chat-switch.jpg")? { return Ok(false); }
+                if self.toolbar != TOOLBAR.take() { return Err("Toolbar moved during navigation".into()); }
                 EDITOR.set(true);
                 HOLD.set(false);
             }
             Step::Returning if EDITOR.get() && !view.workspace_read_pending() && view.opening_chat_editor() => {
                 if !self.shot.take(w, "chat-opening.jpg")? { return Ok(false); }
+                let opening = TOOLBAR.take();
+                if self.toolbar != opening {
+                    return Err(format!("Toolbar changed while opening: {:?} -> {:?}", self.toolbar, opening));
+                }
                 EDITOR.set(false);
             }
             Step::Returning if !view.busy() && view.composer.preview_ready(&view.selected) => {
@@ -942,6 +957,7 @@ pub(in crate::ordinary_startup_view) fn run() {
         let WorkspaceStart::Saved(saved) = prepare(OrdinaryProfileMode::Existing);
         fs::File::create_new(folder.join("chat-enter.paced")).unwrap();
         let mut journey = Journey {
+            toolbar: Vec::new(),
             preference_editor: None,
             step: Step::Ready,
             deadline: Instant::now()

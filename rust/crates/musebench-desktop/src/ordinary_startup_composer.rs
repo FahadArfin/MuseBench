@@ -58,7 +58,10 @@ struct FirstSend {
     text: String,
 }
 
+const DRAFT_HINT: &str = "Ask Muse or type / for commands…";
+
 pub(super) struct Composer {
+    opening_toolbar: Option<ToolbarPreview>,
     first_send: Option<FirstSend>,
     files: draft_files::Files,
     media: draft_media::Media,
@@ -128,7 +131,7 @@ impl Composer {
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(2, 6)
-                .placeholder("Ask Muse or type / for commands…")
+                .placeholder(DRAFT_HINT)
         });
         let change = cx.subscribe_in(&input, window, |this, input, event, w, cx| {
             if matches!(event, InputEvent::Change){this.prompt_changed(&input,w,cx);}else if matches!(event,InputEvent::Blur){this.dismiss_prompt_hint(&input);}
@@ -158,6 +161,7 @@ impl Composer {
             media: draft_media::Media::new(window,cx),
             voice: voice::VoicePane::new(window,cx),
             bound: None,
+            opening_toolbar: None,
             first_send: None,
             owner: None,
             review_control_labels: None,
@@ -490,6 +494,7 @@ impl OrdinaryStartupView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.composer.opening_toolbar = None;
         self.composer.mode = owner.view().mode.clone();
         self.bind_saved_draft(owner);
         let baseline = &self.composer.baseline;
@@ -1379,6 +1384,38 @@ impl OrdinaryStartupView {
         cx.notify();
     }
 
+    fn opening_composer(&self, panel: Div, cx: &mut Context<Self>) -> Div {
+        let mut row = div().flex().items_center().gap_1().h(px(36.)).child(
+            Button::new("ordinary.composer.tools").ghost().rounded(px(16.))
+                .icon(ShellIcon::Plus).text_color(cx.theme().foreground).disabled(true),
+        );
+        if let Some(preview) = self.composer.opening_toolbar {
+            for (access, button) in preview.buttons(true, cx) {
+                if !access { row = row.child(div().flex_1()); }
+                row = row.child(button.disabled(true));
+            }
+        } else {
+            row = row.child(div().flex_1());
+        }
+        let input = &self.composer.input;
+        row = row.children(self.live_mic(input, true, cx));
+        if self.composer.opening_toolbar.is_some_and(|preview| preview.send) {
+            let send = Button::new("ordinary.saved.composer.review-muse").primary().icon(ShellIcon::ArrowUp)
+                .rounded_full().w(px(36.)).h(px(36.)).bg(cx.theme().primary)
+                .text_color(cx.theme().primary_foreground).disabled(true);
+            row = row.child(Self::composer_transition(send, true, cx));
+        } else if let Some(wave) = self.conversation_button(input, true, cx) {
+            row = row.child(Self::composer_transition(wave, false, cx));
+        }
+        #[cfg(all(test, feature = "standalone", debug_assertions))]
+        let row = row.on_children_prepainted(super::local_cli::private_window::chat_enter::record_toolbar);
+        panel.h(px(122.)).rounded(px(20.)).border_1().border_color(cx.theme().border)
+            .bg(cx.theme().muted).p_3()
+            .child(div().flex_1().pl(px(11.)).pr_2().pt_2().text_sm().text_color(cx.theme().muted_foreground)
+                .overflow_hidden().whitespace_nowrap().child(DRAFT_HINT))
+            .child(row)
+    }
+
     pub(super) fn render_composer(&mut self, busy: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
         if let Some(progress) = self.inline_progress_composer(window, cx) { return progress; }
         let composing = self.composer.composing(window, cx);
@@ -1403,11 +1440,8 @@ impl OrdinaryStartupView {
         let owner = self.composer.owner.as_ref().map(|o| o.view())
             .or_else(|| self.composer.control_view.as_ref().filter(|_| saving_control));
         let editable = self.composer.state == State::Ready || saving_control;
-        // The previous editor is detached before the incoming draft is read.
-        // Reserve the empty editor footprint without exposing stale text or actions.
         if self.opening_chat_editor() {
-            return panel.h(px(122.)).rounded(px(20.)).border_1()
-                .border_color(cx.theme().border).bg(cx.theme().muted);
+            return self.opening_composer(panel, cx);
         }
         if matches!(self.composer.state, State::Empty | State::Loading) {
             return panel;
@@ -1795,7 +1829,10 @@ impl OrdinaryStartupView {
             actions = actions.min_h(px(36.));
         }
         #[cfg(all(test, feature = "standalone", debug_assertions))]
-        let actions = actions.on_children_prepainted(voice::remember_voice_actions);
+        let actions = actions.on_children_prepainted(|bounds, window, cx| {
+            super::local_cli::private_window::chat_enter::record_toolbar(bounds.clone(), window, cx);
+            voice::remember_voice_actions(bounds, window, cx);
+        });
         panel.child(actions).child(scroll_details(details))
     }
 }

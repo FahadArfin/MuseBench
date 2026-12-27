@@ -30,7 +30,75 @@ fn effort_stops(current: &str) -> Vec<(&'static str, &'static str)> {
         .collect()
 }
 
+// Only display strings cross the handoff. The new chat supplies its own
+// editor, permissions and callbacks once its draft has been verified.
+#[derive(Clone, Copy)]
+struct ToolbarPreview {
+    access: &'static str,
+    effort: &'static str,
+    send: bool,
+}
+
+impl ToolbarPreview {
+    fn new(approval: &str, reasoning: &str, restricted: bool, send: bool) -> Self {
+        let access = if approval != "ask" {
+            "Review access"
+        } else if restricted {
+            "Restricted"
+        } else {
+            "Ask first"
+        };
+        let effort = EFFORTS
+            .iter()
+            .find(|(v, _)| *v == reasoning)
+            .map_or("Reasoning", |v| v.1);
+        Self { access, effort, send }
+    }
+
+    fn buttons(self, steady: bool, cx: &App) -> [(bool, Button); 2] {
+        let Self { access, effort, .. } = self;
+        [
+            (
+                true,
+                "composer.access",
+                ShellIcon::LockKeyhole,
+                access,
+                "Approvals and command access",
+            ),
+            (
+                false,
+                "composer.effort",
+                ShellIcon::Brain,
+                effort,
+                "Requested reasoning for this chat",
+            ),
+        ].map(|(access_menu, id, icon, title, hint)| {
+            let button = Button::new(id)
+                .ghost()
+                .compact()
+                .rounded(px(14.))
+                .px_2()
+                .bg(cx.theme().muted_foreground.opacity(0.09))
+                .icon(icon)
+                .label(title)
+                .accessibility_label(format!("{hint}: {title}"))
+                .when(steady, |b| b.text_color(cx.theme().foreground))
+                .tooltip(hint);
+            (access_menu, button)
+        })
+    }
+}
+
 impl OrdinaryStartupView {
+    pub(super) fn remember_toolbar(&mut self, cx: &App) {
+        self.composer.opening_toolbar = self.composer.owner.as_ref()
+            .and_then(|owner| owner.chat_controls())
+            .map(|(approval, effort)| ToolbarPreview::new(
+                approval, effort, self.composer_restricted(),
+                !musebench_core::composer_prediction::blank(&self.composer.input.read(cx).value()),
+            ));
+    }
+
     fn chat_control_row(&self, row: Div, locked: bool, cx: &mut Context<Self>) -> Div {
         let controls = match self.composer.owner.as_ref() {
             Some(owner) => owner.chat_controls(),
@@ -57,46 +125,9 @@ impl OrdinaryStartupView {
                 .child(div().flex_1());
         };
         let restricted = self.composer_restricted();
-        let access = if approval != "ask" {
-            "Review access"
-        } else if restricted {
-            "Restricted"
-        } else {
-            "Ask first"
-        }
-        .to_owned();
-        let effort = EFFORTS
-            .iter()
-            .find(|(v, _)| *v == reasoning)
-            .map_or("Reasoning", |v| v.1);
+        let labels = ToolbarPreview::new(approval, reasoning, restricted, false);
         let mut row = row;
-        for (access_menu, id, icon, title, hint) in [
-            (
-                true,
-                "composer.access",
-                ShellIcon::LockKeyhole,
-                access,
-                "Approvals and command access",
-            ),
-            (
-                false,
-                "composer.effort",
-                ShellIcon::Brain,
-                effort.to_owned(),
-                "Requested reasoning for this chat",
-            ),
-        ] {
-            let button = Button::new(id)
-                .ghost()
-                .compact()
-                .rounded(px(14.))
-                .px_2()
-                .bg(cx.theme().muted_foreground.opacity(0.09))
-                .icon(icon)
-                .label(title.clone())
-                .accessibility_label(format!("{hint}: {title}"))
-                .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
-                .tooltip(hint);
+        for (access_menu, button) in labels.buttons(self.steady_chat(), cx) {
             if !access_menu {
                 row = row.child(div().flex_1());
             }

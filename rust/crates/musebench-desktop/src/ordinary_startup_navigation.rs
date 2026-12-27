@@ -398,6 +398,7 @@ impl OrdinaryStartupView {
             self.focus_new_chat = None;
             self.collapse_inline_activity();
         }
+        self.remember_toolbar(cx);
         self.select_chat_cli(sidebar.active.as_ref());
         self.navigation.worktrees.clear();
         self.navigation.checkout_notices.clear();
