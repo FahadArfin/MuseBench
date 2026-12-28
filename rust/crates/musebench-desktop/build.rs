@@ -44,6 +44,13 @@ fn main() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
+    // Unoptimized GPUI layout and paint frames retain large temporaries.
+    // Reserve address space for the UI thread, committing pages on demand.
+    if env::var("OPT_LEVEL").as_deref() == Ok("0")
+        && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
+    {
+        println!("cargo:rustc-link-arg-bin=MuseBenchPilot=/STACK:33554432");
+    }
     println!("cargo:rerun-if-changed=assets/musebench.ico");
     println!("cargo:rerun-if-env-changed=WindowsSdkVerBinPath");
     println!("cargo:rerun-if-env-changed=WindowsSdkDir");
