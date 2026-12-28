@@ -41,6 +41,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22.14.0"
+      - name: Install locked packaging tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Prepare locked Rust dependencies
         working-directory: rust
         run: |
