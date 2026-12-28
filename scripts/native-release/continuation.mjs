@@ -232,10 +232,25 @@ export async function assertCleanContinuationSource(sourceRoot,expectedCommit){
 export async function collectRustCompiledResources({sourceRoot=PROJECT,generated,sourceOnly=false}={}){
  if(!path.isAbsolute(sourceRoot))throw Error('Absolute source root required.');await noLinks(sourceRoot);
  const sources=[],sourceRecords=[];let sourceBytes=0;
+ const pending=[];
  async function visit(directory){await noLinks(directory);for(const entry of await readdir(directory,{withFileTypes:true})){
   if(['target','.git'].includes(entry.name))continue;const file=path.join(directory,entry.name);await noLinks(file);
-  if(entry.isDirectory())await visit(file);else if(entry.name.endsWith('.rs')){const name=relative(sourceRoot,file),size=(await lstat(file)).size;if(size>COMPILED_SOURCE_FILE_LIMIT||(sourceBytes+=size)>COMPILED_SOURCE_TOTAL_LIMIT||sources.length>=50000)throw Error('Compiled resource source budget exceeded.');const bytes=await readFile(file),text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);if(bytes.length!==size||Buffer.from(text).compare(bytes))throw Error('Compiled resource source encoding changed.');sources.push({path:name,text});sourceRecords.push(await fileRecord(file,name));}
- }}await visit(path.join(sourceRoot,'rust'));ordered(sources);ordered(sourceRecords);
+  if(entry.isDirectory())await visit(file);else if(entry.name.endsWith('.rs')){
+   if(pending.length>=50000)throw Error('Compiled resource source budget exceeded.');
+   pending.push(file);
+  }
+ }}
+ await visit(path.join(sourceRoot,'rust'));
+ await verifyFilesBounded(pending,async file=>{
+  await noLinks(file);
+  const name=relative(sourceRoot,file),size=(await lstat(file)).size;
+  if(size>COMPILED_SOURCE_FILE_LIMIT||(sourceBytes+=size)>COMPILED_SOURCE_TOTAL_LIMIT)throw Error('Compiled resource source budget exceeded.');
+  const bytes=await readFile(file),text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  if(bytes.length!==size||Buffer.from(text).compare(bytes))throw Error('Compiled resource source encoding changed.');
+  sources.push({path:name,text});
+  sourceRecords.push(await fileRecord(file,name));
+ });
+ ordered(sources);ordered(sourceRecords);
  const files=[];for(const name of compiledResourceReferences(sources))files.push(await fileRecord(path.join(sourceRoot,name),name));
  const gpui=fixedGpuiShaderGenerator(sources),proof={schemaVersion:gpui?2:1,scope:gpui?'rust-includes-fixed-gpui-shaders':'rust-literal-includes-all-configurations',sources,files};
  validateCompiledResourceInputs(proof,[...sourceRecords,...files]);
@@ -255,12 +270,14 @@ export async function collectGpuiShaderOutput({sourceRoot=PROJECT,cargoOutputPat
 }
 
 export async function captureRustSourceInputs({sourceRoot=PROJECT}={}){
- const files=[];if(!path.isAbsolute(sourceRoot))throw Error('Absolute source root required.');const rustRoot=path.join(sourceRoot,'rust');
+ const files=[],pending=[];if(!path.isAbsolute(sourceRoot))throw Error('Absolute source root required.');const rustRoot=path.join(sourceRoot,'rust');
  async function visit(directory){await noLinks(directory);for(const entry of await readdir(directory,{withFileTypes:true})){
   const file=path.join(directory,entry.name),name=relative(rustRoot,file),vendored=vendoredRustInput('rust/'+name);
   if(['target','.git'].includes(entry.name)){if(vendored)throw Error('Unsupported vendor build or metadata directory.');continue;}await noLinks(file);
-  if(entry.isDirectory())await visit(file);else if(vendored||/\.(rs|toml)$/.test(entry.name)||entry.name==='Cargo.lock')files.push(await fileRecord(file,name));
- }}await visit(rustRoot);ordered(files);
+  if(entry.isDirectory())await visit(file);else if(vendored||/\.(rs|toml)$/.test(entry.name)||entry.name==='Cargo.lock')pending.push({file,name});
+ }}await visit(rustRoot);
+ await verifyFilesBounded(pending,async ({file,name})=>{files.push(await fileRecord(file,name));});
+ ordered(files);
  return {files,compiledResources:await collectRustCompiledResources({sourceRoot,sourceOnly:true})};
 }
 export function assertStableRustSourceInputs(before,after){if(!isDeepStrictEqual(before,after))throw Error('Rust source/resource membership or bytes changed; no stable receipt.');}

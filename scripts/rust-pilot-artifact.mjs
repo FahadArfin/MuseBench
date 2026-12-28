@@ -1,4 +1,4 @@
-import {createReadStream} from 'node:fs';
+import {createReadStream,lstatSync} from 'node:fs';
 // Standalone package validator: copied into the portable package; Node builtins only.
 import {lstat,realpath,readdir,readFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -58,7 +58,9 @@ export async function noLinks(file){
  file=path.resolve(file);let current=path.parse(file).root;
  for(const part of path.relative(current,file).split(path.sep).filter(Boolean)){
   current=path.join(current,part);
-  try{if((await lstat(current)).isSymbolicLink())throw Error('Package links and junctions are forbidden.');}catch(error){if(error.code!=='ENOENT')throw error;}
+  // Keep the full ancestor walk. Avoid a thread-pool round trip for every
+  // path component in this command-line validator (hundreds of thousands).
+  try{if(lstatSync(current).isSymbolicLink())throw Error('Package links and junctions are forbidden.');}catch(error){if(error.code!=='ENOENT')throw error;}
  }
 }
 export async function inventory(directory){

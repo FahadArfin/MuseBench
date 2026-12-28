@@ -88,6 +88,8 @@ jobs:
           node-version: "22.14.0"
       - name: Install locked packaging tools
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exercise source validation
+        run: node --test scripts/native-channel/source-check.test.mjs
       - run: rustup toolchain install 1.101.0 --profile minimal
       - name: Configure UI development build
         if: inputs.development
