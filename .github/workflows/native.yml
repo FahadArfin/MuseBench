@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      development:
+        description: Fast standalone build for UI testing only (no MSIX)
+        type: boolean
+        default: false
       package:
         description: Build a Windows preview alongside checks
         type: boolean
@@ -61,15 +65,16 @@ jobs:
         run: cargo test --locked -p musebench-public-web --lib native_channel
 
   preview:
-    if: github.event_name == 'workflow_dispatch' && inputs.package
+    if: github.event_name == 'workflow_dispatch' && (inputs.package || inputs.development)
     runs-on: windows-latest
     timeout-minutes: 120
     concurrency:
-      group: native-preview-${{ github.ref }}
+      group: native-preview-${{ github.ref }}-${{ inputs.development }}
       cancel-in-progress: true
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_BUILD_JOBS: "4"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: ${{ inputs.development && '0' || '3' }}
       RUSTUP_TOOLCHAIN: "1.101.0"
     steps:
       # Keep unmarked source files byte-identical to Git for resource validation.
@@ -86,7 +91,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: rust
-          shared-key: windows-preview
+          shared-key: ${{ inputs.development && 'windows-development' || 'windows-preview' }}
       - name: Prepare locked Rust dependencies
         working-directory: rust
         run: cargo fetch --locked
@@ -122,19 +127,20 @@ jobs:
           "Manifest SHA-256 $($package.manifestSha256)" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
-          name: MuseBench-Windows-${{ github.sha }}
+          name: MuseBench-${{ inputs.development && 'Development' || 'Windows' }}-${{ github.sha }}
+          compression-level: ${{ inputs.development && 1 || 6 }}
           path: ${{ runner.temp }}/preview/
           if-no-files-found: error
           retention-days: 7
       - name: Prepare Windows App Installer inputs
-        if: inputs.msix_version != ''
+        if: "!inputs.development && inputs.msix_version != ''"
         env:
           MSIX_VERSION: ${{ inputs.msix_version }}
           MSIX_PUBLISHER: ${{ inputs.publisher }}
         run: |
           ./scripts/native-channel/package.ps1 -Package "$env:RUNNER_TEMP/preview" -Output "$env:RUNNER_TEMP/channel" -Publisher $env:MSIX_PUBLISHER -Version $env:MSIX_VERSION -Commit $env:GITHUB_SHA
       - uses: actions/upload-artifact@v4
-        if: inputs.msix_version != ''
+        if: "!inputs.development && inputs.msix_version != ''"
         with:
           name: Unsigned-MSIX-${{ github.sha }}
           path: |

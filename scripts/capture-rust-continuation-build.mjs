@@ -15,6 +15,7 @@ const envKeys=['RUSTFLAGS','RUSTDOCFLAGS','CARGO_BUILD_TARGET','CARGO_TARGET_DIR
 // override values can contain paths or credentials, so record only digests.
 export function captureBuildEnvironment(source=process.env){
  const result=Object.fromEntries(envKeys.map(key=>[key,source[key]??null]));
+ if(source.CARGO_PROFILE_RELEASE_OPT_LEVEL!==undefined)result.CARGO_PROFILE_RELEASE_OPT_LEVEL=source.CARGO_PROFILE_RELEASE_OPT_LEVEL;
  for(const [name,value] of Object.entries(source).sort(([a],[b])=>a.localeCompare(b))){
   if(!/^CARGO_TARGET_[A-Z0-9_]+_(?:RUSTFLAGS|LINKER)$/i.test(name)||value===undefined||value===null)continue;
   const key=name.toUpperCase();
