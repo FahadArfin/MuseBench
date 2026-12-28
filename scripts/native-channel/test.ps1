@@ -27,6 +27,9 @@ foreach ($version in '1.0.0.0','1.1.0.0') {
         [version]$prior.Version -ge [version]$feed.Version)) { throw 'Unexpected identity change' }
     $prior = $feed
 }
+Set-Content "$app/profile.txt" 'not for distribution'
+try { New-ChannelFixture '1.2.0.0'; throw 'Accepted unrelated file' }
+catch { if ($_.Exception.Message -ne 'Unexpected package content') { throw } }
 Set-Content $exe 'changed'
 try { New-ChannelFixture '1.2.0.0'; throw 'Accepted modified payload' }
 catch { if ($_.Exception.Message -ne 'Wrong binary') { throw } }

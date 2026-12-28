@@ -9,6 +9,14 @@ on:
         description: Build a Windows preview alongside checks
         type: boolean
         default: false
+      msix_version:
+        description: Optional unsigned MSIX version (A.B.C.0, requires package and publisher)
+        type: string
+        required: false
+      publisher:
+        description: Public certificate subject for MSIX (CN=...)
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -116,5 +124,21 @@ jobs:
         with:
           name: MuseBench-Windows-${{ github.sha }}
           path: ${{ runner.temp }}/preview/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Prepare Windows App Installer inputs
+        if: inputs.msix_version != ''
+        env:
+          MSIX_VERSION: ${{ inputs.msix_version }}
+          MSIX_PUBLISHER: ${{ inputs.publisher }}
+        run: |
+          ./scripts/native-channel/package.ps1 -Package "$env:RUNNER_TEMP/preview" -Output "$env:RUNNER_TEMP/channel" -Publisher $env:MSIX_PUBLISHER -Version $env:MSIX_VERSION -Commit $env:GITHUB_SHA
+      - uses: actions/upload-artifact@v4
+        if: inputs.msix_version != ''
+        with:
+          name: Unsigned-MSIX-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/channel/*.msix
+            ${{ runner.temp }}/channel/*.appinstaller
           if-no-files-found: error
           retention-days: 7

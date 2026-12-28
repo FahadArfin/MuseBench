@@ -16,6 +16,24 @@ if ($manifest.sourceCommit -cne $Commit -or $manifest.executableFlavor -ne 'stan
     $manifest.target -ne 'x86_64-pc-windows-msvc') { throw 'Wrong native package' }
 $exe = @($manifest.files | Where-Object path -eq 'MuseBenchPilot.exe')
 if ($exe.Count -ne 1 -or (Get-FileHash "$inputDir/MuseBenchPilot.exe").Hash -ne $exe[0].sha256) { throw 'Wrong binary' }
+# Never copy unlisted files such as a profile placed alongside a portable build.
+$inventory = @{}
+foreach ($record in $manifest.files) {
+    if ($inventory.ContainsKey($record.path)) { throw 'Duplicate package entry' }
+    $inventory[$record.path] = $record.sha256
+}
+$items = Get-ChildItem -LiteralPath $inputDir -Force -Recurse
+foreach ($item in $items) {
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked payload' }
+    if ($item.PSIsContainer) { continue }
+    $name = $item.FullName.Substring($inputDir.Length + 1).Replace('\','/')
+    if ($name -ceq 'manifest.json') { continue }
+    if (!$inventory.ContainsKey($name) -or (Get-FileHash -LiteralPath $item.FullName).Hash -ne $inventory[$name]) {
+        throw 'Unexpected package content'
+    }
+    $inventory.Remove($name)
+}
+if ($inventory.Count) { throw 'Incomplete package' }
 $make = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" |
     Sort-Object FullName -Descending | Select-Object -First 1
 if (!$make) { throw 'Windows SDK required' }

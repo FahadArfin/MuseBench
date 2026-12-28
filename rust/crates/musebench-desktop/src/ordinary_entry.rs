@@ -29,10 +29,44 @@ fn run_ordinary_chooser(args:&[String])->Result<(),Box<dyn std::error::Error>> {
     let runtime=inputs.worker().cloned().map(musebench_platform::process::WorkRehomeRuntime::new);
     #[cfg(feature = "standalone")]
     let runtime:Option<musebench_platform::process::WorkRehomeRuntime>=None;
-    let Some(selected)=ordinary_profile_chooser::choose(runtime.as_ref())? else{return Ok(());};
+    // A packaged update replaces the application directory. Keep only the last
+    // profile location in per-user package state, never its contents or tokens.
+    let bookmark = managed_profile_bookmark();
+    let remembered = bookmark.as_ref().and_then(|file| {
+        if std::fs::metadata(file).ok()?.len() > 32768 { return None; }
+        let path = std::fs::read_to_string(file).ok()?;
+        let dir = std::path::Path::new(&path);
+        if !dir.is_absolute() || !dir.is_dir() { return None; }
+        Some(vec!["--ordinary-code".to_owned(), "--existing-native-data-dir".to_owned(), path])
+    });
+    let selected = match remembered {
+        Some(args) => args,
+        None => {
+            let Some(choice) = ordinary_profile_chooser::choose(runtime.as_ref())? else { return Ok(()); };
+            choice
+        }
+    };
     let result = run_ordinary_admitted(&selected, Some(inputs));
+    if result.is_ok() {
+        if let (Some(file), [mode, flag, path]) = (bookmark, selected.as_slice()) {
+            if mode == "--ordinary-code" && matches!(flag.as_str(), "--new-native-data-dir" | "--existing-native-data-dir") {
+                let _ = std::fs::write(file, path);
+            }
+        }
+    }
     if let Err(error) = &result { show_ordinary_start_failure(error.as_ref(),&selected); }
     result
+}
+#[cfg(windows)]
+fn managed_profile_bookmark() -> Option<std::path::PathBuf> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
+    let package = windows::ApplicationModel::Package::Current().ok()?;
+    if package.Id().ok()?.Name().ok()?.to_string_lossy() != "FahadArfin.MuseBench.Native"
+        || unsafe { GetAsyncKeyState(VK_SHIFT.0 as i32) } < 0 {
+        return None;
+    }
+    let folder = windows::Storage::ApplicationData::Current().ok()?.LocalFolder().ok()?;
+    Some(std::path::PathBuf::from(folder.Path().ok()?.to_os_string()).join("native-profile-path.txt"))
 }
 #[cfg(windows)]
 fn show_ordinary_start_failure(error:&(dyn std::error::Error + 'static), selected:&[String]) {
