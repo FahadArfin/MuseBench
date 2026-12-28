@@ -36,5 +36,7 @@ catch { if ($_.Exception.Message -ne 'Wrong binary') { throw } }
 if ((Get-Content "$profile/history") -ne 'fixture') { throw 'Fixture changed' }
 Write-Output 'MSIX layouts, upgrade identities and tamper rejection verified. No app installed.'
 if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
-    & "$PSScriptRoot/upgrade-test.ps1"
+    # Use Windows PowerShell only for the in-box Appx deployment module.
+    & powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/upgrade-test.ps1" -Root $root
+    if ($LASTEXITCODE) { throw 'Signed upgrade test failed' }
 }

@@ -1,4 +1,6 @@
 # Disposable GitHub-hosted Windows runner only. No production signing material.
+param([Parameter(Mandatory)][string]$Root)
+$profile = Join-Path $Root 'profile'
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
     $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch') { throw 'Hosted dispatch only' }
