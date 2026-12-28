@@ -4,10 +4,19 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      package:
+        description: Build a Windows preview alongside checks
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   standalone:
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [desktop, platform]
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -16,15 +25,24 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
+      RUSTUP_TOOLCHAIN: "1.101.0"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cargo check --locked -p musebench-desktop --features standalone
-      - run: cargo test --locked -p musebench-platform --lib muse_live
+      - run: rustup toolchain install 1.101.0 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: rust
+          shared-key: check-${{ matrix.task }}
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - if: matrix.task == 'desktop'
+        run: cargo check --locked -p musebench-desktop --features standalone
+      - if: matrix.task == 'platform'
+        run: cargo test --locked -p musebench-platform --lib muse_live
 
   preview:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.package
     runs-on: windows-latest
     timeout-minutes: 120
     concurrency:
@@ -32,7 +50,7 @@ jobs:
       cancel-in-progress: true
     env:
       CARGO_INCREMENTAL: "0"
-      CARGO_BUILD_JOBS: "2"
+      CARGO_BUILD_JOBS: "4"
       RUSTUP_TOOLCHAIN: "1.101.0"
     steps:
       # Keep unmarked source files byte-identical to Git for resource validation.
@@ -45,12 +63,14 @@ jobs:
           node-version: "22.14.0"
       - name: Install locked packaging tools
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: rustup toolchain install 1.101.0 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: rust
+          shared-key: windows-preview
       - name: Prepare locked Rust dependencies
         working-directory: rust
-        run: |
-          rustup toolchain install 1.101.0 --profile minimal
-          if ($LASTEXITCODE) { throw 'Rust toolchain installation failed' }
-          cargo fetch --locked
+        run: cargo fetch --locked
       - name: Restore reviewed supplemental notices
         run: |
           $zip = 'docs/validation/rust-gpui/licenses/windows-supplemental.zip'
