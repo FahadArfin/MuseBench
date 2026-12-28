@@ -35,3 +35,6 @@ try { New-ChannelFixture '1.2.0.0'; throw 'Accepted modified payload' }
 catch { if ($_.Exception.Message -ne 'Wrong binary') { throw } }
 if ((Get-Content "$profile/history") -ne 'fixture') { throw 'Fixture changed' }
 Write-Output 'MSIX layouts, upgrade identities and tamper rejection verified. No app installed.'
+if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+    & "$PSScriptRoot/upgrade-test.ps1"
+}

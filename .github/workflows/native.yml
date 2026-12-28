@@ -32,6 +32,9 @@ jobs:
         with:
           persist-credentials: false
       - run: ./scripts/native-channel/test.ps1
+        shell: powershell
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
 
   standalone:
     strategy:

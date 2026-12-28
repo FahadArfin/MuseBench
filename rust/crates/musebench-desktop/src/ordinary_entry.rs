@@ -33,10 +33,11 @@ fn run_ordinary_chooser(args:&[String])->Result<(),Box<dyn std::error::Error>> {
     // profile location in per-user package state, never its contents or tokens.
     let bookmark = managed_profile_bookmark();
     let remembered = bookmark.as_ref().and_then(|file| {
-        if std::fs::metadata(file).ok()?.len() > 32768 { return None; }
+        let meta = std::fs::symlink_metadata(file).ok()?;
+        if !meta.is_file() || meta.len() > 32768 { return None; }
         let path = std::fs::read_to_string(file).ok()?;
         let dir = std::path::Path::new(&path);
-        if !dir.is_absolute() || !dir.is_dir() { return None; }
+        if !dir.is_absolute() || path.starts_with(['/', '\\']) || !dir.is_dir() { return None; }
         Some(vec!["--ordinary-code".to_owned(), "--existing-native-data-dir".to_owned(), path])
     });
     let selected = match remembered {
@@ -47,15 +48,26 @@ fn run_ordinary_chooser(args:&[String])->Result<(),Box<dyn std::error::Error>> {
         }
     };
     let result = run_ordinary_admitted(&selected, Some(inputs));
-    if result.is_ok() {
-        if let (Some(file), [mode, flag, path]) = (bookmark, selected.as_slice()) {
-            if mode == "--ordinary-code" && matches!(flag.as_str(), "--new-native-data-dir" | "--existing-native-data-dir") {
-                let _ = std::fs::write(file, path);
-            }
-        }
-    }
     if let Err(error) = &result { show_ordinary_start_failure(error.as_ref(),&selected); }
     result
+}
+// Commit the pointer only after successful admission and window creation.
+// A forced shutdown must not truncate the previous profile location.
+#[cfg(windows)]
+fn remember_managed_profile(args: &[String]) -> std::io::Result<()> {
+    use std::io::Write;
+    let [mode, flag, path] = args else { return Ok(()); };
+    if mode != "--ordinary-code" || !matches!(flag.as_str(), "--new-native-data-dir" | "--existing-native-data-dir") {
+        return Ok(());
+    }
+    let Some(file) = managed_profile_bookmark() else { return Ok(()); };
+    if std::fs::read_to_string(&file).as_ref().ok() == Some(path) { return Ok(()); }
+    let temp = file.with_extension(format!("{}.tmp", std::process::id()));
+    let mut out = std::fs::File::create_new(&temp)?;
+    out.write_all(path.as_bytes())?;
+    out.sync_all()?;
+    drop(out);
+    std::fs::rename(temp, file)
 }
 #[cfg(windows)]
 fn managed_profile_bookmark() -> Option<std::path::PathBuf> {
@@ -119,6 +131,7 @@ fn run_ordinary_admitted(args: &[String], selected: Option<ordinary_payload::Ord
     // The chooser already owns a validated package. Never open a profile or
     // publish a window until the full inventory and every read guard are ready.
     let args = args.to_vec();
+    let remember = selected.is_some() && managed_profile_bookmark().is_some();
     let pending = match selected {
         Some(package) => Ok(package),
         None => {
@@ -187,6 +200,8 @@ fn run_ordinary_admitted(args: &[String], selected: Option<ordinary_payload::Ord
         if let Err(error) = opened {
             *report.borrow_mut() = Some(format!("Ordinary Code window unavailable: {error}").into());
             cx.quit();
+        } else if remember {
+            let _ = remember_managed_profile(&args);
         }
     });
     let result = failure.borrow_mut().take().map_or(Ok(()), Err);
