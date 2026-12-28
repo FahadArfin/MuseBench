@@ -633,6 +633,12 @@ impl OrdinaryStartupView {
             Page::Category(id) => format!("ordinary.settings.content.{id}"),
             Page::Customize(id) => format!("ordinary.settings.content.customize.{id}"),
         };
+        // Keep the browse position while an item or its installer is open.
+        let content_id = match page {
+            Page::Category(id) | Page::Customize(id) if catalog(id) =>
+                format!("{content_id}.{}", self.customize.catalog_view()),
+            _ => content_id,
+        };
         let body = div().id(SharedString::from(content_id)).flex_1().min_w_0().min_h_0().overflow_y_scroll()
             .child(div().w_full().flex().justify_center().px_4().py_6()
                 .child(div().w_full().max_w(px(if directory { 980. } else { 820. })).min_w_0()
@@ -667,10 +673,10 @@ impl OrdinaryStartupView {
         if matches!(page, Page::Category("general" | "notifications" | "voice" | "code")) {
             title_row = title_row.child(self.preference_reload(busy, cx));
         }
-        let mut panel = div().min_w_0().flex().flex_col().gap_4().child(title_row);
         if let Page::Customize(_) = page {
-            return panel.child(self.customize_controls(busy, cx));
+            return div().track_focus(&self.keyboard.settings).child(self.customize_controls(busy, cx));
         }
+        let mut panel = div().min_w_0().flex().flex_col().gap_4().child(title_row);
         if let Page::Category(id) = page {
             return match id {
                 "general" => {

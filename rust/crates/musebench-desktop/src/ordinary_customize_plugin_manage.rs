@@ -622,12 +622,12 @@ impl OrdinaryStartupView {
             {
                 panel = panel.child("The installed inventory has reached its limit of 250 packages.");
             }
-            return panel.child(Button::new("ordinary.plugin.package.install")
-                .label("Choose a local plugin folder")
+            return panel.child(div().flex().child(Button::new("ordinary.plugin.package.install")
+                .primary().rounded_full().icon(ShellIcon::Plus).label("Add plugin folder")
                 .on_activate(busy || state.plugin_edits(cx) || !scope.admits(self, &Action::Install, None),
                     cx.listener(move |view, _, w, cx| {
                         view.begin_plugin_management(scope.clone(), Action::Install, w, cx);
-                    })));
+                    }))));
         };
         let attempt = draft.scope.attempt;
         let key = |suffix: &str| SharedString::from(format!("ordinary.plugin.package.{attempt}.{suffix}"));

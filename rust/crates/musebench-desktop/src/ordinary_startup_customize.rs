@@ -37,6 +37,13 @@ struct Entry {
 }
 fn display_title(entry: &Entry) -> String {
     match entry.title.as_str() {
+        "gh-fix-ci" => return "Fix GitHub CI".into(),
+        "gh-address-comments" => return "GitHub Review Comments".into(),
+        "pr-review-toolkit" => return "PR Review Toolkit".into(),
+        "verification-before-completion" => return "Verify Before Handoff".into(),
+        "playground" => return "Playground".into(),
+        "speech" => return "Speech".into(),
+        "transcribe" => return "Transcribe".into(),
         "playwright" => return "Playwright".into(),
         "aspnet-core" => return "ASP.NET Core".into(),
         "winui-app" => return "WinUI App".into(),
@@ -90,8 +97,9 @@ fn results(kind: &str, query: &str) -> Vec<&'static Entry> {
         .iter()
         .filter(|v| {
             v.kind == kind
-                && (v.title.replace('-', " ").to_lowercase().contains(&needle) || [
+                && (display_title(v).to_lowercase().contains(&needle) || v.title.replace('-', " ").to_lowercase().contains(&needle) || [
                     v.title.as_str(),
+                    directory::caption(v),
                     &v.description,
                     &v.summary,
                     &v.publisher,
@@ -162,6 +170,12 @@ pub(super) struct Customize {
     notice: String,
 }
 impl Customize {
+    pub(super) fn catalog_view(&self) -> String {
+        if self.reviewing_server_recipe() || self.show_sources && self.details.is_none() { "manage".into() }
+        else if let Some(id) = &self.details { format!("detail.{id}") }
+        else { format!("browse.{}", self.offset) }
+    }
+
     pub(super) fn hooks_dirty(&self, cx: &App) -> bool {
         self.hooks.as_ref().is_some_and(|editor| editor.dirty(cx))
     }
@@ -246,7 +260,7 @@ impl Customize {
     pub(super) fn new(w: &mut Window, cx: &mut Context<OrdinaryStartupView>) -> Self {
         let query = cx.new(|cx| {
             InputState::new(w, cx)
-                .placeholder("Search by name, publisher or task")
+                .placeholder("Search extensions")
                 .validate(|s, _| s.encode_utf16().count() <= 200)
         });
         let installed_query = cx.new(|cx| InputState::new(w, cx)
@@ -408,15 +422,44 @@ impl OrdinaryStartupView {
         }).detach();
         cx.notify();
     }
+    #[cfg(test)]
+    pub(in crate::ordinary_startup_view) fn fixture_catalog_item(&mut self, id: &str, cx: &mut Context<Self>) {
+        assert!(recommendation_visible(self.customize.kind, "", "", 0, id));
+        self.customize.details = Some(id.to_string());
+        cx.notify();
+    }
+
+    pub(super) fn show_catalog_manager(&mut self, tab: &'static str, cx: &mut Context<Self>) {
+        if self.busy() || self.customize.shown_tab() != Some(tab) || self.customize.pending
+            || self.customize.show_sources || self.customize.confirm || self.customize.skill_edits(cx)
+            || self.customize.server_edits(cx) || self.customize.plugin_edits(cx)
+            || self.customize.hooks_dirty(cx) { return; }
+        self.customize.show_sources = true;
+        self.customize.details = None;
+        if matches!(tab, "plugins" | "skills" | "mcp") {
+            self.refresh_customize(cx);
+        }
+        cx.notify();
+    }
+
+    fn catalog_manage_button(&self, tab: &'static str, label: &'static str, disabled: bool,
+                             cx: &mut Context<Self>) -> Button {
+        Button::new("settings.customize.sources").rounded_full()
+            .icon(ShellIcon::SlidersHorizontal).label(label)
+            .on_activate(disabled, cx.listener(move |v,_,w,cx| {
+                if w.is_window_active() { v.show_catalog_manager(tab, cx); }
+            }))
+    }
+
     pub(super) fn customize_controls(&self, busy: bool, cx: &mut Context<Self>) -> Div {
         let state = &self.customize;
         let dirty = state.hooks_dirty(cx) || state.skill_edits(cx) || state.server_edits(cx)
             || state.plugin_edits(cx);
         use gpui_kit::component::{Icon, Selectable};
         let muted = cx.theme().muted_foreground;
-        let (browse, _hint, manage) = directory::labels(state.kind);
+        let manage = directory::manage_label(state.kind);
         let border = cx.theme().border;
-        let mut panel = div().min_w_0().flex().flex_col().gap_2();
+        let mut panel = div().min_w_0().flex().flex_col().gap_3();
         if !state.shown {
             return panel.child(Button::new("settings.customize.open").label("Customize")
                 .on_activate(busy || dirty,cx.listener(|this,_,w,cx| this.route_catalog_button(w,cx))));
@@ -445,73 +488,99 @@ impl OrdinaryStartupView {
             || state.owner.is_some() || state.hooks.is_some() || state.confirm;
         let tab = state.kind;
         let open = state.show_sources;
-        let mut tools = div().flex().items_center().gap_1();
-        if (cfg!(feature = "standalone") || matches!(tab, "skills" | "mcp" | "plugins"))
-            && !state.discovery_private() && !state.inspect_private() && !state.plugin_private()
-            && !state.server_private() && !state.skill_private()
-            && (state.owner.is_none() || (open && tab == "skills"))
-            && state.hooks.is_none() && !state.confirm {
-            tools = tools.child(Button::new("settings.customize.sources").ghost()
-                .icon(ShellIcon::SlidersHorizontal).selected(inspecting)
-                .label(if open {"Browse"} else if matches!(tab, "plugins" | "skills") {"Installed"} else {manage})
-                .tooltip("Installed extensions and tool sources")
-                .on_activate(busy || dirty || state.pending,
-                    cx.listener(move |v,_,_,cx| {
-                        if v.customize.shown_tab() == Some(tab) && !v.customize.pending && v.customize.show_sources == open {
-                            if open && tab == "skills" {
-                                if v.customize.skill_private() || v.customize.skill_edits(cx)
-                                    || v.customize.inspect_private() || v.customize.confirm { return; }
-                                v.customize.owner = None;
-                                v.customize.skills = None;
-                                v.customize.skill_offset = 0;
-                            }
-                            v.customize.show_sources = !open;
-                            v.customize.details = None;
-                            if !open && matches!(tab, "plugins" | "skills" | "mcp") {
-                                v.refresh_customize(cx);
-                            }
-                            cx.notify();
-                        }
-                    })));
+        let detail = state.details.as_deref();
+        let mut toolbar = div().flex().flex_wrap().items_center().gap_2();
+        if self.selected_customize_tab().is_some() {
+            toolbar = toolbar.child(tabs);
         }
-        panel=panel.child(div().flex().items_center().justify_between().flex_wrap().gap_2()
-            .border_b_1().border_color(border).pb_2().child(tabs).child(tools));
+        if self.selected_customize_tab().is_none() && !inspecting && detail.is_none() {
+            toolbar = toolbar.child(div().text_sm().text_color(muted).child(match tab {
+                "skills" | "plugins" => "Browse local setup guides",
+                "hooks" => "Templates",
+                _ => "Browse",
+            }));
+        }
+        toolbar = toolbar.child(div().flex_1());
+        let locked = dirty || state.pending || state.confirm || state.discovery_private()
+            || state.inspect_private() || state.skill_private() || state.instructions.active()
+            || state.project_mcp.active();
+        if open && !state.discovery_private() && !state.inspect_private() && !state.skill_private()
+            && !state.instructions.active() && !state.project_mcp.active() && !state.confirm {
+            if cfg!(feature = "standalone") {
+                toolbar = toolbar.child(self.discovery_controls(busy || dirty, cx));
+            }
+            if matches!(tab, "skills" | "mcp" | "plugins") {
+                toolbar = toolbar.child(Button::new("settings.customize.inspect").ghost().compact().rounded_full()
+                    .icon(ShellIcon::RefreshCw).tooltip("Refresh inventory").accessibility_label("Refresh inventory")
+                    .on_activate(busy || dirty || state.pending || self.selected != self.saved.sidebar.active,
+                        cx.listener(|this, _, _, cx| this.refresh_customize(cx))));
+            }
+        }
+        if detail.is_some() || inspecting {
+            toolbar = toolbar.child(Button::new("settings.customize.browse").ghost().rounded_full()
+                .icon(ShellIcon::ArrowLeft).label("Browse")
+                .on_activate(busy || locked, cx.listener(move |v,_,w,cx| {
+                    let s = &mut v.customize;
+                    if s.shown_tab() != Some(tab) || s.pending || s.confirm || s.discovery_private()
+                        || s.inspect_private() || s.skill_private() || s.instructions.active()
+                        || s.project_mcp.active() || s.hooks_dirty(cx) || s.skill_edits(cx)
+                        || s.server_edits(cx) || s.plugin_edits(cx) || !w.is_window_active() { return; }
+                    // Drop inventory handles, keeping the directory query, topic and page.
+                    s.plugins = Default::default();
+                    s.servers = Default::default();
+                    s.skills = None;
+                    s.skill_offset = 0;
+                    s.owner = None;
+                    s.hooks = None;
+                    s.hook_revision = s.hook_revision.wrapping_add(1);
+                    s.show_sources = false;
+                    s.details = None;
+                    s.notice.clear();
+                    cx.notify();
+                })));
+        } else {
+            let label = match tab {
+                "plugins" | "skills" => "Install & manage",
+                "mcp" => "Add & manage",
+                _ => manage,
+            };
+            toolbar = toolbar.child(self.catalog_manage_button(tab, label, busy || locked, cx));
+        }
+        panel = panel.child(toolbar);
         if state.kind == "skills" && state.instructions.active() {
             return panel.child(self.instruction_controls(busy, cx));
         }
         if state.kind == "mcp" && state.project_mcp.active() {
             return panel.child(self.project_mcp_controls(busy, cx));
         }
-        if inspecting && tab != "hooks" {
-            panel = panel.child(div().pt_2().font_weight(FontWeight::SEMIBOLD).child(manage));
-        }
-        if inspecting && cfg!(feature = "standalone") {
-            panel = panel.child(self.discovery_controls(busy || dirty || state.confirm, cx));
-            if state.discovery_private() { return panel; }
+        let shell = panel;
+        let mut panel = if inspecting && !state.reviewing_server_recipe() && !(tab == "hooks" && detail.is_some()) {
+            let (icon, title) = match tab {
+                "plugins" => (ShellIcon::Puzzle, "Local plugins"),
+                "skills" => (ShellIcon::Sparkles, "Your skills"),
+                "connectors" => (ShellIcon::Plug, "Connected apps"),
+                "hooks" => (ShellIcon::Webhook, "Project hooks"),
+                _ => (ShellIcon::Server, "Configured servers"),
+            };
+            super::settings_routes::setting_group(icon, title, cx)
+        } else { div().flex().flex_col().min_w_0().gap_3() };
+        if cfg!(feature = "standalone") && state.discovery_private() {
+            return shell.child(panel.child(self.discovery_controls(busy || dirty || state.confirm, cx)));
         }
         #[cfg(feature = "standalone")]
         if state.kind == "connectors" && inspecting {
             panel = panel.child(self.muse_connector_shortcuts(busy || dirty, cx));
         }
-        if state.kind == "hooks" && (inspecting || !state.notice.is_empty()) {
+        if state.kind == "hooks" && detail.is_none() && (inspecting || !state.notice.is_empty()) {
             panel = panel.child(self.hook_controls(busy, cx));
-        }
-        if inspecting && matches!(state.kind,"skills"|"mcp"|"plugins") {panel = panel.child(
-            Button::new("settings.customize.inspect")
-                .label(match state.kind{"mcp"=>"View configured servers","plugins"=>"View installed plugins",_=>"View local skills"})
-                .on_activate(
-                    busy || dirty || self.selected != self.saved.sidebar.active,
-                    cx.listener(|this, _, _, cx| this.refresh_customize(cx)),
-                ),
-        );
         }
         if state.kind == "mcp" && (inspecting || state.reviewing_server_recipe() || !state.notice.is_empty()) {
             panel = panel.child(self.server_controls(busy, cx));
-            if state.reviewing_server_recipe() { return panel; }
+            if state.reviewing_server_recipe() { return shell.child(panel); }
         }
         if state.kind == "plugins" {
             panel = panel.child(self.plugin_controls(busy, cx));
-            if state.plugin_private() || state.inspect_private() { return panel; }
+            if state.plugin_private() || state.inspect_private() { return shell.child(panel); }
         }
         if let Some((_, owner)) = state.owner.as_ref().filter(|(s, _)| {
             s == &self.selected && self.selected == self.saved.sidebar.active
@@ -568,24 +637,74 @@ impl OrdinaryStartupView {
                 }
             }
         }
-        if open && state.kind != "hooks" && !state.confirm && (state.owner.is_none() || tab == "skills") {
+        if inspecting && tab != "hooks" {
             if !matches!(state.kind, "plugins" | "mcp") && !state.notice.is_empty() {
                 panel = panel.child(div().id("settings.customize.status").role(Role::Status).child(state.notice.clone()));
             }
-            return panel;
+            return shell.child(panel);
         }
+        let mut panel = if !state.notice.is_empty() || inspecting { shell.child(panel) } else { shell };
         let topic = state.topic;
-        let total_available = catalog().iter().filter(|e| e.kind == state.kind).count();
-        panel = panel.child(div().id("settings.customize.heading").role(Role::Heading)
-            .flex().items_center().gap_2().pt_3()
-            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(browse))
-            .child(div().text_xs().text_color(muted).rounded_lg().px_2().py_1()
-                .bg(cx.theme().muted).child(total_available.to_string())))
-            ;
         let search_query = state.query.read(cx).value().to_string();
         let search_field = state.query.clone();
         let search_kind = state.kind;
         let search_offset = state.offset;
+        if let Some(entry) = detail.and_then(|id| directory::filtered(tab, &search_query, topic)
+            .into_iter().skip(search_offset).take(30).find(|item| item.id == id)) {
+            let publisher = if entry.publisher == "openai" { "OpenAI" } else { entry.publisher.as_str() };
+            let mut card = div().flex().flex_col().min_w_0().gap_3().p_5().rounded(px(18.))
+                .border_1().border_color(border).bg(cx.theme().sidebar)
+                .child(div().flex().items_center().gap_3().child(directory::mark(entry, cx))
+                    .child(div().min_w_0().flex_1().flex().flex_col().gap_1()
+                        .child(div().id("settings.customize.heading").role(Role::Heading)
+                            .text_lg().font_weight(FontWeight::SEMIBOLD).child(display_title(entry)))
+                        .child(div().text_sm().text_color(muted)
+                            .child(if entry.title.eq_ignore_ascii_case(publisher) { directory::category_label(&entry.category).to_string() } else { format!("{}  ·  {publisher}", directory::category_label(&entry.category)) }))))
+                .child(entry.description.clone());
+            if let Some(setup) = self.server_recipe_controls(entry, busy || dirty, cx) {
+                card = card.child(setup);
+            } else if tab == "hooks" {
+                card = card.child("Review the draft before enabling it.");
+                if state.hooks.is_some() {
+                    card = card.child(self.hook_starter(entry, busy, cx))
+                        .child(self.hook_controls(busy, cx));
+                } else {
+                    card = card.child(self.hook_controls(busy, cx))
+                        .child(self.hook_starter(entry, busy, cx));
+                }
+            } else {
+                if entry.compatibility == "unverified" {
+                    card = card.child(div().text_sm().font_weight(FontWeight::SEMIBOLD)
+                        .child("Compatibility unverified"));
+                }
+                card = card.child(div().text_sm().text_color(muted).child(entry.setup.clone()));
+                if matches!(tab, "skills" | "plugins" | "mcp") {
+                    let label = match tab {
+                        "plugins" => "Add local plugin",
+                        "skills" => "Import or create a skill",
+                        _ => "Configure servers",
+                    };
+                    let mut actions = div().flex().flex_wrap().gap_2()
+                        .child(self.catalog_manage_button(tab, label, busy || locked, cx).primary());
+                    if let Some(url) = directory::source_url(entry) {
+                        let id = entry.id.clone();
+                        actions = actions.child(Button::new("settings.customize.github").rounded_full()
+                            .label("View on GitHub ↗").tooltip(url.clone())
+                            .on_activate(busy || locked, cx.listener(move |v,_,w,cx| {
+                                if !v.busy() && !v.closing && w.is_visible() && w.is_window_active()
+                                    && v.section == Section::Appearance && v.customize.shown_tab() == Some(tab)
+                                    && v.customize.details.as_deref() == Some(id.as_str()) {
+                                    cx.open_url(&url);
+                                }
+                            })));
+                    }
+                    card = card.child(actions);
+                }
+                #[cfg(feature = "standalone")]
+                if tab == "connectors" { card = card.child(self.muse_connector_shortcuts(busy || dirty, cx)); }
+            }
+            return panel.child(card);
+        }
         let mut search=div().flex().items_center().gap_2().w_full().min_w_0()
             .child(div().flex_1().min_w_0().child(Input::new(&state.query)
                 .prefix(Icon::new(ShellIcon::Search).size(px(15.)).text_color(muted))
@@ -603,10 +722,13 @@ impl OrdinaryStartupView {
         }
         panel = panel.child(search);
         let mut filters = div().flex().flex_wrap().gap_1().items_center();
-        for key in directory::topics(search_kind) {
+        let mut topics = directory::topics(search_kind);
+        if matches!(tab, "mcp" | "connectors") { topics.insert(1, "@setup"); }
+        for key in topics {
             filters = filters.child(Button::new(SharedString::from(format!("settings.customize.topic.{key}")))
-                .ghost().compact().label(directory::category_label(key)).selected(topic==key).toggled(topic==key)
-                .text_color(if topic==key {cx.theme().foreground} else {muted})
+                .ghost().compact().rounded_full().label(directory::category_label(key)).selected(topic==key).toggled(topic==key)
+                .bg(if topic==key {cx.theme().primary.opacity(0.15)} else {cx.theme().background})
+                .text_color(if topic==key {cx.theme().primary} else {muted})
                 .on_activate(busy || state.pending, cx.listener(move |v,_,w,cx| {
                     if v.customize.shown_tab()!=Some(search_kind) || v.customize.topic!=topic
                         || v.customize.pending || !w.is_window_active() || shortcuts::native_composition() { return; }
@@ -616,22 +738,24 @@ impl OrdinaryStartupView {
                     cx.notify();
                 })));
         }
-        panel = panel.child(filters);
         let matched = directory::filtered(state.kind, &search_query, topic);
         let total = matched.len();
         let limit = 30;
+        let count = if total > limit {
+            format!("{}–{} of {total}", state.offset + 1, (state.offset + limit).min(total))
+        } else { total.to_string() };
+        panel = panel.child(div().flex().items_center().gap_2()
+            .child(filters.flex_1().min_w_0())
+            .child(div().text_sm().text_color(muted).child(count)));
         if total == 0 {
             panel = panel.child(div().id("settings.customize.search.empty").role(Role::Status)
+                .p_5().rounded(px(16.)).bg(cx.theme().sidebar)
                 .child("No matches. Try another search or select All."));
-        } else if total > 30 || !search_query.is_empty() || !topic.is_empty() {
-            panel = panel.child(div().text_sm().text_color(muted).child(format!(
-                "{}–{} of {total}", state.offset + 1, (state.offset + 30).min(total)
-            )));
         }
-        let mut grid = div().min_w_0().flex().flex_wrap().gap_x_4();
+        let mut grid = div().min_w_0().flex().flex_wrap().gap_2();
         for entry in matched.iter().skip(state.offset).take(limit) {
             let id = entry.id.clone();
-            let expanded=state.details.as_deref()==Some(id.as_str());
+            let quick_setup = servers::has_recipe(entry);
             let title=display_title(entry);
             let row_query = search_query.clone();
             let row_field = search_field.clone();
@@ -642,14 +766,19 @@ impl OrdinaryStartupView {
                 format!("{}  ·  {}", directory::category_label(&entry.category), publisher)
             };
             let tile = Button::new(SharedString::from(format!("settings.customize.item.{}", entry.id)))
-                .ghost().selected(expanded).toggled(expanded).w_full().min_w_0().h(px(68.)).rounded(px(14.)).px_3().bg(cx.theme().muted.opacity(0.55))
+                .ghost().w_full().min_w_0().h(px(78.)).rounded(px(16.)).px_3()
+                .border_1().border_color(border).bg(cx.theme().sidebar)
                 .accessibility_label(format!("{title} · {publisher} · {}",entry.summary))
-                .tooltip(entry.summary.clone())
+                .tooltip(format!("{publisher} · {}", entry.summary))
                 .child(div().flex().items_center().min_w_0().w_full().gap_3()
                     .child(directory::mark(entry,cx))
                     .child(div().flex_1().min_w_0().flex().flex_col().gap_1()
-                        .child(div().truncate().font_weight(FontWeight::SEMIBOLD).child(title))
-                        .child(div().truncate().text_sm().text_color(muted).child(entry.summary.clone()))))
+                        .child(div().flex().items_center().gap_2()
+                            .child(div().flex_1().truncate().font_weight(FontWeight::SEMIBOLD).child(title))
+                            .children(quick_setup.then(|| div().text_xs().rounded_full().px_2().py_1()
+                                .bg(cx.theme().primary.opacity(0.12)).text_color(cx.theme().primary).child("Set up"))))
+                        .child(div().truncate().text_sm().text_color(muted).child(directory::caption(entry))))
+                    .child(Icon::new(ShellIcon::ChevronRight).size(px(14.)).text_color(muted)))
                 .on_activate(
                     busy || state.pending,
                     cx.listener(move |this, _, w, cx| {
@@ -668,55 +797,20 @@ impl OrdinaryStartupView {
                         cx.notify();
                     }),
                 );
-            let cell = div().flex_grow(1.).min_w(px(268.)).max_w_full().py_1()
-                .child(tile);
-            if !expanded {
-                grid = grid.child(cell.w(relative(0.48)));
-                continue;
-            }
-            panel = panel.child(grid).child(cell.w_full());
-            grid = div().min_w_0().flex().flex_wrap().gap_x_4();
-            {
-                let detail = div().flex().flex_col().gap_2().p_3().rounded_lg()
-                    .bg(cx.theme().muted.opacity(0.45)).text_sm()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(publisher))
-                    .children((entry.description != entry.summary).then(|| entry.description.clone()))
-                    .child(div().pt_1().font_weight(FontWeight::SEMIBOLD).child(match entry.compatibility.as_str() {
-                        "unverified" => "Setup · Compatibility unverified", "template" => "Draft template",
-                        "recipe" => "Server setup", _ => "Setup requirements",
-                    }))
-                    .child(div().text_color(muted).child(entry.setup.clone()));
-                panel = panel.child(detail);
-                if !inspecting && matches!(tab, "plugins" | "skills") {
-                    panel = panel.child(Button::new("settings.customize.setup.local").compact()
-                        .label(if tab == "plugins" {"Manage local plugins"} else {"Manage local skills"})
-                        .on_activate(busy || dirty || state.pending, cx.listener(move |v,_,_,cx| {
-                            if v.customize.shown_tab() != Some(tab) || v.customize.pending { return; }
-                            v.customize.show_sources = true;
-                            v.customize.details = None;
-                            v.refresh_customize(cx);
-                            cx.notify();
-                        })));
-                }
-                if state.kind == "hooks" {
-                    if !inspecting && state.notice.is_empty() {
-                        panel = panel.child(self.hook_controls(busy, cx));
-                    }
-                    panel = panel.child(self.hook_starter(*entry, busy, cx));
-                }
-                if let Some(setup) = self.server_recipe_controls(*entry, busy || dirty, cx) {
-                    panel = panel.child(setup);
-                }
-            }
+            grid = grid.child(div().flex_grow(1.).min_w(px(290.)).max_w_full().w(relative(0.48)).child(tile));
+        }
+        // Balance the last pair so a lone tile keeps the same width.
+        if matched.iter().skip(state.offset).take(limit).count() % 2 == 1 {
+            grid = grid.child(div().flex_grow(1.).w(relative(0.48)).min_w(px(290.)).max_w_full());
         }
         panel = panel.child(grid);
         if total > 30 {
             let prev_query = search_query.clone(); let next_query = search_query.clone();
             let prev_field = search_field.clone(); let next_field = search_field.clone();
-            panel = panel
+            let pages = div().flex().justify_center().gap_2()
                 .child(
-                    Button::new("settings.customize.prev")
-                        .label("Previous recommendations")
+                    Button::new("settings.customize.prev").rounded_full()
+                        .label("Previous")
                         .on_activate(
                             busy || state.offset == 0,
                             cx.listener(move |this, _, w, cx| {
@@ -736,8 +830,8 @@ impl OrdinaryStartupView {
                         ),
                 )
                 .child(
-                    Button::new("settings.customize.next")
-                        .label("More recommendations")
+                    Button::new("settings.customize.next").rounded_full()
+                        .label("Next")
                         .on_activate(
                             busy || state.offset.saturating_add(30) >= total,
                             cx.listener(move |this, _, w, cx| {
@@ -756,6 +850,7 @@ impl OrdinaryStartupView {
                             }),
                         ),
                 );
+            panel = panel.child(pages);
         }
         if !matches!(state.kind, "hooks" | "mcp" | "plugins") && !state.notice.is_empty() {
             panel = panel.child(
@@ -772,14 +867,11 @@ impl OrdinaryStartupView {
 #[cfg(test)]
 #[::core::prelude::v1::test]
 fn native_customize_catalog_matches_original_recommended_directory() {
-    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let original=std::process::Command::new("node").current_dir(repo).args(["--input-type=module","-e",r#"
-import{searchCuratedExtensions as search}from'./src/shared/extension-catalog.mjs';
-const samples=[['skills',''],['plugins',''],['mcp',''],['connectors',''],['hooks',''],['skills',' GitHub '],['mcp','unknown unmatched source']];
-const all=samples.map(([kind,query])=>{let cursor,rows=[];do{const page=search({kind,query,cursor});rows.push(...page.entries.map(r=>r.id));cursor=page.nextCursor;}while(cursor);return{kind,query,rows};});console.log(JSON.stringify(all));
-"#]).output().unwrap();
-    assert!(original.status.success());
-    let samples: serde_json::Value = serde_json::from_slice(&original.stdout).unwrap();
+    // The archived Electron search module is absent in the standalone tree.
+    // Pin the IDs and ordering from the pre-redesign native catalog (79fd96ee).
+    let samples: serde_json::Value = serde_json::from_str(
+        include_str!("ordinary_extension_search_cases.json")
+    ).unwrap();
     for sample in samples.as_array().unwrap() {
         let ids = results(
             sample["kind"].as_str().unwrap(),
@@ -798,6 +890,33 @@ mod cli;
 #[cfg(test)]
 mod recommendation_focus_tests {
     use super::*;
+    #[::core::prelude::v1::test]
+    fn catalog_sources_only_target_known_public_packages() {
+        let mut count = 0;
+        for entry in catalog() {
+            if let Some(url) = directory::source_url(entry) {
+                assert!(matches!(entry.kind.as_str(), "skills" | "plugins"));
+                assert!(url.starts_with("https://github.com/"));
+                assert!(!url.contains(".."));
+                count += 1;
+            }
+        }
+        assert_eq!(count, 73);
+    }
+
+    #[::core::prelude::v1::test]
+    fn quick_setup_only_lists_supported_recipes() {
+        for kind in ["mcp", "connectors"] {
+            let rows = directory::filtered(kind, "", "@setup");
+            assert!(rows.iter().any(|row| row.title == "Linear"));
+            assert!(rows.iter().all(|row| row.compatibility == "recipe" && row.kind == kind));
+            assert!(directory::filtered(kind, "Gmail", "@setup").is_empty());
+            assert!(!recommendation_visible(kind, "Linear", "@setup", 30, &rows[0].id));
+        }
+        assert!(directory::filtered("plugins", "", "@setup").is_empty());
+        assert!(results("skills", "ASP.NET Core").iter().any(|e| e.title == "aspnet-core"));
+    }
+
     #[::core::prelude::v1::test]
     fn topic_results_preserve_catalog_identity_and_paging() {
         for kind in ["plugins","skills","connectors","mcp","hooks"] {

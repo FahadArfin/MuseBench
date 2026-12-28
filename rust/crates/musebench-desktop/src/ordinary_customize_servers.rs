@@ -14,6 +14,10 @@ mod view;
 #[path = "ordinary_customize_server_recipes.rs"]
 mod recipes;
 
+pub(super) fn has_recipe(entry: &Entry) -> bool {
+    recipes::Recipe::resolve(entry).is_some_and(|recipe| recipe.draft().is_ok())
+}
+
 const PAGE: usize = 10;
 
 #[derive(Clone, PartialEq, Eq)]
