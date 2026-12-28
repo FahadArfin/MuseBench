@@ -22,3 +22,64 @@ jobs:
           persist-credentials: false
       - run: cargo check --locked -p musebench-desktop --features standalone
       - run: cargo test --locked -p musebench-platform --lib muse_live
+
+  preview:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    concurrency:
+      group: native-preview-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "2"
+      RUSTUP_TOOLCHAIN: "1.101.0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+      - name: Prepare locked Rust dependencies
+        working-directory: rust
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal
+          if ($LASTEXITCODE) { throw 'Rust toolchain installation failed' }
+          cargo fetch --locked
+      - name: Restore reviewed supplemental notices
+        run: |
+          $zip = 'docs/validation/rust-gpui/licenses/windows-supplemental.zip'
+          if ((Get-FileHash $zip).Hash -ne 'B70B46589BF2AEFD0832226C43CCF8F6F664B553CCA98520FAFC3B847CA9211F') {
+            throw 'Supplemental license archive changed'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath artifacts/rust-migration/supplemental-licenses
+      - name: Build standalone Windows desktop
+        run: |
+          node scripts/capture-rust-continuation-build.mjs --standalone > "$env:RUNNER_TEMP/build.json"
+          if ($LASTEXITCODE) {
+            Get-ChildItem artifacts/rust-migration-continuation -Filter '*.stderr.log' -Recurse |
+              ForEach-Object { Get-Content $_.FullName -Tail 35 }
+            throw 'Standalone build failed'
+          }
+      - name: Package and verify unsigned preview
+        run: |
+          $receipt = (Get-Content "$env:RUNNER_TEMP/build.json" -Raw | ConvertFrom-Json).receiptFile
+          $notices = (Resolve-Path artifacts/rust-migration/supplemental-licenses).Path
+          $dest = Join-Path $env:RUNNER_TEMP 'preview'
+          node scripts/package-rust-native-only.mjs --build-receipt $receipt --supplemental-licenses $notices --destination $dest > "$env:RUNNER_TEMP/package.json"
+          if ($LASTEXITCODE) { throw 'Package validation failed' }
+          $package = Get-Content "$env:RUNNER_TEMP/package.json" -Raw | ConvertFrom-Json
+          if ($package.sourceCommit -ne $env:GITHUB_SHA -or
+              (Get-FileHash "$dest/manifest.json").Hash -ne $package.manifestSha256 -or
+              (Get-FileHash "$dest/MuseBenchPilot.exe").Hash -ne $package.executableSha256) {
+            throw 'Preview identity mismatch'
+          }
+          "Unsigned local preview for $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "Manifest SHA-256 $($package.manifestSha256)" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MuseBench-Windows-${{ github.sha }}
+          path: ${{ runner.temp }}/preview/
+          if-no-files-found: error
+          retention-days: 7
