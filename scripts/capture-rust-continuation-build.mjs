@@ -28,7 +28,7 @@ export async function captureSourceInputs(sourceRoot,sourceEnvironment=process.e
  return {...await captureRustSourceInputs({sourceRoot}),environment:captureBuildEnvironment(sourceEnvironment)};
 }
 export function assertStableCapture(before,after){assertStableRustSourceInputs(before,after);}
-export async function captureBuild({sourceRoot=PROJECT,output,standalone=false}={}){
+export async function captureBuild({sourceRoot=PROJECT,output,standalone=false,onMetadata}={}){
  assertNoCompilerSelectionOverrides(process.env);
  sourceRoot=path.resolve(sourceRoot);await noLinks(sourceRoot);
  const owned=path.join(sourceRoot,'artifacts/rust-migration-continuation');output??=path.join(owned,'build-'+randomUUID());
@@ -57,6 +57,9 @@ export async function captureBuild({sourceRoot=PROJECT,output,standalone=false}=
  executionEnvironment.MUSEBENCH_NATIVE_CARGO_METADATA=sha256(metadata);
  executionEnvironment.MUSEBENCH_NATIVE_COMPILER_SHA256=compilerRecord.sha256;
  executionEnvironment.MUSEBENCH_NATIVE_RESOURCE_FINGERPRINT=fingerprint(before.compiledResources.files);
+ const lock=before.files.find(file=>file.path==='Cargo.lock');
+ const cargoResolution={schemaVersion:1,scope:'cargo-metadata-locked-all-targets',lockSha256:lock.sha256,metadataSha256:sha256(metadata)};
+ onMetadata?.(metadataFile,{...cargoResolution});
  const args=standalone?[...plan.buildArgs,'--features','standalone','--bin','MuseBenchPilot']:plan.buildArgs;await command(cargo,args,'release-build');
  const after=await captureSourceInputs(sourceRoot);assertStableCapture(before,after);await writeFile(path.join(output,'inputs-after.json'),json(after),{flag:'wx'});
  const record=async name=>fileRecord(path.join(sourceRoot,name),name),exe=await record('rust/target/release/MuseBenchPilot.exe'),pdb=await record('rust/target/release/MuseBenchPilot.pdb');
@@ -64,8 +67,8 @@ export async function captureBuild({sourceRoot=PROJECT,output,standalone=false}=
  const generated=before.compiledResources.schemaVersion===2?await collectGpuiShaderOutput({sourceRoot,cargoOutputPath:stdout.path}):undefined;
  const compiledResources=generated?await collectRustCompiledResources({sourceRoot,generated}):before.compiledResources;
  if(generated&&!isDeepStrictEqual(generated.executable,exe))throw Error('Shader linkage and captured final executable disagree.');
- const lock=before.files.find(file=>file.path==='Cargo.lock');
- const receipt={schemaVersion:1,sourceCommit,sourceInputsStable:true,files:before.files,compiledResources,executable:exe,pdb,sourceFingerprint:fingerprint(before.files),cargoResolution:{schemaVersion:1,scope:'cargo-metadata-locked-all-targets',lockSha256:lock.sha256,metadataSha256:sha256(metadata)},build:{command:[cargo,...args],cwd:'rust',exitCode:0,logs:{stdout,stderr},metadataCommand:[cargo,...metadataArgs],metadataExitCode:0,beganEvidenceAt,finishedEvidenceAt:new Date().toISOString(),rustc:compiler,cargo:version,environment:before.environment,effectiveCompiler:{...compilerRecord,path:compilerPath,version:compiler,selection:plan.selection,wrappersDisabled:true},cargoManifestDir:path.join(rust,'crates/musebench-desktop'),allConfigurationResourceSuperset:true},limitation:'Unsigned local pre/post source, literal/fixed-generated resource, executable/PDB and actual command-exit evidence; not publisher authentication or compiler reproducibility.'};
+
+ const receipt={schemaVersion:1,sourceCommit,sourceInputsStable:true,files:before.files,compiledResources,executable:exe,pdb,sourceFingerprint:fingerprint(before.files),cargoResolution,build:{command:[cargo,...args],cwd:'rust',exitCode:0,logs:{stdout,stderr},metadataCommand:[cargo,...metadataArgs],metadataExitCode:0,beganEvidenceAt,finishedEvidenceAt:new Date().toISOString(),rustc:compiler,cargo:version,environment:before.environment,effectiveCompiler:{...compilerRecord,path:compilerPath,version:compiler,selection:plan.selection,wrappersDisabled:true},cargoManifestDir:path.join(rust,'crates/musebench-desktop'),allConfigurationResourceSuperset:true},limitation:'Unsigned local pre/post source, literal/fixed-generated resource, executable/PDB and actual command-exit evidence; not publisher authentication or compiler reproducibility.'};
  // Keep the build outputs and inputs stable through the actual receipt write.
  assertStableCapture(before,await captureSourceInputs(sourceRoot));if(!isDeepStrictEqual(compilerRecord,await fileRecord(compilerPath,'rustc.exe')))throw Error('Effective compiler bytes changed before receipt.');if(!isDeepStrictEqual(exe,await record(exe.path))||!isDeepStrictEqual(pdb,await record(pdb.path)))throw Error('Build outputs changed before receipt.');
  if(generated&&!isDeepStrictEqual(generated,await collectGpuiShaderOutput({sourceRoot,cargoOutputPath:stdout.path})))throw Error('Generated shader evidence changed before receipt.');

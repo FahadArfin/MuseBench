@@ -129,7 +129,11 @@ jobs:
           Expand-Archive -LiteralPath $zip -DestinationPath artifacts/rust-migration/supplemental-licenses
       - name: Build standalone Windows desktop
         run: |
-          node scripts/capture-rust-continuation-build.mjs --standalone > "$env:RUNNER_TEMP/build.json"
+          if ($env:CARGO_PROFILE_RELEASE_OPT_LEVEL -eq '0') {
+            node scripts/native-channel/build-development.mjs > "$env:RUNNER_TEMP/package.json"
+          } else {
+            node scripts/capture-rust-continuation-build.mjs --standalone > "$env:RUNNER_TEMP/build.json"
+          }
           $code = $LASTEXITCODE
           Get-ChildItem artifacts/rust-migration-continuation -Filter 'release-build.stderr.log' -Recurse |
             ForEach-Object {
@@ -143,11 +147,13 @@ jobs:
           }
       - name: Package and verify unsigned preview
         run: |
-          $receipt = (Get-Content "$env:RUNNER_TEMP/build.json" -Raw | ConvertFrom-Json).receiptFile
-          $notices = (Resolve-Path artifacts/rust-migration/supplemental-licenses).Path
           $dest = Join-Path $env:RUNNER_TEMP 'preview'
-          node scripts/package-rust-native-only.mjs --build-receipt $receipt --supplemental-licenses $notices --destination $dest > "$env:RUNNER_TEMP/package.json"
-          if ($LASTEXITCODE) { throw 'Package validation failed' }
+          if ($env:CARGO_PROFILE_RELEASE_OPT_LEVEL -ne '0') {
+            $receipt = (Get-Content "$env:RUNNER_TEMP/build.json" -Raw | ConvertFrom-Json).receiptFile
+            $notices = (Resolve-Path artifacts/rust-migration/supplemental-licenses).Path
+            node scripts/package-rust-native-only.mjs --build-receipt $receipt --supplemental-licenses $notices --destination $dest > "$env:RUNNER_TEMP/package.json"
+            if ($LASTEXITCODE) { throw 'Package validation failed' }
+          }
           $package = Get-Content "$env:RUNNER_TEMP/package.json" -Raw | ConvertFrom-Json
           if ($package.sourceCommit -ne $env:GITHUB_SHA -or
               (Get-FileHash "$dest/manifest.json").Hash -ne $package.manifestSha256 -or
@@ -155,7 +161,7 @@ jobs:
             throw 'Preview identity mismatch'
           }
           "Unsigned local preview for $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
-          "Manifest SHA-256 $($package.manifestSha256)" >> $env:GITHUB_STEP_SUMMARY
+          "Manifest SHA-256 $($package.manifestSha256)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
       - uses: actions/upload-artifact@v4
         with:
           name: MuseBench-${{ inputs.development && 'Development' || 'Windows' }}-${{ github.sha }}

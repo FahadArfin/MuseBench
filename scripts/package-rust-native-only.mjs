@@ -10,7 +10,7 @@ import { cargoLicenses, selectWindowsPackages } from './package-rust-pilot.mjs';
 import { integrateSupplementalLicenses } from './rust-pilot-supplemental.mjs';
 import { inspectStandaloneBuild } from './native-release/standalone-graph.mjs';
 import { artboardFontNotice, INTER_NOTICE_PATH } from './rust-pilot-artifact.mjs';
-import { checkDirectories, fileRecord, fingerprint, inventory, noLinks, safeRelative, sha256, validateCompiledResources, validatePilotPackage, verifyGpuiShaderExecutable, within } from './rust-pilot-artifact.mjs';
+import { verifyFilesBounded, checkDirectories, fileRecord, fingerprint, inventory, noLinks, safeRelative, sha256, validateCompiledResources, validatePilotPackage, verifyGpuiShaderExecutable, within } from './rust-pilot-artifact.mjs';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PIN = 'rust/crates/musebench-platform/src/artifact/native_only_notices.json';
 const TARGET = 'x86_64-pc-windows-msvc';
@@ -98,7 +98,28 @@ export async function previewNativeNoticePins({ sourceRoot = ROOT, supplementalL
         packages: index.packages.length, sdk: index.sdk.length };
 }
 
-export async function packageNativeOnly({ sourceRoot = ROOT, destination, buildReceipt, noticePackage, noticeManifestSha256, supplementalLicenses }) {
+// Development CI can verify the Cargo archives and assemble the notice index
+// while rustc runs. Keep this state private and bind it to this exact build.
+export async function buildDevelopmentPackage({ destination, supplementalLicenses }) {
+    const { captureBuild } = await import('./capture-rust-continuation-build.mjs');
+    const sourceRoot = path.resolve(ROOT);
+    let pending;
+    const build = await captureBuild({ sourceRoot, standalone: true,
+        onMetadata(file, resolution) {
+            pending = standaloneNotices(sourceRoot, supplementalLicenses, file, resolution)
+                .then(notices => ({ file, resolution, notices }), error => ({ error }));
+        },
+    });
+    const prepared = await pending;
+    if ('error' in prepared) throw prepared.error;
+    return assemble({ sourceRoot, destination, supplementalLicenses, buildReceipt: build.receiptFile }, prepared);
+}
+
+export function packageNativeOnly(options) {
+    return assemble(options);
+}
+
+async function assemble({ sourceRoot = ROOT, destination, buildReceipt, noticePackage, noticeManifestSha256, supplementalLicenses }, prepared) {
     sourceRoot = path.resolve(sourceRoot);
     const gitHead = await assertCleanContinuationSource(sourceRoot);
     assert.ok(path.isAbsolute(destination) && path.isAbsolute(buildReceipt) && within(path.join(sourceRoot, 'artifacts/rust-migration-continuation'), buildReceipt));
@@ -142,7 +163,14 @@ export async function packageNativeOnly({ sourceRoot = ROOT, destination, buildR
     assert.deepEqual(await fileRecord(exe, build.executable.path), build.executable);
     let donor, notices;
     if (supplementalLicenses) {
-        notices = await standaloneNotices(sourceRoot, supplementalLicenses, metadataFile, build.cargoResolution);
+        if (prepared) {
+            assert.equal(prepared.file, metadataFile);
+            assert.deepEqual(prepared.resolution, build.cargoResolution);
+            assert.equal(sha256(await readFile(path.join(sourceRoot, 'rust/Cargo.lock'))), prepared.resolution.lockSha256);
+            notices = prepared.notices;
+        } else {
+            notices = await standaloneNotices(sourceRoot, supplementalLicenses, metadataFile, build.cargoResolution);
+        }
         assert.ok(notices.mapping && notices.stable);
     } else {
         donor = await validatePilotPackage({ directory: noticePackage, expectedManifestSha256: noticeManifestSha256 });
@@ -188,14 +216,14 @@ export async function packageNativeOnly({ sourceRoot = ROOT, destination, buildR
         assert.equal(sha256(text), expected.sha256);
         await save(INTER_NOTICE_PATH, text);
     }
-    for (const [hash, relative] of sources) {
+    await verifyFilesBounded([...sources], async ([hash, relative]) => {
         const src = donor ? path.join(noticePackage, relative) : notices.mapping.get(relative);
         assert.ok(src && path.isAbsolute(src), 'Missing source for selected Windows notice');
         await noLinks(src);
         const bytes = await readFile(src);
         assert.equal(sha256(bytes), hash);
         await save('notices/text/' + hash + '.txt', bytes);
-    }
+    });
     if (!donor) await notices.stable();
     payload.sort(sortBy('path'));
     const manifest = { schemaVersion: 2, executableFlavor:build.executableFlavor, purpose: PURPOSE, generatedBy: 'scripts/package-rust-native-only.mjs', target: TARGET, sourceCommit: gitHead, sourceFingerprint: build.sourceFingerprint,
@@ -205,9 +233,9 @@ export async function packageNativeOnly({ sourceRoot = ROOT, destination, buildR
     const allFiles = [...payload, manifestRecord];
     await checkDirectories(stage, allFiles);
     assert.deepEqual(await inventory(stage), allFiles.map(f => f.path).sort());
-    for (const file of allFiles) {
+    await verifyFilesBounded(allFiles, async file => {
         assert.deepEqual(await fileRecord(path.join(stage, file.path), file.path), file);
-    }
+    });
     const payloadBytes = payload.reduce((n, f) => n + f.bytes, 0);
     // Require the assembled executable itself to accept exactly the package whose
     // bytes were read above, before making the completed directory visible.
