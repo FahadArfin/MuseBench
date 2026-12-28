@@ -9,6 +9,7 @@ use tokio::{io::{AsyncRead, AsyncWrite}, net::TcpStream, time::timeout};
 use tokio_rustls::{rustls::pki_types::ServerName, TlsConnector};
 use url::Url;
 
+#[path="native_channel.rs"] pub mod native_channel;
 #[path="release_notes.rs"] mod notes;
 
 const REPO: &str = "FahadArfin/MuseBench";

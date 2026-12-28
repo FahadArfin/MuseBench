@@ -12,6 +12,15 @@ on:
 permissions:
   contents: read
 jobs:
+  native-channel:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./scripts/native-channel/test.ps1
+
   standalone:
     strategy:
       fail-fast: false
@@ -40,6 +49,8 @@ jobs:
         run: cargo check --locked -p musebench-desktop --features standalone
       - if: matrix.task == 'platform'
         run: cargo test --locked -p musebench-platform --lib muse_live
+      - if: matrix.task == 'platform'
+        run: cargo test --locked -p musebench-public-web --lib native_channel
 
   preview:
     if: github.event_name == 'workflow_dispatch' && inputs.package
