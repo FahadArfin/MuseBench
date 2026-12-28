@@ -4,6 +4,8 @@ MuseBench is a native Windows workspace for Muse AI and Muse Code. The desktop a
 
 **This is the active Rust source tree.** The [Electron edition](https://github.com/FahadArfin/MuseBench-Electron) is archived at commit `ec5dd1a6`. Existing releases and updater assets on this repository belong to the Electron edition until a release explicitly identifies itself as native. This source transition does not replace an installed app.
 
+[Code signing policy](docs/native-signing.md) | [Privacy and local data](docs/native-privacy.md)
+
 ## Check the native workspace
 
 Use Windows x64, Visual Studio C++ Build Tools with the Windows SDK, and rustup. The workspace pins its Rust toolchain in [rust-toolchain.toml](rust/rust-toolchain.toml). Run from the repository root in PowerShell.
