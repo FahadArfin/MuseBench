@@ -29,6 +29,11 @@ def pilot():
     target = ROOT / "rust/target/workflow-pilot-294bbeed"
     with tempfile.TemporaryDirectory(prefix="mb-pilot-") as folder:
         build_pilot(source, files, Path(folder))
+        # rust-cache may restore a previous pilot alongside the Cargo outputs.
+        # Never overlay fresh files on cached inputs or run the cached helper.
+        if target.exists():
+            with tempfile.TemporaryDirectory(dir=target.parent) as old:
+                target.rename(Path(old) / "cached")
         shutil.copytree(folder, target)
 
 
