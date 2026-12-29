@@ -690,7 +690,8 @@ const expected=starterSite(name,title,'');if(JSON.stringify(expected)!==bundle)t
     publish(&edit.hash, &edit.bytes);
     fs::write(dir.join("library.json"), second).unwrap();
     let inspect = r#"import assert from'node:assert/strict';import{createSitesService}from'./src/sites/index.mjs';
-const[dataDir,id,first,second,text]=process.argv.slice(1),s=await createSitesService({dataDir});try{
+import {realpath} from 'node:fs/promises';
+const[fixture,id,first,second,text]=process.argv.slice(1),s=await createSitesService({dataDir:await realpath(fixture)});try{
 const state=s.getState();assert.equal(state.error,null);assert.equal(state.activeId,id);assert.deepEqual(state.versions.map(v=>v.id),[second,first]);
 assert.equal((await s.readFile('index.html')).text,text);assert.equal(state.versions[0].hash,state.site.draftHash);
 assert.equal(state.versions[1].label,'First');assert.equal(state.versions[0].label,'Second');

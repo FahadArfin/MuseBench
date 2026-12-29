@@ -53,5 +53,6 @@ jobs:
           path: |
             rust/target/debug/build/musebench-*/**/out/*-*.exe
             rust/target/debug/MuseBenchPilot.exe
+            rust/target/debug/musebench-msp-stdio.exe
           retention-days: 1
           if-no-files-found: error

@@ -38,12 +38,19 @@ if ($Suite -in 'platform','integration','desktop','bridge') {
     if ($LASTEXITCODE) { throw 'Helper fixture failed' }
     $env:MUSEBENCH_LG_HELPER_SHA256 = (Get-FileHash $env:MUSEBENCH_LG_HELPER).Hash.ToLowerInvariant()
     New-Item -ItemType Directory -Force artifacts/p3-ordinary-profile-tests | Out-Null
+}
+if ($Suite -ne 'core') {
     # The archived JS implementation is an oracle for parity tests only.
     $archive = 'ec5dd1a6284b9e8ed2ce01437685eb49c8ecef62'
     git fetch --no-tags --depth=1 origin $archive
     if ($LASTEXITCODE) { throw 'Archived comparison source unavailable' }
-    python -B scripts/rust-migration/compat-fixtures.py public
-    if ($LASTEXITCODE) { throw 'Staging comparison source failed' }
+    if ($Suite -eq 'public-web') {
+        git restore --source=$archive --worktree -- electron/app-updates.mjs
+        if ($LASTEXITCODE) { throw 'Release comparison source unavailable' }
+    } else {
+        python -B scripts/rust-migration/compat-fixtures.py public
+        if ($LASTEXITCODE) { throw 'Staging comparison source failed' }
+    }
 }
 Set-Location rust
 $targets = switch ($Suite) {
@@ -64,6 +71,7 @@ if ($Suite -eq 'integration') {
         $name = $test.BaseName
         Write-Host "Testing $name"
         $info = [Diagnostics.ProcessStartInfo]::new('cargo')
+        $info.WorkingDirectory = $PWD.Path
         $info.UseShellExecute = $false
         foreach ($arg in @('test','--locked','-p','musebench-desktop','--features','standalone','--test',$name)) {
             $info.ArgumentList.Add($arg)
