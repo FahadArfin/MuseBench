@@ -201,6 +201,8 @@ fn inventory(
         return Err(Unsupported);
     }
     if !modes.is_empty() {
+            #[cfg(test)]
+            eprintln!("Archive review changed: index");
         return Err(Stale);
     }
     Ok((
@@ -277,6 +279,8 @@ impl SavedGitArchive {
             validate_owner(&roots, db, project, task, choice.original())
         })?;
         if !choice.matches_selection(project, task, file, &stamp, epoch) {
+            #[cfg(test)]
+            eprintln!("Archive review changed: selection");
             return Err(Stale);
         }
         let tools = GitImages::acquire(&roots, deadline)?;
@@ -289,6 +293,8 @@ impl SavedGitArchive {
         )?;
         let proof = managed_checkout::ManagedCheckout::open(&roots, choice.path())?;
         if proof.record() != choice.original() || proof.head != choice.commit() {
+            #[cfg(test)]
+            eprintln!("Archive review changed: head");
             return Err(Stale);
         }
         let workspace = roots.hold_project_workspace(choice.path())?;
@@ -311,6 +317,8 @@ impl SavedGitArchive {
         };
         let (inventory, _holds) = inventory(&checkout, &proof.head, &run)?;
         if !current() {
+            #[cfg(test)]
+            eprintln!("Archive review changed: snapshot");
             return Err(Stale);
         }
         Ok(Self {

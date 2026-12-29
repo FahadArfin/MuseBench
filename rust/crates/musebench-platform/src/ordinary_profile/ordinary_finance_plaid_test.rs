@@ -46,7 +46,12 @@ fn ordinary_finance_plaid_loopback_matches_original_service_and_unknown_exchange
         fn drop(&mut self) {
             self.stop.store(true, Ordering::Release);
             if let Some(worker) = self.worker.take() {
-                worker.join().unwrap();
+                // Preserve the original assertion instead of aborting during unwinding.
+                if let Err(payload) = worker.join() {
+                    if !thread::panicking() {
+                        std::panic::resume_unwind(payload);
+                    }
+                }
             }
         }
     }
