@@ -107,6 +107,13 @@ def instrument(source):
     edit(anchor, '''while (!owner.Threads[i].Join(10)) {
                         try { CloseGate(next, clock); }
                         catch (TimeoutException) { if (Enabled("close-fault-worker")) Mark("worker-join-timeout", "timeout"); throw; }''')
+    # In this probe the peer deliberately closes the pipe while the receipt
+    # writer is parked. Let the real write observe that close before the read
+    # monitor can tear down the process. Keep the deadline and final CloseGate.
+    anchor = 'while (!owner.Threads[0].Join(10)) { CloseGate(next, clock);'
+    edit(anchor, '''while (!owner.Threads[0].Join(10)) {
+                    if (Enabled("close-fault-writer")) Remaining(clock);
+                    else CloseGate(next, clock);''')
     anchor = 'childInput.Write(stdinBytes, 0, stdinBytes.Length);'
     edit(anchor, '''if (Enabled("child-stall-enabled") && !Enabled("child-stall-writer-entered"))
                         {

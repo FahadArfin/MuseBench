@@ -1,0 +1,138 @@
+{
+  "bundle": {
+    "files": [
+      {
+        "path": "about/index.html",
+        "bytes": 11,
+        "sha1": "ef2a4340f63a55a024bd3fcef2ce3114491b6924",
+        "mime": "text/html; charset=utf-8",
+        "data": "TmVzdGVkIHBhZ2U="
+      },
+      {
+        "path": "app.js",
+        "bytes": 30,
+        "sha1": "a9b26b588e63c2c1cb8989239b6c2ec231c26bf1",
+        "mime": "text/javascript; charset=utf-8",
+        "data": "ZG9jdW1lbnQudGl0bGU9IkxvY2FsIHByZXZpZXci"
+      },
+      {
+        "path": "assets/a!'b.txt",
+        "bytes": 4,
+        "sha1": "c3328c39b0e29f78e9ff45db674248b1d245887d",
+        "mime": "text/plain; charset=utf-8",
+        "data": "VGV4dA=="
+      },
+      {
+        "path": "assets/😀.css",
+        "bytes": 4,
+        "sha1": "ab2fb9f49b2602af3a1ff0b603dabdc484b64538",
+        "mime": "text/css; charset=utf-8",
+        "data": "aDF7fQ=="
+      },
+      {
+        "path": "assets/.png",
+        "bytes": 3,
+        "sha1": "ff8d4bb999cd1cc4dadf7a5292ce1f751ed57e1d",
+        "mime": "image/png",
+        "data": "AP8M"
+      },
+      {
+        "path": "index.html",
+        "bytes": 30,
+        "sha1": "566f53fbdc154cb564f1a330903393e34c3bb609",
+        "mime": "text/html; charset=utf-8",
+        "data": "PHNjcmlwdCBzcmM9ImFwcC5qcyI+PC9zY3JpcHQ+"
+      }
+    ],
+    "hash": "245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e",
+    "totalBytes": 82
+  },
+  "siteId": "11111111-1111-4111-8111-111111111111",
+  "url": "musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview/index.html",
+  "resources": [
+    {
+      "url": "musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview/about/index.html",
+      "headers": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'none'; script-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; style-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; img-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; font-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; media-src 'none'; base-uri musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview; form-action 'none'; sandbox allow-scripts",
+        "content-type": "text/html; charset=utf-8",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      },
+      "bytes": 11,
+      "sha256": "7ea585413dbae075e86203288c8fc74f378cf32b312f6bf3f63f181af787d61b",
+      "body": "TmVzdGVkIHBhZ2U="
+    },
+    {
+      "url": "musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview/app.js",
+      "headers": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'none'; script-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; style-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; img-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; font-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; media-src 'none'; base-uri musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview; form-action 'none'; sandbox allow-scripts",
+        "content-type": "text/javascript; charset=utf-8",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      },
+      "bytes": 30,
+      "sha256": "f0b4957258ba21016ecb74d9225ce3a6c415babcdf0bc424675ea82e3999ea0a",
+      "body": "ZG9jdW1lbnQudGl0bGU9IkxvY2FsIHByZXZpZXci"
+    },
+    {
+      "url": "musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview/assets/a!'b.txt",
+      "headers": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'none'; script-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; style-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; img-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; font-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; media-src 'none'; base-uri musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview; form-action 'none'; sandbox allow-scripts",
+        "content-type": "text/plain; charset=utf-8",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      },
+      "bytes": 4,
+      "sha256": "71988c4d8e0803ba4519f0b2864c1331c14a1890bf8694e251379177bfedb5c3",
+      "body": "VGV4dA=="
+    },
+    {
+      "url": "musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview/assets/%F0%9F%98%80.css",
+      "headers": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'none'; script-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; style-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; img-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; font-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; media-src 'none'; base-uri musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview; form-action 'none'; sandbox allow-scripts",
+        "content-type": "text/css; charset=utf-8",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      },
+      "bytes": 4,
+      "sha256": "ae17b2b38ebdd0b621842031a87768161a7cd97da97f0fd6616a7190f6b02637",
+      "body": "aDF7fQ=="
+    },
+    {
+      "url": "musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview/assets/%EE%80%80.png",
+      "headers": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'none'; script-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; style-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; img-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; font-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; media-src 'none'; base-uri musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview; form-action 'none'; sandbox allow-scripts",
+        "content-type": "image/png",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      },
+      "bytes": 3,
+      "sha256": "3cf2a2a594202acb9b94e85048d23cfee2ef285d32c3cf7181b41320702ae00f",
+      "body": "AP8M"
+    },
+    {
+      "url": "musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview/index.html",
+      "headers": {
+        "access-control-allow-origin": "*",
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'none'; script-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; style-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview 'unsafe-inline'; img-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; font-src musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview data:; connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; media-src 'none'; base-uri musebench-site://11111111-1111-4111-8111-111111111111.245073c6ab45f75f79c24137fa79f869d650f78eacb00475550f43ebe49ba05e.preview; form-action 'none'; sandbox allow-scripts",
+        "content-type": "text/html; charset=utf-8",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      },
+      "bytes": 30,
+      "sha256": "1534e4eef41e47a12f71d4afe4f32a7ebb1070049444cc7fbbe3264a6b787c1d",
+      "body": "PHNjcmlwdCBzcmM9ImFwcC5qcyI+PC9zY3JpcHQ+"
+    }
+  ]
+}

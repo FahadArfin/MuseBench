@@ -170,6 +170,31 @@ mod tests {
 
     #[test]
     fn native_site_preview_matches_original_site_responses() {
+        // Generated with the de210cc7 oracle below from fictional site files.
+        let oracle: Value = serde_json::from_str(include_str!(
+            "../../../../test/fixtures/sites-preview-de210cc7.json"
+        ))
+        .unwrap();
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        if repo.join("src/compat/site-preview-source.mjs").is_file() {
+            assert_eq!(original_site_responses(&repo), oracle);
+        }
+        let bytes = serde_json::to_vec(&oracle["bundle"]).unwrap();
+        let id = oracle["siteId"].as_str().unwrap();
+        let hash = oracle["bundle"]["hash"].as_str().unwrap();
+        let built = bundle(id, hash, &bytes).expect("canonical source bundle");
+        assert_eq!(built.url, oracle["url"]);
+        assert_eq!(
+            serde_json::to_value(&built.resources).unwrap(),
+            oracle["resources"]
+        );
+        assert_eq!(built.total_resources, 6);
+        let mut changed = oracle["bundle"].clone();
+        changed["files"][0]["data"] = json!("eA==");
+        assert!(bundle(id, hash, &serde_json::to_vec(&changed).unwrap()).is_none());
+    }
+
+    fn original_site_responses(repo: &std::path::Path) -> Value {
         let source = r#"
 import {bundleFromFiles} from './src/sites/files.mjs';
 import {sitePreviewUrl} from './electron/sites-protocol.mjs';
@@ -185,7 +210,7 @@ const resources=result.manifest.resources.map((res,i)=>({...res,body:result.buff
 console.log(JSON.stringify({bundle,siteId,url:result.manifest.url,resources}));
 "#;
         let out = std::process::Command::new("node")
-            .current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+            .current_dir(repo)
             .args(["--input-type=module", "-e", source])
             .output()
             .unwrap();
@@ -194,19 +219,6 @@ console.log(JSON.stringify({bundle,siteId,url:result.manifest.url,resources}));
             "{}",
             String::from_utf8_lossy(&out.stderr)
         );
-        let oracle: Value = serde_json::from_slice(&out.stdout).unwrap();
-        let bytes = serde_json::to_vec(&oracle["bundle"]).unwrap();
-        let id = oracle["siteId"].as_str().unwrap();
-        let hash = oracle["bundle"]["hash"].as_str().unwrap();
-        let built = bundle(id, hash, &bytes).expect("canonical source bundle");
-        assert_eq!(built.url, oracle["url"]);
-        assert_eq!(
-            serde_json::to_value(&built.resources).unwrap(),
-            oracle["resources"]
-        );
-        assert_eq!(built.total_resources, 6);
-        let mut changed = oracle["bundle"].clone();
-        changed["files"][0]["data"] = json!("eA==");
-        assert!(bundle(id, hash, &serde_json::to_vec(&changed).unwrap()).is_none());
+        serde_json::from_slice(&out.stdout).unwrap()
     }
 }

@@ -96,7 +96,13 @@ fn worker_free_sites_copies_four_original_work_artifacts_with_original_html() {
 import{renderArtifactHtml}from'./src/shared/work-artifacts.mjs';import{createSitesService}from'./src/sites/index.mjs';import{bundleFromFiles}from'./src/sites/files.mjs';
 const [profile,copies]=process.argv.slice(1),data=path.join(profile,'source-data');const service=await createSitesService({dataDir:path.join(data,'sites')});
 try{const original=service.getState();assert.equal(original.error,null);assert.equal(original.items.length,5);assert.ok(original.items.some(s=>s.title==='Preserved local site'));
-for(const row of JSON.parse(copies)){const state=await service.selectLocalRead(row.site);const site=service.getState().site;
+// The public Electron release exposes selection through dispatch. It saves the
+// active ID in this disposable profile after the native actor has shut down.
+for(const row of JSON.parse(copies)){
+const state=typeof service.selectLocalRead==='function'
+  ? await service.selectLocalRead(row.site)
+  : await service.dispatch({type:'select',id:row.site});
+assert.equal(state.error,null);const site=state.site;
 assert.equal(site.id,row.site);assert.equal(site.source,'work');assert.equal(site.description,'Published from a private Work artifact.');
 const html=(await service.readFile('index.html')).text,nonce=html.match(/<script nonce="([a-f0-9]{32})">/)[1];Object.defineProperty(globalThis.crypto,'randomUUID',{value:()=>nonce,configurable:true});
 const artifact=JSON.parse(await readFile(path.join(data,'work','artifacts',row.source+'.json')));

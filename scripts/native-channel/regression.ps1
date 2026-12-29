@@ -18,6 +18,10 @@ if ($Suite -eq 'voice') {
     exit 0
 }
 $env:CARGO_TARGET_DIR = "$PWD\rust\target"
+# Windows may expose TEMP as an 8.3 alias. Use one long, unlinked path for
+# Rust and Node so recorded profile paths agree with opened directory handles.
+$env:TEMP = (New-Item -ItemType Directory -Path "$HOME\mb-test-temp").FullName
+$env:TMP = $env:TEMP
 $env:MUSEBENCH_LG_BASE = (New-Item -ItemType Directory -Path "$HOME\mb-fixtures").FullName
 $env:MUSEBENCH_PROJECT_IMPORT_FIXTURE_BASE = $env:MUSEBENCH_LG_BASE
 $runtime = New-Item -ItemType Directory -Force artifacts/rust-migration/runtime-download

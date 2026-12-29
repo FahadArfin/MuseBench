@@ -2956,6 +2956,8 @@ impl CodeContextView {
                 .is_ok();
         #[cfg(test)]
         let measured_request = draft.clone();
+        // A local eligibility check can return before send_admitted touches this flag.
+        self.measurement_pre_enqueue_refused = false;
         if let Some(id) = self.send(CodeOperation::CodeDraftSave(draft), target, None) {
             #[cfg(test)]
             self.draft_red_trace_autosave(&id, measured_request);
@@ -2977,7 +2979,7 @@ impl CodeContextView {
                     return true;
                 }
             }
-        } else if measured {
+        } else if measured && !self.measurement_pre_enqueue_refused {
             let _ = self
                 .measurement_draft
                 .as_mut()
@@ -2986,6 +2988,8 @@ impl CodeContextView {
                 .fail::<()>("autosave admission failed");
             return true;
         }
+        // Keep a definitely unqueued save due. The next poll checks the same
+        // frozen payload and original deadline before attempting admission.
         false
     }
     fn park(&mut self, window: &mut Window, cx: &mut Context<Self>) {
