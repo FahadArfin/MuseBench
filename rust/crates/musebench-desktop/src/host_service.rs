@@ -1052,6 +1052,13 @@ impl HostOwner {
             generation: config.generation.clone(),
             timeout: None,
         };
+        // The protocol hello can precede Windows ACL provisioning. In tests,
+        // let the actor pump while the fixture publishes its HTTP descriptor
+        // before starting request and shutdown deadlines.
+        #[cfg(test)]
+        let listener = matches!(&fixture_mode,
+            HostFixtureMode::NativeControl | HostFixtureMode::NativeControlRuntime)
+            .then(|| profile.data_dir.join("native-control/connection.json"));
         let host = match fixture_mode {
             HostFixtureMode::Code => OwnedHost::launch_protocol2_fixture(profile, launch),
             HostFixtureMode::FinancePreparation => {
@@ -1077,6 +1084,20 @@ impl HostOwner {
         )?;
         actor.platform = platform;
         let worker = thread::spawn(move || actor.run());
+        #[cfg(test)]
+        if let Some(descriptor) = listener {
+            // The original listener performs two bounded 30s ACL operations.
+            let deadline = Instant::now() + Duration::from_secs(65);
+            while !descriptor.is_file() && !worker.is_finished() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(25));
+            }
+            if !descriptor.is_file() {
+                handle.stop_admission();
+                let _ = worker.join();
+                eprintln!("Native control fixture did not publish its listener");
+                return Err(HostError::Rejected);
+            }
+        }
         Ok(Self {
             handle,
             worker: Some(worker),
