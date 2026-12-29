@@ -9,6 +9,14 @@ on:
         description: Only replay migration regression targets
         type: boolean
         default: false
+      suite:
+        description: Targeted suite
+        type: choice
+        options: [all, platform, integration, bridge]
+        default: all
+      targets:
+        description: Optional comma-separated test targets within a single targeted suite
+        type: string
       development:
         description: Fast standalone build for UI testing only (no MSIX)
         type: boolean
@@ -33,6 +41,8 @@ jobs:
     uses: ./.github/workflows/regression.yml
     with:
       targeted: true
+      suite: ${{ inputs.suite }}
+      targets: ${{ inputs.targets }}
   native-channel:
     if: "!inputs.targeted"
     runs-on: windows-latest

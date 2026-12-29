@@ -8,9 +8,18 @@ $options = switch ($Suite) {
     bridge { '-p','musebench-bridge' }
     integration { '-p','musebench-desktop','--features','standalone' }
 }
+if ($env:MUSEBENCH_TEST_TARGETS) {
+    $requested = $env:MUSEBENCH_TEST_TARGETS.Split(',')
+    foreach ($item in $requested) {
+        if (!$plan.Contains($item)) { throw "Unknown test target $item" }
+    }
+    foreach ($item in @($plan.Keys)) {
+        if ($item -notin $requested) { $plan.Remove($item) }
+    }
+}
 $failures = @()
 foreach ($name in $plan.Keys) {
-    $target = if ($name -eq 'lib') { '--lib' } else { '--test', $name }
+    [string[]]$target = if ($name -eq 'lib') { '--lib' } else { '--test', $name }
     $cases = @($plan[$name])
     if (!$cases.Count) { throw "Missing cases for $name" }
     Write-Host "Running $($cases.Count) exact cases for $name"

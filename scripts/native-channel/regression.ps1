@@ -65,9 +65,11 @@ if ($Suite -ne 'core') {
         $env:MUSEBENCH_REGRESSION_SUITE = $Suite
         python -B scripts/rust-migration/hosted-reference.py
         if ($LASTEXITCODE) { throw 'Reference overlay failed' }
-        if ($Suite -eq 'integration') {
+        if ($Suite -in 'integration','platform') {
             node scripts/native-channel/history-fixture.mjs
             if ($LASTEXITCODE) { throw 'H3 fixture failed' }
+        }
+        if ($Suite -eq 'integration') {
             & "$PSScriptRoot/media-fixture.ps1"
         }
     }
@@ -86,7 +88,7 @@ $targets = switch ($Suite) {
     platform { '-p','musebench-platform','--features','standalone-image' }
     default { '-p',"musebench-$Suite" }
 }
-if ($Suite -eq 'integration') {
+if ($Suite -in 'integration','platform') {
     # Compile together, then isolate deadlines so a hung host cannot hide later failures.
     cargo test --locked --no-run @targets
     if ($LASTEXITCODE) { throw 'Integration compilation failed' }
