@@ -1,5 +1,5 @@
 # Disposable GitHub-hosted Windows runner only. No production signing material.
-param([Parameter(Mandatory)][string]$Root)
+param([Parameter(Mandatory)][string]$Root, [ValidatePattern("^[a-fA-F0-9]{64}$")][string]$ExpectedManifest)
 $profile = Join-Path $Root 'profile'
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
@@ -25,9 +25,22 @@ try {
         $msix = "$root/$v/MuseBench-$v-x64.msix"
         & $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $msix
         if ($LASTEXITCODE) { throw 'Fixture signing failed' }
+        # Windows validates the MSIX signature during deployment using TrustedPeople.
+        # The disposable certificate is intentionally not a trusted root.
         Add-AppxPackage -Path $msix
         $pkg = Get-AppxPackage -Name FahadArfin.MuseBench.Native
         if (!$pkg -or $pkg.Version -ne $v -or $pkg.Publisher -ne $cert.Subject) { throw 'Registration mismatch' }
+        if ($ExpectedManifest) {
+            $installed = Join-Path $pkg.InstallLocation 'App'
+            if ((Get-FileHash "$installed/manifest.json").Hash -ne $ExpectedManifest) { throw 'Installed manifest changed' }
+            $manifest = Get-Content "$installed/manifest.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($entry in $manifest.files) {
+                if ((Get-FileHash -LiteralPath (Join-Path $installed $entry.path)).Hash -ne $entry.sha256) {
+                    throw "Installed payload mismatch for $($entry.path)"
+                }
+            }
+            Write-Output "Verified $($manifest.files.Count) installed files for $v."
+        }
         $state = "$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)\LocalState"
         $file = "$state\native-profile-path.txt"
         if ($v -eq '1.0.0.0') {

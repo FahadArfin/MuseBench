@@ -38,12 +38,22 @@ fn ordinary_transcript_matches_electron_bytes_from_the_real_source_reader() {
         }
         console.log(JSON.stringify(fixtures));
     "#;
-    let output = Command::new("node")
-        .args(["--input-type=module", "-e", script])
-        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
-        .output().unwrap();
-    assert!(output.status.success(), "source fixture producer failed");
-    for fixture in serde_json::from_slice::<Vec<Fixture>>(&output.stdout).unwrap() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let bytes = std::fs::read(root.join("test/fixtures/transcript-de210cc7.json")).unwrap();
+    if root.join("src/compat/ordinary-chat-transcript.mjs").exists() {
+        let output = Command::new("node")
+            .args(["--input-type=module", "-e", script])
+            .current_dir(root)
+            .output().unwrap();
+        assert!(output.status.success(), "source fixture producer failed");
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap(),
+            serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()
+        );
+    }
+    let fixtures = serde_json::from_slice::<Vec<Fixture>>(&bytes).unwrap();
+    assert_eq!(fixtures.len(), 3);
+    for fixture in fixtures {
         let mut markdown = Vec::new();
         chat_transcript::render(&fixture.source, &mut markdown).unwrap();
         assert_eq!(markdown, fixture.expected);

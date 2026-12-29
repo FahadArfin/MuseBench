@@ -190,6 +190,11 @@ jobs:
           path: |
             rust/target/release
             artifacts/dev-cache
+      - name: Rehearse real payload install and upgrade with disposable publisher
+        if: inputs.package && !inputs.development
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./scripts/native-channel/rehearsal.ps1 -Package "$env:RUNNER_TEMP/preview"
       - name: Prepare Windows App Installer inputs
         if: "!inputs.development && inputs.msix_version != ''"
         env:

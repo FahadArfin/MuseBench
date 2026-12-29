@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: regression-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   windows:
     runs-on: windows-latest
@@ -42,3 +42,16 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run ${{ matrix.suite }} regression tests
         run: ./scripts/native-channel/regression.ps1 -Suite '${{ matrix.suite }}'
+      - name: Exercise chat and Git review on isolated Windows desktops
+        if: "!cancelled() && matrix.suite == 'desktop'"
+        run: ./scripts/native-channel/window-check.ps1
+      - name: Preserve failed test hosts for offline fixture replay
+        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["platform","integration","desktop","bridge"]'), matrix.suite)
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-tests-${{ matrix.suite }}-${{ github.sha }}
+          path: |
+            rust/target/debug/build/musebench-*/**/out/*-*.exe
+            rust/target/debug/MuseBenchPilot.exe
+          retention-days: 1
+          if-no-files-found: error
