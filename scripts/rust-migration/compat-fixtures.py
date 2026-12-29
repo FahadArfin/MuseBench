@@ -217,8 +217,16 @@ def cleanup(action, journal):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["stage", "dependencies", "workflow", "cleanup"])
+    parser.add_argument("action", choices=["stage", "dependencies", "workflow", "cleanup", "public"])
     action = parser.parse_args().action
+    if action == "public":
+        if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+            raise ValueError("Public fixtures require a disposable hosted runner")
+        global PIN, SOURCES
+        PIN = "ec5dd1a6284b9e8ed2ce01437685eb49c8ecef62"
+        SOURCES = ("src", "electron", "reference/patchlight", "scripts/release-assets.mjs",
+                   "scripts/build-windows-job.mjs", "scripts/fixtures/personal-native-chat.html",
+                   "scripts/fixtures/personal-native-collections.html")
     for folder in (STATE.parent, STATE):
         if not inspect(folder):
             folder.mkdir()
@@ -227,7 +235,7 @@ def main():
         if action == "cleanup":
             if inspect(journal):
                 cleanup(kind, journal)
-        elif action == kind:
+        elif action == kind or (action == "public" and kind in ("stage", "dependencies")):
             if inspect(journal):
                 raise ValueError(f"Run cleanup first. Existing receipt: {journal}")
             stage(kind, journal)

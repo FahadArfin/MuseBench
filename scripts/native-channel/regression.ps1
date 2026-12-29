@@ -28,12 +28,22 @@ if ($Suite -in 'platform','integration','desktop','bridge') {
     $paths = python -B scripts/rust-migration/build-launch-guard-probes.py
     if ($LASTEXITCODE) { throw 'Broker fixtures failed' }
     . ($paths | Select-Object -Last 1)
+    $env:MUSEBENCH_LG_BROKER_PEER = "$env:CARGO_TARGET_DIR\Peer.exe"
+    & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 /optimize+ "/out:$env:MUSEBENCH_LG_BROKER_PEER" (Resolve-Path scripts/rust-migration/launch-guard-peer.cs).Path
+    if ($LASTEXITCODE) { throw 'Peer fixture failed' }
+    $env:MUSEBENCH_LG_BROKER_PEER_SHA256 = (Get-FileHash $env:MUSEBENCH_LG_BROKER_PEER).Hash.ToLowerInvariant()
     $helper = New-Item -ItemType Directory -Force native/bin
     $env:MUSEBENCH_LG_HELPER = "$helper\MuseBenchJob.exe"
-    & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:anycpu /optimize+ /r:System.Web.Extensions.dll "/out:$env:MUSEBENCH_LG_HELPER" native/windows-job.cs
+    & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:anycpu /optimize+ /r:System.Web.Extensions.dll "/out:$env:MUSEBENCH_LG_HELPER" (Resolve-Path native/windows-job.cs).Path
     if ($LASTEXITCODE) { throw 'Helper fixture failed' }
     $env:MUSEBENCH_LG_HELPER_SHA256 = (Get-FileHash $env:MUSEBENCH_LG_HELPER).Hash.ToLowerInvariant()
 }
+# The archived JS implementation is an oracle for parity tests only.
+$archive = 'ec5dd1a6284b9e8ed2ce01437685eb49c8ecef62'
+git fetch --no-tags --depth=1 origin $archive
+if ($LASTEXITCODE) { throw 'Archived comparison source unavailable' }
+python -B scripts/rust-migration/compat-fixtures.py public
+if ($LASTEXITCODE) { throw 'Staging comparison source failed' }
 Set-Location rust
 $targets = switch ($Suite) {
     desktop { '-p','musebench-desktop','--features','standalone','--bin','MuseBenchPilot' }
