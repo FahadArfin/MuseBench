@@ -152,7 +152,12 @@ impl Drop for GitImages {
 }
 impl GitImages {
     pub(super) fn acquire(roots: &OrdinarySourceRoots, deadline: Instant) -> Result<Self> {
-        let install = pin_existing(Path::new(r"C:\Program Files\Git\mingw64\bin"))?;
+        let bin = Path::new(r"C:\Program Files\Git\mingw64\bin");
+        #[cfg(test)]
+        let fixture = std::env::var_os("MUSEBENCH_TEST_GIT_BIN").map(std::path::PathBuf::from);
+        #[cfg(test)]
+        let bin = fixture.as_deref().unwrap_or(bin);
+        let install = pin_existing(bin)?;
         let mut images = Vec::new();
         for (name, pin) in PINS {
             if Instant::now() >= deadline {

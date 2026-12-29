@@ -76,6 +76,7 @@ if ($Suite -ne 'core') {
 }
 Set-Location rust
 if ($Suite -eq 'platform') {
+    & "$PSScriptRoot/platform-fixtures.ps1"
     cargo build --locked -p musebench-platform --features standalone-image --example storage_profile_fixture
     if ($LASTEXITCODE) { throw 'Building the migration storage host failed' }
 }
