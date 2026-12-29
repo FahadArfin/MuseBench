@@ -1,0 +1,44 @@
+name: Native regression
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: regression-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [core, bridge, platform, desktop, integration, public-web, voice, tools]
+    env:
+      RUSTUP_TOOLCHAIN: 1.101.0
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_BUILD_JOBS: "3"
+      RUST_MIN_STACK: "33554432"
+      RUST_TEST_THREADS: "1"
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+      - if: matrix.suite != 'tools'
+        run: rustup toolchain install 1.101.0 --profile minimal --component clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        if: matrix.suite != 'tools'
+        with:
+          workspaces: ${{ matrix.suite == 'voice' && 'rust/crates/musebench-voice' || 'rust' }}
+          shared-key: tests-${{ matrix.suite }}
+          cache-on-failure: true
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run ${{ matrix.suite }} regression tests
+        run: ./scripts/native-channel/regression.ps1 -Suite '${{ matrix.suite }}'
