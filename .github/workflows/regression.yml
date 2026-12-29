@@ -3,6 +3,16 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      targeted:
+        description: Replay the deduplicated migration failures only
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      targeted:
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -15,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, bridge, platform, desktop, integration, public-web, voice, tools]
+        suite: ${{ fromJSON(inputs.targeted && '["bridge","platform","integration"]' || '["core","bridge","platform","desktop","integration","public-web","voice","tools"]') }}
     env:
       RUSTUP_TOOLCHAIN: 1.101.0
       CARGO_INCREMENTAL: "0"
@@ -41,6 +51,9 @@ jobs:
           cache-on-failure: true
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run ${{ matrix.suite }} regression tests
+        env:
+          MUSEBENCH_REGRESSION_SUITE: ${{ matrix.suite }}
+          MUSEBENCH_TARGETED: ${{ inputs.targeted }}
         run: ./scripts/native-channel/regression.ps1 -Suite '${{ matrix.suite }}'
       - name: Exercise chat and Git review on isolated Windows desktops
         if: "!cancelled() && matrix.suite == 'desktop'"

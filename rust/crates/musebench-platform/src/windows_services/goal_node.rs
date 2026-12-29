@@ -46,7 +46,12 @@ impl VerifiedGoalNode {
         self.path.to_string_lossy().into_owned()
     }
     #[cfg(test)]
-    pub(crate) fn pinned_fixture(path: &Path, selection: &str) -> Result<Self, PlatformError> {
+    pub(crate) fn pinned_fixture(selection: &str) -> Result<Self, PlatformError> {
+        // The regression runner stages the pinned runtime outside Program Files.
+        // Both paths must pass the same identity and digest checks below.
+        let image = std::env::var_os("MUSEBENCH_LG_NODE")
+            .unwrap_or_else(|| "C:/Program Files/nodejs/node.exe".into());
+        let path = Path::new(&image);
         muse_executable::check_picker_path(path)?;
         if !path
             .file_name()

@@ -42,10 +42,7 @@ fn reviewed_goal_runs_selected_chat_and_direct_validation_then_reopens_original_
                 .unwrap(),
         );
         let node = Arc::new(
-            VerifiedGoalNode::pinned_fixture(
-                Path::new("C:/Program Files/nodejs/node.exe"),
-                "goal-node",
-            )
+            VerifiedGoalNode::pinned_fixture("goal-node")
             .unwrap(),
         );
         let review = || {

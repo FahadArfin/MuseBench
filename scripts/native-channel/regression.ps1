@@ -52,11 +52,31 @@ if ($Suite -ne 'core') {
         git restore --source=$archive --worktree -- electron/app-updates.mjs
         if ($LASTEXITCODE) { throw 'Release comparison source unavailable' }
     } else {
+        if ($Suite -eq 'platform') {
+            $probe = python -B scripts/rust-migration/hosted-artifact-probe.py
+            if ($LASTEXITCODE) { throw 'Pinned test helper failed' }
+            . ($probe | Select-Object -Last 1)
+            $receipt = python -B scripts/rust-migration/hosted-measurement.py
+            if ($LASTEXITCODE) { throw 'Measurement fixture failed' }
+            $env:MUSEBENCH_MEASUREMENT_SOURCE_RECEIPT = $receipt | Select-Object -Last 1
+        }
         python -B scripts/rust-migration/compat-fixtures.py public
         if ($LASTEXITCODE) { throw 'Staging comparison source failed' }
+        $env:MUSEBENCH_REGRESSION_SUITE = $Suite
+        python -B scripts/rust-migration/hosted-reference.py
+        if ($LASTEXITCODE) { throw 'Reference overlay failed' }
+        if ($Suite -eq 'integration') {
+            node scripts/native-channel/history-fixture.mjs
+            if ($LASTEXITCODE) { throw 'H3 fixture failed' }
+            & "$PSScriptRoot/media-fixture.ps1"
+        }
     }
 }
 Set-Location rust
+if ($env:MUSEBENCH_TARGETED -eq 'true') {
+    & "$PSScriptRoot/targeted.ps1" -Suite $Suite
+    exit $LASTEXITCODE
+}
 $targets = switch ($Suite) {
     desktop { '-p','musebench-desktop','--features','standalone','--bin','MuseBenchPilot' }
     integration {

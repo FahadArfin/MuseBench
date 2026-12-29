@@ -34,12 +34,14 @@ def git(*args):
     return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=ROOT)
 
 
-def build_helper(folder, compiler):
+def build_helper(folder, compiler, source_bytes=None):
     native = folder / "native"
     out = native / "bin"
     out.mkdir(parents=True)
     source = native / "windows-job.cs"
-    source.write_bytes(git("show", SOURCE + ":native/windows-job.cs"))
+    if source_bytes is None:
+        source_bytes = git("show", SOURCE + ":native/windows-job.cs")
+    source.write_bytes(source_bytes)
     verify(source, SOURCE_SHA)
     exe = out / "MuseBenchJob.exe"
     subprocess.run([compiler, "/nologo", "/target:exe", "/platform:anycpu",

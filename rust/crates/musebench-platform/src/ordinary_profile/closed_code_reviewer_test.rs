@@ -571,7 +571,7 @@ fn selected_managed_setup_runs_reviewed_package_script_and_original_reopens_both
         assert!(out.status.success(),"{mode}: {}",String::from_utf8_lossy(&out.stderr));serde_json::from_slice(&out.stdout).unwrap()
     };
     let seed=original("setup-seed",&[]);let project=seed["project"].as_str().unwrap();let root=Path::new(seed["path"].as_str().unwrap());
-    let d=||Instant::now()+Duration::from_secs(30);let node=Arc::new(VerifiedGoalNode::pinned_fixture(Path::new("C:/Program Files/nodejs/node.exe"),"selected-setup").unwrap());
+    let d=||Instant::now()+Duration::from_secs(30);let node=Arc::new(VerifiedGoalNode::pinned_fixture("selected-setup").unwrap());
     let review=|task:Option<&str>,script:&str|{
         let choice=SavedWorktreeChoice::inspect(profile.clone(),project,task,d()).unwrap().into_iter().find(|v|v.selected_checkout()).unwrap();
         assert_eq!(choice.setup_scripts(),["failure","setup","write"]);
@@ -605,7 +605,7 @@ fn ordinary_project_checks_validation_named_action_and_cancel_reopen_in_original
     };
     let seed=original("seed",&[]);let pr=seed["project"].as_str().unwrap();let task=seed["task"].as_str().unwrap();let root=Path::new(seed["root"].as_str().unwrap());
     let d=||Instant::now()+Duration::from_secs(30);let secs=Duration::from_secs(12);let flag=AtomicBool::new(false);let caps="normal-check";
-    let node=Arc::new(VerifiedGoalNode::pinned_fixture(Path::new("C:/Program Files/nodejs/node.exe"),caps).unwrap());
+    let node=Arc::new(VerifiedGoalNode::pinned_fixture(caps).unwrap());
     let inspect=||SavedProjectChecks::inspect(profile.clone(),pr,Some(task),d()).expect("selected project checks");
     let first=inspect();assert!(first.review_script("shell",node.clone(),caps,d()).is_err());
     first.save_validation(&["one".into(),"two".into()],d()).expect("persist original validation profile");

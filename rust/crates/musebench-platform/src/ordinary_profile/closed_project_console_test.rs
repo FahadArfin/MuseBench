@@ -11,10 +11,9 @@ fn reviewed_console_provides_tty_input_and_cleans_up() {
     let profile = Arc::new(f.create("db").unwrap());
     let roots = OrdinarySourceRoots::prepare(profile.clone()).unwrap();
     let (data, projects) = roots.work_rehome_paths().unwrap();
-    let image = Path::new("C:/Program Files/nodejs/node.exe");
     let selection = "reviewed-console-tty-fixture";
-    let node = Arc::new(VerifiedGoalNode::pinned_fixture(image, selection).unwrap());
-    let seed = Command::new(image)
+    let node = Arc::new(VerifiedGoalNode::pinned_fixture(selection).unwrap());
+    let seed = Command::new(node.committed_application_path().unwrap())
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
         .args(["test/fixtures/native-cold-project-checks.mjs", "seed", &data])
         .arg(f.root.join("db/projects")).arg(&projects).output().unwrap();

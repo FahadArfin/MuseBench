@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      targeted:
+        description: Only replay migration regression targets
+        type: boolean
+        default: false
       development:
         description: Fast standalone build for UI testing only (no MSIX)
         type: boolean
@@ -24,7 +28,13 @@ on:
 permissions:
   contents: read
 jobs:
+  targeted-regression:
+    if: inputs.targeted
+    uses: ./.github/workflows/regression.yml
+    with:
+      targeted: true
   native-channel:
+    if: "!inputs.targeted"
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -36,6 +46,7 @@ jobs:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
 
   standalone:
+    if: "!inputs.targeted"
     strategy:
       fail-fast: false
       matrix:
@@ -67,7 +78,7 @@ jobs:
         run: cargo test --locked -p musebench-public-web --lib native_channel
 
   preview:
-    if: github.event_name == 'workflow_dispatch' && (inputs.package || inputs.development)
+    if: github.event_name == 'workflow_dispatch' && !inputs.targeted && (inputs.package || inputs.development)
     runs-on: windows-latest
     timeout-minutes: 120
     concurrency:

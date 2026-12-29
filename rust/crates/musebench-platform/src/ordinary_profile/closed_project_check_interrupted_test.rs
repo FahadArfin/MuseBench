@@ -51,7 +51,7 @@ fn ordinary_project_check_owner_exit_preserves_the_running_original_output() {
         )
         .unwrap();
         let node = Arc::new(
-            VerifiedGoalNode::pinned_fixture(Path::new("C:/Program Files/nodejs/node.exe"), caps)
+            VerifiedGoalNode::pinned_fixture(caps)
                 .unwrap(),
         );
         let _ = checks
@@ -260,7 +260,7 @@ fn ordinary_project_check_owner_exit_preserves_the_running_original_output() {
     let check = SavedProjectChecks::inspect(profile, project, Some(task), until())
         .expect("subsequent named check review remains available");
     let node = Arc::new(
-        VerifiedGoalNode::pinned_fixture(Path::new("C:/Program Files/nodejs/node.exe"), caps)
+        VerifiedGoalNode::pinned_fixture(caps)
             .unwrap(),
     );
     assert_eq!(
@@ -330,7 +330,7 @@ fn ordinary_project_check_stop_defers_changed_source_until_refresh() {
     let until = || Instant::now() + Duration::from_secs(15);
     let selection = "project-check-stop-change";
     let node = Arc::new(
-        VerifiedGoalNode::pinned_fixture(Path::new("C:/Program Files/nodejs/node.exe"), selection)
+        VerifiedGoalNode::pinned_fixture(selection)
             .unwrap(),
     );
     let check = SavedProjectChecks::inspect(profile.clone(), project, Some(task), until())
@@ -401,10 +401,9 @@ fn managed_terminal_input_reviewed_node_echo_eof_cleanup_and_validation_fence() 
     let profile = Arc::new(f.create("db").unwrap());
     let roots = OrdinarySourceRoots::prepare(profile.clone()).unwrap();
     let (data, projects) = roots.work_rehome_paths().unwrap();
-    let image = Path::new("C:/Program Files/nodejs/node.exe");
     let selection = "interactive-terminal-test";
-    let node = Arc::new(VerifiedGoalNode::pinned_fixture(image, selection).unwrap());
-    let seed = Command::new(image)
+    let node = Arc::new(VerifiedGoalNode::pinned_fixture(selection).unwrap());
+    let seed = Command::new(node.committed_application_path().unwrap())
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
         .args(["test/fixtures/native-cold-project-checks.mjs", "seed", &data])
         .arg(f.root.join("db/projects"))

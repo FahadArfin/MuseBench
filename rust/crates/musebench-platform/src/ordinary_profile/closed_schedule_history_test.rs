@@ -33,7 +33,17 @@ fn saved_schedule_original_history_opens_only_its_own_conversation() {
         deadline(),
     )
     .unwrap();
-    assert_eq!(owner.timezone.as_deref(), seed["timezone"].as_str());
+    // Windows ICU can report Etc/UTC where Node's Intl reports UTC.
+    fn canonical_zone(zone: Option<&str>) -> Option<&str> {
+        match zone {
+            Some("Etc/UTC") => Some("UTC"),
+            other => other,
+        }
+    }
+    assert_eq!(
+        canonical_zone(owner.timezone.as_deref()),
+        canonical_zone(seed["timezone"].as_str())
+    );
     let history = owner.history(0, deadline()).unwrap();
     assert_eq!(history.outcomes.len(), 4);
     assert!(
