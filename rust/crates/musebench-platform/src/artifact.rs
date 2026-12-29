@@ -2206,6 +2206,7 @@ pub(crate) mod tests {
         let source_hash = sha(&source);
         assert!(matches!(source_hash.as_str(),
             // Test-only gated ENTRY probe from build-launch-guard-probes.py.
+            "5cca9a1c1729730c44a5e0f3e8698e6ec1115e673e00e3308d933c389d363d43" |
             "d59a1de52110dc5128cfc91d3608dec44e3b05f31ec0ef066867e225a9a59f08" |
             "fe5c2cac4d34e931ed897dc51fc31d7e97d50594dc6761ce91d2d7a28a547f3e" |
             "ffc40b5b7bea266fdfc4783a05463fa2fcee7c577f144a2bc4c71ade5c61a568" |
