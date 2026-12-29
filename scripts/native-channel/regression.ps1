@@ -37,8 +37,7 @@ if ($Suite -in 'platform','integration','desktop','bridge') {
     & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:anycpu /optimize+ /r:System.Web.Extensions.dll "/out:$env:MUSEBENCH_LG_HELPER" (Resolve-Path native/windows-job.cs).Path
     if ($LASTEXITCODE) { throw 'Helper fixture failed' }
     $env:MUSEBENCH_LG_HELPER_SHA256 = (Get-FileHash $env:MUSEBENCH_LG_HELPER).Hash.ToLowerInvariant()
-}
-if ($Suite -in 'platform','integration','desktop','bridge') {
+    New-Item -ItemType Directory -Force artifacts/p3-ordinary-profile-tests | Out-Null
     # The archived JS implementation is an oracle for parity tests only.
     $archive = 'ec5dd1a6284b9e8ed2ce01437685eb49c8ecef62'
     git fetch --no-tags --depth=1 origin $archive
@@ -55,6 +54,33 @@ $targets = switch ($Suite) {
     }
     platform { '-p','musebench-platform','--features','standalone-image' }
     default { '-p',"musebench-$Suite" }
+}
+if ($Suite -eq 'integration') {
+    # Compile together, then isolate deadlines so a hung host cannot hide later failures.
+    cargo test --locked --no-run @targets
+    if ($LASTEXITCODE) { throw 'Integration compilation failed' }
+    $failed = @()
+    foreach ($test in (Get-ChildItem crates/musebench-desktop/tests/*.rs)) {
+        $name = $test.BaseName
+        Write-Host "Testing $name"
+        $info = [Diagnostics.ProcessStartInfo]::new('cargo')
+        $info.UseShellExecute = $false
+        foreach ($arg in @('test','--locked','-p','musebench-desktop','--features','standalone','--test',$name)) {
+            $info.ArgumentList.Add($arg)
+        }
+        $process = [Diagnostics.Process]::Start($info)
+        try {
+            if (!$process.WaitForExit(600000)) {
+                $process.Kill($true)
+                $process.WaitForExit()
+                $failed += "$name (timeout)"
+            } elseif ($process.ExitCode) {
+                $failed += $name
+            }
+        } finally { $process.Dispose() }
+    }
+    if ($failed) { throw "Failed integration targets $($failed -join ', ')" }
+    exit 0
 }
 cargo test --locked --no-fail-fast @targets
 exit $LASTEXITCODE

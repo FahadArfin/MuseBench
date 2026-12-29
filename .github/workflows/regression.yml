@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: regression-${{ github.ref }}
+  group: regression-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   windows:

@@ -169,7 +169,9 @@ impl PrivateAcl {
             return Err(fail());
         }
         let system = Local(system);
-        let sddl = wide(&format!("D:P(A;;GA;;;{sid_string})(A;;GA;;;SY)"));
+        // An elevated process may otherwise assign ownership to Administrators.
+        // Set the same user SID that check() requires on both private objects.
+        let sddl = wide(&format!("O:{sid_string}D:P(A;;GA;;;{sid_string})(A;;GA;;;SY)"));
         let mut desc = std::ptr::null_mut();
         if unsafe {
             ConvertStringSecurityDescriptorToSecurityDescriptorW(
