@@ -1,4 +1,4 @@
-use gpui_kit::component::{Selectable, input::{Input, InputEvent, InputState}};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use musebench_platform::ordinary_profile::{SavedRefreshResult, SavedReportFile};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -53,6 +53,7 @@ struct Totals {
     changed: usize,
     reviewed: usize,
     unknown: usize,
+    binary: usize,
     estimated: bool,
     added: u128,
     removed: u128,
@@ -62,7 +63,9 @@ impl Totals {
         self.files += 1;
         self.changed += usize::from(row.unchanged.is_none());
         self.reviewed += usize::from(reviewed);
-        if let Some((a, d)) = row.counts {
+        if row.binary {
+            self.binary += 1;
+        } else if let Some((a, d)) = row.counts {
             self.added += u128::from(a);
             self.removed += u128::from(d);
             self.estimated |= row.approximate;
@@ -71,10 +74,13 @@ impl Totals {
         }
     }
     fn label(&self) -> String {
-        let mut result = if self.files == self.unknown { "Line counts unavailable".to_string() }
+        let text = self.files - self.binary;
+        if self.binary > 0 && text == 0 { return format!("{} binary", self.binary); }
+        let mut result = if text == self.unknown { "Line counts unavailable".to_string() }
             else { format!("+{} −{}", self.added, self.removed) };
+        if self.binary > 0 { result.push_str(&format!(" · {} binary", self.binary)); }
         if self.estimated { result.push_str(" · approximate"); }
-        if self.unknown > 0 && self.unknown < self.files {
+        if self.unknown > 0 && self.unknown < text {
             result.push_str(&format!(" · {} uncounted", self.unknown));
         }
         result
@@ -300,6 +306,26 @@ mod file_browser_navigation_tests {
         assert_eq!(return_folder_index("src/pkg", "", &rows), None);
         assert_eq!(return_folder_index("pkg", "", &rows), Some(1));
         assert_eq!(return_folder_index("src/pkg", "sr", &rows), None);
+    }
+
+    #[::core::prelude::v1::test]
+    fn file_browser_navigation_only_counts_known_text_lines() {
+        let mut row = ChangeEntry {
+            path:"img.bin".into(), search:"img.bin".into(), status:"modified".into(),
+            binary:true, counts:None, approximate:false, unchanged:None,
+        };
+        let mut totals = Totals::default();
+        totals.add(&row, false);
+        assert_eq!(totals.label(), "1 binary");
+        row.binary = false;
+        row.counts = Some((55,12));
+        totals.add(&row, true);
+        assert_eq!(totals.label(), "+55 −12 · 1 binary");
+        assert_eq!(totals.unknown, 0);
+        row.counts = None;
+        totals.add(&row, false);
+        assert_eq!(totals.unknown, 1);
+        assert_eq!(totals.label(), "+55 −12 · 1 binary · 1 uncounted");
     }
 
     #[::core::prelude::v1::test]

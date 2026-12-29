@@ -158,7 +158,7 @@ fn configure(subtype: &GUID, w: u32, h: u32, fps: u32) -> WinResult<IMFMediaType
         Ok(ty)
     }
 }
-pub(super) struct Encoder {
+pub(crate) struct Encoder {
     writer: IMFSinkWriter,
     finalization: finalize::Finalization,
     stream: IMFByteStream,
@@ -173,7 +173,7 @@ pub(super) struct Encoder {
 }
 impl Encoder {
     // Construct, feed and finalize on the same privately owned MTA thread.
-    pub(super) fn new(w: u32, h: u32, fps: u32) -> Result<Self, String> {
+    pub(crate) fn new(w: u32, h: u32, fps: u32) -> Result<Self, String> {
         Self::with_audio(w, h, fps, Quality::Balanced, false)
     }
     pub(super) fn with_audio(
@@ -239,7 +239,7 @@ impl Encoder {
             _mta: mta,
         })
     }
-    pub(super) fn push(&mut self, rgba: &image::RgbaImage) -> Result<(), String> {
+    pub(crate) fn push(&mut self, rgba: &image::RgbaImage) -> Result<(), String> {
         if rgba.dimensions() != (self.w, self.h) {
             return Err("Motion H.264 frame dimensions changed".into());
         }
@@ -283,7 +283,7 @@ impl Encoder {
             .map_err(|e| format!("Windows AAC encoding failed ({})", e.code()))?;
         Ok(())
     }
-    pub(super) fn finish(
+    pub(crate) fn finish(
         self,
         deadline: Instant,
         current: &impl Fn() -> bool,

@@ -6,14 +6,17 @@ use gpui_kit::{
 
 #[derive(Default)]
 pub(super) struct Choice {
+    keys: Option<composer::input::InputKeys>,
     anchor: Option<Selection>,
     picked: Option<Option<String>>,
     open: bool,
+    research:Option<usize>,
     quick: Option<(std::sync::Weak<OrdinaryProfile>, String)>,
 }
 
 impl Choice {
     pub(super) fn reset_choice(&mut self) {
+        self.research=None;
         self.anchor = None;
         self.picked = None;
         self.open = false;
@@ -45,7 +48,7 @@ impl OrdinaryStartupView {
         self.selected.as_ref().map(|s| s.project_id.clone())
     }
 
-    fn choose_welcome_project(
+    pub(super) fn choose_welcome_project(
         &mut self,
         id: Option<String>,
         w: &mut Window,
@@ -86,6 +89,75 @@ impl OrdinaryStartupView {
                 .navigation
                 .request
                 .update(cx, |field, cx| field.marked_text_range(w, cx).is_some())
+    }
+
+    fn submit_welcome(
+        &mut self,
+        project: &Option<String>,
+        profile: &std::sync::Weak<OrdinaryProfile>,
+        generation: &str,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.welcome_action_ready(w, cx)
+            || self.welcome_destination() != *project
+            || !profile.ptr_eq(&Arc::downgrade(&self.saved.profile))
+            || self.saved.generation != generation
+        {
+            return;
+        }
+        let draft = self.navigation.request.read(cx).value();
+        let text = draft.trim();
+        if text.is_empty() || draft.contains('\0') || draft.encode_utf16().count() > 12_000 {
+            return;
+        }
+        // A same-named project is not proof that it belongs to Quick chats.
+        let quick = self.destinations.welcome.quick.as_ref()
+            .filter(|(owner, id)| owner.ptr_eq(profile) && self.saved.sidebar.projects.iter().any(|p| &p.id == id))
+            .map(|(_, id)| id.clone());
+        let target = project.clone().or(quick);
+        if target.as_ref().is_some_and(|id| {
+            !self.saved.sidebar.projects.iter().any(|p| &p.id == id)
+                && !self.saved.sidebar.active.as_ref().is_some_and(|s| s.project_id == *id)
+        }) {
+            self.status = "Choose a project again.".into();
+            cx.notify();
+            return;
+        }
+        self.destinations.welcome.open = false;
+        self.navigate_saved(navigation::Action::WelcomePrompt(target, text.to_owned()), w, cx);
+    }
+
+
+    pub(super) fn welcome_title(active: bool, cx: &App) -> Div {
+        // Draw the Code mark in a fixed slot. Its staggered strokes only
+        // animate on entry, never on prompt changes or provider activity.
+        let ink = cx.theme().primary;
+        let mark = div().flex().items_center().justify_center().gap(px(4.)).h(px(40.));
+        let draw = move |row: Div, t: f32| {
+            row.children([12_f32, 24., 34., 21., 12.].into_iter().enumerate().map(|(i, height)| {
+                let travel = ((t - i as f32 * 0.09) / 0.64).clamp(0., 1.);
+                let reveal = 1. - (1. - travel).powi(3);
+                div().rounded_full().w(px(5.)).h(px(5. + (height - 5.) * reveal))
+                    .bg(ink.opacity((0.58 + 0.1 * i as f32) * (0.55 + 0.45 * reveal)))
+            }))
+        };
+        let mark = if cx.reduce_motion() || cx.theme().motion.duration_normal.is_zero() || !active {
+            draw(mark, 1.).into_any_element()
+        } else {
+            mark.with_animation("welcome.brand", Animation::new(Duration::from_millis(390)), draw).into_any_element()
+        };
+        let heading = div()
+            .id("ordinary.welcome.heading")
+            .role(Role::Heading)
+            .aria_label("What would you like to build?")
+            .text_size(px(28.))
+            .text_center()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(cx.theme().foreground)
+            .child("What would you like to build?");
+
+        div().flex().flex_col().items_center().gap_3().child(mark).child(heading)
     }
 
     /// The welcome editor and the new-chat form share the same multiline state.
@@ -225,7 +297,7 @@ impl OrdinaryStartupView {
                     busy,
                     cx.listener(|view, _, w, cx| {
                         if view.welcome_action_ready(w, cx)
-                            && view.navigate_local_section(Section::Projects, w, cx)
+                            && view.show_sidebar_projects(w, cx)
                         {
                             view.destinations.welcome.open = false;
                             view.welcome_open = true;
@@ -262,10 +334,27 @@ impl OrdinaryStartupView {
         let too_long = draft.encode_utf16().count() > 12_000;
         let picked = selected_project.clone();
         let title = if picked.is_some() {
-            "Start a chat in this project"
+            "Send in a new project chat"
         } else {
-            "Start a local chat in Quick chats"
+            "Send in Quick chats"
         };
+        if self.destinations.welcome.keys.is_none() {
+            self.destinations.welcome.keys = Some(composer::input::InputKeys::new(
+                &self.navigation.request, window, cx, |v, field, key, w, cx| {
+                    let visible = v.section == Section::Home
+                        || (v.section == Section::Code && (v.selected.is_none() || v.welcome_open));
+                    if !visible || v.destinations.welcome.open || &v.navigation.request != field
+                        || !composer::input::submit_key(v, key) || !v.welcome_action_ready(w, cx) {
+                        return false;
+                    }
+                    let destination = v.welcome_destination();
+                    let profile = Arc::downgrade(&v.saved.profile);
+                    let generation = v.saved.generation.clone();
+                    v.submit_welcome(&destination, &profile, &generation, w, cx);
+                    true
+                }
+            ));
+        }
         let next = Button::new("ordinary.welcome.continue")
             .primary()
             .w(px(34.))
@@ -277,63 +366,15 @@ impl OrdinaryStartupView {
             .on_activate(
                 busy || too_long || draft.trim().is_empty(),
                 cx.listener(move |view, _, w, cx| {
-                    if !view.welcome_action_ready(w, cx)
-                        || view.welcome_destination() != picked
-                        || !profile.ptr_eq(&Arc::downgrade(&view.saved.profile))
-                        || view.saved.generation != generation
-                    {
-                        return;
-                    }
-                    let draft = view.navigation.request.read(cx).value();
-                    if draft.trim().is_empty()
-                        || draft.contains('\0')
-                        || draft.encode_utf16().count() > 12_000
-                    {
-                        return;
-                    }
-                    // Never adopt an arbitrary existing project just because its name matches.
-                    let quick = view
-                        .destinations
-                        .welcome
-                        .quick
-                        .as_ref()
-                        .filter(|(profile, id)| {
-                            profile.ptr_eq(&Arc::downgrade(&view.saved.profile))
-                                && view.saved.sidebar.projects.iter().any(|p| &p.id == id)
-                        })
-                        .map(|(_, id)| id.clone());
-                    let action = match picked.clone().or(quick) {
-                        Some(id)
-                            if view.selected == view.saved.sidebar.active
-                                && view.selected.as_ref().is_some_and(|s| s.project_id == id) =>
-                        {
-                            navigation::Action::CreateChat(id, draft.trim().to_owned(), true)
-                        }
-                        Some(id) if view.saved.sidebar.projects.iter().any(|p| p.id == id) => {
-                            navigation::Action::ProjectForChat(id)
-                        }
-                        Some(_) => {
-                            view.status = "Choose a project again.".into();
-                            cx.notify();
-                            return;
-                        }
-                        None => navigation::Action::CreateProject(
-                            "Quick chats".into(),
-                            String::new(),
-                            String::new(),
-                        ),
-                    };
-                    view.destinations.welcome.open = false;
-                    view.navigate_saved(action, w, cx);
+                    view.submit_welcome(&picked, &profile, &generation, w, cx);
                 }),
             );
 
-        let editor = div()
-            .w_full()
+        let editor = self.destinations.welcome.keys.as_ref().unwrap().container()
             .rounded(px(20.))
             .border_1()
             .border_color(if focused {
-                cx.theme().muted_foreground.opacity(0.46)
+                cx.theme().ring.opacity(0.72)
             } else {
                 cx.theme().border
             })
@@ -380,6 +421,7 @@ impl OrdinaryStartupView {
                                     )
                             })),
                     )
+                    .children(self.navigation.creating_chat.then(|| interaction_motion::working(window.is_window_active(), cx)))
                     .child(next),
             )
             .children(too_long.then(|| {
@@ -387,39 +429,79 @@ impl OrdinaryStartupView {
                     .text_sm()
                     .child("Shorten the request to 12,000 characters.")
             }));
-        let heading = div()
-            .id("ordinary.welcome.heading")
-            .role(Role::Heading)
-            .aria_label("What can I help you build?")
-            .text_size(px(28.))
-            .text_center()
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(cx.theme().foreground)
-            .child("What can I help you build?");
-
         let mut body = div()
             .w_full()
-            .max_w(px(660.))
+            .max_w(px(760.))
             .min_w_0()
             .flex()
             .flex_col()
             .items_center()
             .gap_4()
-            .child(heading)
+            .child(Self::welcome_title(window.is_window_active(), cx))
             .child(editor);
-        if !self.saved.sidebar.projects.is_empty() {
+        let mut research=div().flex().gap_2().flex_wrap().items_center().justify_center();
+        let labels=["Primary sources","Recent sources","Compare sources","Project only"];
+        if let Some(scope)=self.destinations.welcome.research{
+            for (index,label) in labels.iter().enumerate(){
+                research=research.child(Button::new(("research.scope",index)).ghost().label(*label)
+                    .selected(index==scope).on_activate(busy,cx.listener(move|v,_,_,cx|{
+                        v.destinations.welcome.research=Some(index);cx.notify();
+                    })));
+            }
+            let plan=musebench_core::research::Scope::from_index(scope).map(|s| s.plan()).unwrap_or("Invalid research scope.");
+            body=body.child(research).child(div().w_full().p_3().rounded_lg().bg(cx.theme().muted).child(plan)
+                .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Add this plan to your draft, review it, then send when ready.")));
+            research=div().flex().gap_2().child(Button::new("research.apply").label("Add research plan")
+                .on_activate(busy||draft.trim().is_empty()||(scope==3&&selected_project.is_none()),cx.listener(move|v,_,w,cx|{
+                    if !v.welcome_action_ready(w,cx)||v.destinations.welcome.research!=Some(scope)||(scope==3&&v.welcome_destination().is_none()){return;}
+                    v.navigation.request.update(cx,|f,cx|{
+                        let question=f.value();
+                        if question.trim().is_empty(){return;}
+                        if let Some(draft) = musebench_core::research::Scope::from_index(scope).and_then(|s| s.draft(&question, true)) {
+                            f.set_value(draft,w,cx);
+                        }
+                    });
+                    v.destinations.welcome.research=None;cx.notify();
+                }))).child(Button::new("research.cancel").ghost().label("Cancel").on_activate(false,cx.listener(|v,_,_,cx|{v.destinations.welcome.research=None;cx.notify();})));
+        }else{
+            for (id, icon, label, prompt) in [
+                ("welcome.build", ShellIcon::CodeXml, "Build a page", "Build a responsive page for "),
+                ("welcome.review", ShellIcon::FileDiff, "Review changes", "Review the current changes for bugs and missing tests. "),
+            ] {
+                research = research.child(Button::new(id).ghost().outline().rounded_full().px_3().icon(icon)
+                    .label(label).tooltip("Add to draft").on_activate(busy, cx.listener(move |v, _, w, cx| {
+                        if !v.welcome_action_ready(w, cx) { return; }
+                        v.navigation.request.update(cx, |field, cx| {
+                            let current = field.value();
+                            let text = if current.trim().is_empty() {
+                                prompt.to_owned()
+                            } else if current.starts_with(prompt) {
+                                current.to_string()
+                            } else {
+                                format!("{prompt}{current}")
+                            };
+                            if text.encode_utf16().count() <= 12_000 {
+                                field.set_value(text, w, cx);
+                            }
+                        });
+                        v.navigation.request.read(cx).focus_handle(cx).focus(w, cx);
+                        cx.notify();
+                    })));
+            }
+            research=research.child(Button::new("research.start").ghost().outline().rounded_full().px_3().icon(ShellIcon::Search).label("Research").on_activate(busy,cx.listener(|v,_,w,cx|{
+                v.destinations.welcome.research=Some(0);v.navigation.request.read(cx).focus_handle(cx).focus(w,cx);cx.notify();
+            })));
+        }
+        body=body.child(research);
+        if has_recent && self.appearance.collapsed() {
             let mut recents = div().w_full().flex().flex_col().gap_1().mt_3().child(
                 div()
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
                     .px_2()
-                    .child(if has_recent {
-                        "Recent projects"
-                    } else {
-                        "Projects"
-                    }),
+                    .child("Recent projects"),
             );
-            for project in projects.iter().take(3) {
+            for project in projects.iter().filter(|p| self.destinations.recent_position(&p.id).is_some()).take(3) {
                 let id = project.id.clone();
                 recents = recents.child(
                     Button::new(SharedString::from(format!("ordinary.welcome.recent.{id}")))

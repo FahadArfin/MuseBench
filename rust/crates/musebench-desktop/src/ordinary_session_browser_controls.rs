@@ -186,7 +186,7 @@ impl OrdinaryStartupView {
                 address.read(cx).focus_handle(cx).focus(w,cx);
                 v.session_browser=SessionBrowser{owner:selection.clone(),field:Some((address,watch)),
                     focus_scope:Some(cx.focus_handle()),..Default::default()};
-                v.status="Private chat browser. Searches go to Google. A website opens only when you choose Go.".into();
+                v.status.clear();
                 cx.notify();
             })).into_any_element())
     }

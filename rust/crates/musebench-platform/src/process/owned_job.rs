@@ -118,6 +118,8 @@ impl EventState {
 }
 pub(super) struct RawJob {
     pub(super) helper: Child,
+    #[cfg(all(test, windows))]
+    pub(super) test_package: Option<crate::artifact::TestPackagedAuthority>,
     #[cfg(windows)]
     root_identity: Option<root_handoff::RootIdentity>,
     #[cfg(windows)]
@@ -162,6 +164,8 @@ impl RawJob {
     ) -> Self {
         Self {
             helper,
+            #[cfg(test)]
+            test_package: None,
             root_identity: None,
             identity_writer_unjoined,
             input: None,

@@ -25,7 +25,7 @@ fn original_direct_goal_validation_runs_and_fences_changes() {
     let project = value["project"].as_str().unwrap();
     let task = value["task"].as_str().unwrap();
     let image = Arc::new(
-        VerifiedGoalNode::pinned_fixture(Path::new("C:/Program Files/nodejs/node.exe"), "fixture")
+        VerifiedGoalNode::pinned_fixture("fixture")
             .unwrap(),
     );
     let names = ["pass".to_owned(), "fail".to_owned(), "wait".to_owned()];

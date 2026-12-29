@@ -56,3 +56,9 @@ rust/vendor/symphonia-*-0.5.5/** -text
 rust/vendor/symphonia-*-0.5.5/LICENSE -whitespace
 rust/vendor/SYMPHONIA-LICENSE -text -whitespace
 rust/vendor/waveform-provenance.json text eol=lf
+# Preserve exact upstream bytes in the test-only comparison inputs.
+/test/fixtures/legacy-reference/** -text
+/test/fixtures/legacy-pilot/** -text
+/test/fixtures/legacy-reference-measurement/** -text
+/test/fixtures/legacy-*/*.patch whitespace=-blank-at-eol,-space-before-tab
+/test/fixtures/legacy-reference/src/compat/retained-services-fixture.mjs whitespace=-blank-at-eof

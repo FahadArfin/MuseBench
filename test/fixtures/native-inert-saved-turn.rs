@@ -17,11 +17,24 @@ fn main() {
             use std::io::BufRead;
             assert!(std::env::var_os("META_API_KEY").is_none());
             let home=std::path::PathBuf::from(std::env::var_os("HOME").unwrap());
-            assert_eq!(home,std::env::current_dir().unwrap());
             let mut lines=io::stdin().lock().lines();
-            let first=lines.next().unwrap().unwrap();assert!(first.contains("\"method\":\"initialize\"")&&first.contains("musebench_billing"));
+            let first=lines.next().unwrap().unwrap();
+            let catalog=first.contains("musebench_catalog") && std::env::current_exe().unwrap()
+                .parent().unwrap().join("chat-enter.paced").is_file();
+            assert!(first.contains("\"method\":\"initialize\""));
+            if !catalog {
+                assert!(first.contains("musebench_billing"));
+                assert_eq!(home,std::env::current_dir().unwrap());
+            }
             println!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{{\"experimentalApi\":true,\"grantedCapabilities\":[],\"museHome\":\"fixture\",\"platformFamily\":\"windows\",\"platformOs\":\"windows\",\"schema\":{{\"version\":1,\"fingerprint\":\"{ACCOUNT_FINGERPRINT}\"}},\"serverInfo\":{{\"name\":\"inert\",\"version\":\"1.4.14\"}},\"userAgent\":\"inert\"}}}}");io::stdout().flush().unwrap();
             assert!(lines.next().unwrap().unwrap().contains("\"method\":\"initialized\""));
+            if catalog {
+                assert!(lines.next().unwrap().unwrap().contains("\"method\":\"model/list\""));
+                println!("{}",r#"{"jsonrpc":"2.0","id":2,"result":{"providerId":"meta","source":"bundledCatalog","profileId":null,"models":[{"modelId":"muse-spark-1.3","displayLabel":"Local fixture","profileId":null,"providerId":"meta","isDefault":true,"isActive":true,"contextLimit":null,"outputLimit":1234,"description":null,"releaseDate":null,"cost":null,"variants":["low","medium","high"],"reasoningEffortVariants":[{"tier":"high","description":"deep"}],"defaultReasoningEffort":"medium"}]}}"#);
+                io::stdout().flush().unwrap();
+                assert!(lines.next().is_none());
+                return;
+            }
             assert!(lines.next().unwrap().unwrap().contains("\"method\":\"account/read\""));
             let state=if home.join("native-login-proof-api").exists(){"apiKey"}else{"accountLogin"};
             println!("{{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{{\"state\":\"{state}\"}}}}");io::stdout().flush().unwrap();
@@ -161,6 +174,36 @@ fn main() {
         }
         ["exec", "--provider", "meta", ..] if a.contains(&"--disable-shell") && a.contains(&"--no-session-log")
              && a.last().is_some_and(|s|s.contains("Review this local note")) => {
+            let exe = std::env::current_exe().unwrap();
+            let dir = exe.parent().unwrap();
+            if dir.join("chat-enter.paced").is_file() {
+                // Each host gets its own freshly compiled peer. Record every
+                // dispatch, including any accidental retry after Enter.
+                let mut marker = std::fs::OpenOptions::new().create(true).append(true)
+                    .open(dir.join("chat-enter.dispatches")).unwrap();
+                marker.write_all(b"1").unwrap();
+                drop(marker);
+                if dir.join("chat-enter.auth").is_file() {
+                    eprintln!("401 not logged in");
+                    std::process::exit(1);
+                }
+                let frame = |s:&str| if a.windows(2).any(|p|p==["--model","muse-spark-1.3"]) {
+                    s.replace("\"model_id\":\"fixture\"","\"model_id\":\"muse-spark-1.3\"")
+                } else { s.to_owned() };
+                print!("{}",frame(ACCEPTED));
+                for (i, frames) in CHAT_REPLY.iter().enumerate() {
+                    print!("{}",frame(frames));
+                    io::stdout().flush().unwrap();
+                    if i == 2 { break; }
+                    let ack = dir.join(format!("chat-enter.ack-{i}"));
+                    let until = std::time::Instant::now() + Duration::from_secs(20);
+                    while !ack.is_file() {
+                        assert!(std::time::Instant::now() < until, "Missing visible reply");
+                        std::thread::sleep(Duration::from_millis(30));
+                    }
+                }
+                return;
+            }
             print!("{ACCEPTED}");
             io::stdout().flush().unwrap();
             // Keep the owned process alive long enough for a stop on a verified

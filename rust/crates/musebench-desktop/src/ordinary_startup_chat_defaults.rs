@@ -60,13 +60,7 @@ impl OrdinaryStartupView {
             .aria_label("New chat defaults")
             .flex()
             .flex_col()
-            .gap_2()
-            .child(
-                div()
-                    .id("ordinary.settings.new-chat-defaults.heading")
-                    .role(Role::Heading)
-                    .font_weight(FontWeight::SEMIBOLD).child("New chats"),
-            );
+            .gap_2();
         for (key, label, options, current) in [
             (
                 "defaultReasoning",
@@ -87,7 +81,7 @@ impl OrdinaryStartupView {
             let title = choice_label(selected);
             let id = SharedString::from(format!("ordinary.settings.{key}"));
             let trigger = Button::new(id.clone()).accessibility_id(id)
-                .outline().w(px(184.)).h(px(32.)).rounded(px(8.))
+                .outline().w(px(184.)).h(px(34.)).rounded_full()
                 .accessibility_label(format!("{label}, {title}"))
                 .child(div().w_full().flex().items_center().justify_between().gap_2()
                     .child(title)
@@ -121,8 +115,8 @@ impl OrdinaryStartupView {
             panel = panel.child(group);
         }
         let approval = match defaults.approval.as_str() {
-            "ask" => "Requests that need approval pause for review.",
-            "auto" => "Muse reviews eligible requests. Unresolved approvals still need your attention.",
+            "ask" => "Pause for required approvals.",
+            "auto" => "Muse reviews eligible requests and asks you about the rest.",
             "never" => "Commands can run without approval prompts. Sandbox access is configured separately.",
             _ => "Review command access when starting a chat.",
         };

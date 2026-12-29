@@ -6,6 +6,10 @@ use musebench_platform::ordinary_profile::{
 
 #[derive(Default)]
 pub(super) struct ReportPanel {
+    from_summary:bool,
+    quick_files:Option<usize>,
+    quick_remaining:bool,
+    quick_more:bool,
     owner: Option<Selection>,
     request: Option<Request>,
     page: Option<Page>,
@@ -16,6 +20,16 @@ pub(super) struct ReportPanel {
     reply: Option<reply_actions::ReplyTarget>,
     run_note: Option<RunNote>,
     read_ticket: Option<Arc<()>>,
+    editor_ticket: Option<Arc<()>>,
+}
+
+// Only the tab can change in place. A different file, source revision, or
+// recheck always drops the old page before the new read.
+fn same_file_tab(previous: Option<&Request>, next: &Request) -> bool {
+    matches!((previous, next), (
+        Some(Request::File { run, revision, path, view, .. }),
+        Request::File { run: r, revision: rev, path: p, view: tab, .. }
+    ) if (run, revision, path) == (r, rev, p) && view != tab)
 }
 
 fn report_read_current(current: Option<&Arc<()>>, expected:&Arc<()>) -> bool {
@@ -47,6 +61,7 @@ fn paged(request: &Request, page: usize) -> Request {
     }
 }
 include!("ordinary_file_changes_browser.rs");
+include!("ordinary_quick_diff.rs");
 include!("ordinary_file_diff_lines.rs");
 include!("ordinary_saved_run_review.rs");
 #[cfg(all(test,feature="standalone",debug_assertions))]
@@ -57,6 +72,15 @@ impl ReportPanel{
     }
 }
 impl OrdinaryStartupView {
+    pub(super) fn open_summary_file(&mut self,run:&str,revision:&str,path:&str,w:&mut Window,cx:&mut Context<Self>){
+        if self.report_owner().is_none() || self.chat_selection_busy() || self.closing {return;}
+        self.reports.from_summary=true;
+        self.read_bound_report(Request::Files{run:run.into(),page:0},None,Some((revision.into(),path.into())),w,cx);
+    }
+    pub(super) fn summary_diff_visible(&self)->bool{
+        self.reports.from_summary && self.reports.request.is_some()
+            && self.reports.owner.is_some() && self.reports.owner==self.report_owner()
+    }
     fn report_owner(&self) -> Option<Selection> {
         self.selected
             .clone()
@@ -71,7 +95,12 @@ impl OrdinaryStartupView {
         self.read_bound_report(request,reply,None,w,cx);
     }
     pub(super) fn read_reply_changes(&mut self,target:reply_actions::ReplyTarget,w:&mut Window,cx:&mut Context<Self>){
-        if let Some(run)=target.turn.clone(){self.read_bound_report(Request::Files{run,page:0},Some(target),None,w,cx);}
+        if self.report_owner().is_none() || self.chat_selection_busy() || self.closing {return;}
+        if let Some(run)=target.turn.clone(){
+            self.reports.from_summary=true;
+            self.summary=None;
+            self.read_bound_report(Request::Files{run,page:0},Some(target),None,w,cx);
+        }
     }
     fn read_bound_report(&mut self,request:Request,target:Option<reply_actions::ReplyTarget>,
         open: Option<(String, String)>, w:&mut Window,cx:&mut Context<Self>){
@@ -101,10 +130,26 @@ impl OrdinaryStartupView {
             }
         }
         self.reports.reply = target.clone();
+        self.reports.editor_ticket = None;
+        self.reports.quick_files=None;
+        if matches!(request, Request::Files{..}) {self.reports.quick_more=false;self.reports.quick_remaining=false;}
+        // Keep the last verified page paired with its original tab while a
+        // sibling view loads. The read ticket and existing action locks still
+        // apply. Publish the next tab and content together, or clear on error.
+        let switching_tab = self.reports.from_summary
+            && self.reports.owner.as_ref() == Some(&owner)
+            && matches!(self.reports.page, Some(Page::File { .. }))
+            && same_file_tab(self.reports.request.as_ref(), &request);
         self.reports.owner = Some(owner.clone());
-        self.reports.request = Some(request.clone());
-        self.reports.page = None;
-        self.reports.notice = "Reading the saved run…".into();
+        let next_tab = if switching_tab {
+            self.reports.notice.clear();
+            Some(request.clone())
+        } else {
+            self.reports.request = Some(request.clone());
+            self.reports.page = None;
+            self.reports.notice = "Reading the saved run…".into();
+            None
+        };
         let read_ticket=Arc::new(());
         self.reports.read_ticket=Some(read_ticket.clone());
         self.loading = true;
@@ -168,6 +213,10 @@ impl OrdinaryStartupView {
                 }
                 this.reports.read_ticket=None;
                 this.loading=false;
+                if let Some(request) = next_tab {
+                    this.reports.request = Some(request);
+                    this.reports.page = None;
+                }
                 if this.report_owner().as_ref()==Some(&owner) {
                     match result{
                         Ok((page, index, measured, selected))=>{
@@ -307,9 +356,12 @@ impl OrdinaryStartupView {
             }
             (
                 Request::Files { run, .. },
-                Some(Page::Files { status, .. }),
+                Some(Page::Files { status, scope_note, .. }),
             ) => {
                 facts = status.clone();
+                if let Some(note) = scope_note {
+                    facts.push_str(&format!(" · {note}"));
+                }
                 list = list.child(self.report_action("ordinary.saved.reports.reload".into(),
                     "Refresh this capture".into(), Request::Files { run: run.clone(), page: 0 }, busy, cx));
                 if let Some(browser) = &self.reports.browser {
@@ -445,7 +497,25 @@ impl OrdinaryStartupView {
 
 #[cfg(test)]
 mod report_read_ticket_tests {
-    use super::report_read_current;
+    use super::{report_read_current, same_file_tab, version_request, View};
+
+    #[::core::prelude::v1::test]
+    fn only_same_file_tab_transitions_keep_the_verified_page() {
+        let old = version_request("r", "rev", "src/lib.rs", View::Changes, 0);
+        let tab = version_request("r", "rev", "src/lib.rs", View::After, 0);
+        assert!(same_file_tab(Some(&old), &tab));
+        assert!(!same_file_tab(None, &tab));
+        for next in [
+            old.clone(),
+            version_request("r", "rev", "src/lib.rs", View::Changes, 1),
+            version_request("r2", "rev", "src/lib.rs", View::After, 0),
+            version_request("r", "rev2", "src/lib.rs", View::After, 0),
+            version_request("r", "rev", "src/main.rs", View::After, 0),
+        ] {
+            assert!(!same_file_tab(Some(&old), &next));
+        }
+    }
+
     use std::sync::Arc;
     #[::core::prelude::v1::test]
     fn only_same_live_read_can_publish_into_review_panel() {
@@ -455,5 +525,83 @@ mod report_read_ticket_tests {
         assert!(report_read_current(Some(&same),&original));
         assert!(!report_read_current(Some(&replacement),&original));
         assert!(!report_read_current(None,&original));
+    }
+}
+
+#[cfg(all(test,feature="standalone",debug_assertions))]
+impl OrdinaryStartupView {
+    pub(super) fn fixture_cycle_version(&mut self,w:&mut Window,cx:&mut Context<Self>) {
+        let Some(Request::File { run,revision,path,view,page:0 })=&self.reports.request else {panic!("expected first page")};
+        let Some(Page::File{item,content:Content::TextPage{text,..},..})=&self.reports.page else {panic!("expected saved text")};
+        assert_eq!(path,"src/ordinary_chat_summary.rs");
+        assert_eq!(&item.path,path);
+        let old = text.contains("Summary · Ctrl+Shift+S");
+        let new = text.contains("Summary · Ctrl+.");
+        let next=match view {
+            View::Changes=>{assert!(old && new);View::Before}
+            View::Before=>{assert!(old && !new);View::After}
+            View::After=>{assert!(!old && new);View::Changes}
+        };
+        let previous = self.reports.request.clone();
+        self.read_saved_report(version_request(run, revision, path, next, 0),w,cx);
+        assert!(self.reports.read_ticket.is_some() && self.loading);
+        assert!(self.reports.request == previous && matches!(self.reports.page, Some(Page::File { .. })));
+        assert!(self.quick_editor_target().is_none(), "editor must wait for the verified view");
+    }
+    pub(super) fn fixture_toggle_review_tools(&mut self,cx:&mut Context<Self>){
+        self.reports.quick_more=!self.reports.quick_more;
+        cx.notify();
+    }
+    pub(super) fn fixture_next_page(&mut self,cx:&mut Context<Self>){
+        let b=self.reports.browser.as_ref().expect("change browser");
+        assert_eq!(b.matched.len(), 18);
+        assert_eq!((b.totals.added, b.totals.removed, b.totals.binary, b.totals.unknown), (55, 12, 1, 0));
+        self.show_review_files(Some(b.key), Some(1), cx);
+        assert_eq!(self.reports.quick_files, Some(1));
+    }
+    pub(super) fn fixture_filter_remaining(&mut self,cx:&mut Context<Self>){
+        let b=self.reports.browser.as_ref().expect("change browser");
+        assert_eq!(b.reviewed.len(),1);
+        self.set_remaining_filter(b.key, true,cx);
+        assert!(self.reports.quick_remaining);
+    }
+    pub(super) fn fixture_recheck(&mut self, w:&mut Window,cx:&mut Context<Self>){
+        let check=self.reports.request.clone().unwrap();
+        self.read_saved_report(check, w,cx);
+    }
+    pub(super) fn fixture_review_blocked(&self){
+        let Some(Page::File{item,content:Content::TextPage{text,..},..})=&self.reports.page else {panic!("expected saved diff")};
+        assert!(!text.is_empty());
+        assert!(!item.reviewed && item.review_token.is_none());
+        assert!(item.review_block.is_some_and(|reason|reason.contains("changed after")));
+    }
+    pub(super) fn fixture_review_change(&mut self, reviewed:bool, w:&mut Window,cx:&mut Context<Self>) {
+        assert!(self.summary_diff_visible());
+        let b=self.reports.browser.as_ref().expect("change browser");
+        let i=b.selected.unwrap();
+        let Some(Page::File{item,content:Content::TextPage{text,..},..})=&self.reports.page else {panic!("expected text diff")};
+        assert!(text.contains("+ ") && text.contains("- "));
+        assert!(item.review_token.is_some(),"{:?}",item.review_block);
+        assert_eq!(b.reviewed.contains(&i),reviewed,"{}",self.reports.notice);
+        if reviewed {
+            assert!(!self.workspace_shortcut(&Keystroke::parse("shift-f7").unwrap(),w,cx));
+            assert!(self.workspace_shortcut(&Keystroke::parse("f7").unwrap(),w,cx));
+        } else {
+            self.change_action(b.key,ChangeAction::Review(i),w,cx);
+        }
+    }
+    pub(super) fn fixture_review_untracked(&self) {
+        let Some(Page::File{item,..})=&self.reports.page else {panic!("expected saved file")};
+        assert!(item.reviewed && item.review_token.is_none());
+        assert!(item.review_block.is_some_and(|message|message.contains("Git exclusions")));
+    }
+    pub(super) fn fixture_expect_change(&self,index:usize,reviewed:bool) {
+        let b=self.reports.browser.as_ref().expect("change browser");
+        let i=b.index.order[index];
+        assert_eq!(b.selected, Some(i));
+        let Some(Page::File{item,..})=&self.reports.page else {panic!("expected file")};
+        assert_eq!(item.path, b.index.files[i].path);
+        assert_eq!(item.reviewed,reviewed);
+        assert!(item.review_token.is_some() && item.review_block.is_none());
     }
 }

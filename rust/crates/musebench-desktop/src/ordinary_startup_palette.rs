@@ -3,6 +3,7 @@
 //! Home/End remain editor caret keys. Empty searches can be cleared explicitly.
 //! Profile migration and rollback remain in the native profile chooser and are
 //! intentionally not presented as actions within an already-open workspace.
+use gpui_kit::prelude::FluentBuilder as _;
 use super::*;
 use gpui_kit::{Animation, AnimationExt};
 use gpui_kit::component::{
@@ -51,7 +52,7 @@ impl Action {
             Self::PreviewCsv | Self::Go(Section::Finance) => ShellIcon::ChartNoAxesCombined,
             Self::ReviewChatZip | Self::ReviewChatShare | Self::ReviewChatDataset
                 | Self::ReviewQueue | Self::ReviewCheckpoints | Self::Shortcut(_) => ShellIcon::MessageSquare,
-            Self::InspectWorktrees | Self::ProjectOverview | Self::Go(Section::Projects) => ShellIcon::Folder,
+            Self::InspectWorktrees | Self::ProjectOverview => ShellIcon::Folder,
             Self::ReviewProjectChecks | Self::ReviewCheckOutputs => ShellIcon::Terminal,
             Self::RunOptions | Self::Go(Section::Appearance) => ShellIcon::SlidersHorizontal,
             Self::EditGoal | Self::ReviewProjectLessons | Self::ImportWorkProject => ShellIcon::PencilLine,
@@ -61,7 +62,6 @@ impl Action {
             Self::Go(Section::Work) => ShellIcon::BriefcaseBusiness,
             Self::Go(Section::Sites) => ShellIcon::Globe,
             Self::Go(Section::Spaces) => ShellIcon::Layers,
-            Self::Go(Section::Workflows) => ShellIcon::Workflow,
             Self::Go(Section::Personal) | Self::Go(Section::Imports) => ShellIcon::NotebookPen,
             _ => ShellIcon::Search,
         }
@@ -131,7 +131,6 @@ impl Usage {
                 Action::Shortcut("ctrl-k")=>1,
                 Action::Shortcut("ctrl-f")=>2,
                 Action::ProjectOverview=>3,
-                Action::Go(Section::Projects)=>4,
                 Action::Go(Section::Appearance)=>5,
                 Action::Go(Section::Work | Section::Code | Section::Personal)=>6,
                 Action::RunOptions | Action::Shortcut(_)=>7,
@@ -147,7 +146,8 @@ fn matches_query(label: &str, query: &str) -> bool {
     let label = label.to_lowercase();
     query
         .split_whitespace()
-        .all(|word| label.contains(&word.to_lowercase()))
+        .all(|word| label.contains(&word.to_lowercase())
+            || (word.eq_ignore_ascii_case("find") && label.starts_with("search chats ")))
 }
 
 const PALETTE_PAGE: usize = 8;
@@ -236,22 +236,19 @@ impl OrdinaryStartupView {
         if self.section != Section::Profile {
             add("Open profile activity", Action::ProfileActivity);
         }
-        if self.section != Section::Workflows {
-            add("Open workflows", Action::Go(Section::Workflows));
-        }
+
         if self.section == Section::Work && self.work.palette_import_available() {
             add("Import Work project (.musework)", Action::ImportWorkProject);
         }
         for (section, label) in [
             (Section::Code, "Code workspace"),
             (Section::Home, "Code home   Alt+Home"),
-            (Section::Projects, "Browse projects"),
             (Section::Imports, "Import chat history · Imported chats"),
             (Section::Appearance, "Settings   Ctrl+,"),
             (Section::Work, "Work library"),
             (Section::Finance, "Finance"),
             (Section::Sites, "Sites"),
-            (Section::Spaces, "Spaces"),
+            (Section::Spaces, "Local spaces"),
             (Section::Personal, "Personal"),
         ] {
             if self.section != section {
@@ -269,6 +266,7 @@ impl OrdinaryStartupView {
         Button::new("ordinary.palette.open")
             .ghost().icon(ShellIcon::Command)
             .accessibility_label("Commands (Ctrl+P)").tooltip("Search commands · Ctrl+P")
+            .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
             .on_activate(
                 !self.palette_available(cx),
                 cx.listener(|view, _, w, cx| {

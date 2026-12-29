@@ -949,8 +949,18 @@ mod pending_poll_tests {
             });
             pending.deadline = Instant::now();
             barrier.wait();
-            let response = pending.poll().response.unwrap().unwrap_err();
+            let first = pending.poll();
             let (call, _ui) = claimant.join().unwrap();
+            // Poll is nonblocking. A concurrent claim can hold the progress
+            // lock on the first tick, but must release it before join returns.
+            let response = match first.response {
+                Some(reply) => reply,
+                None => {
+                    assert!(!first.settled);
+                    pending.poll().response.expect("deadline after claim race")
+                }
+            }
+            .unwrap_err();
             match response.code {
                 "expired" => assert!(call.is_none(), "expired work must not be claimed"),
                 "unknown" => assert!(call.is_some(), "claimed work must retain its owner"),

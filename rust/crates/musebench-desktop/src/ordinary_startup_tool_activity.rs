@@ -209,39 +209,47 @@ impl OrdinaryStartupView {
     }
 
     pub(super) fn activity_in_history(&self)->bool {
-        self.after.is_none() && self.messages.last().is_some_and(|m|m.role=="assistant")
+        self.after.is_none() && self.local_cli.live_reply(&self.selected, &self.messages).is_none()
+            && self.messages.last().is_some_and(|m|m.role=="assistant")
             && !self.selected.as_ref().is_some_and(|s|self.local_cli.transcript_running(s))
     }
 
     pub(super) fn remeasure_activity(&self) {
         let n=self.history_viewport.state.item_count();
-        if n>0 {self.history_viewport.state.remeasure_items(n.saturating_sub(2)..n);}
+        if n > 0 {
+            let live = self.local_cli.live_reply(&self.selected, &self.messages);
+            let first = live.map(|r| self.messages.len() + usize::from(r.prompt.is_some()));
+            let start = first.unwrap_or_else(|| n.saturating_sub(2)).min(n - 1);
+            self.history_viewport.state.remeasure_items(start..(start + 2).min(n));
+        }
     }
 
     pub(super) fn transcript_activity(&self, cx:&mut Context<Self>)->Option<AnyElement> {
         let target=self.selected.as_ref().filter(|s|s.task_id.is_some() && Some(*s)==self.saved.sidebar.active.as_ref())?;
         let state=&self.tool_activity;
-        let running=self.local_cli.transcript_running(target);
+        let live = self.local_cli.live_reply(&self.selected, &self.messages);
+        let running = self.local_cli.transcript_running(target) || live.is_some();
+        let inline = live.as_ref().is_some_and(|r| r.inline);
+        let writing = live.is_some_and(|r| !r.reply.visible().is_empty());
         let bound=state.owner.as_ref()==Some(target) && state.owner_generation.as_ref()==Some(&self.saved.generation)
             && state.owner_profile.as_ref().is_some_and(|p|Arc::ptr_eq(p,&self.saved.profile));
         let open=bound && state.inline;
-        if !running && !open && !self.messages.iter().any(|m|m.turn_id.is_some() || m.role=="assistant" || m.role=="tool") {
+        if !running && !open && !self.messages.iter().any(|m|m.turn_id.is_some() || m.role=="tool") {
             return None;
         }
         let mut line=div().w_full().min_w_0().flex().items_center().gap_1();
-        if running {
-            let dot=div().size(px(8.)).rounded_full().bg(cx.theme().primary);
-            let indicator=if cx.theme().motion.duration_normal.is_zero() {dot.into_any_element()} else {
-                dot.with_animation("ordinary.chat.pulse", Animation::new(Duration::from_millis(1300)).repeat(),
-                    |el,t|el.opacity(0.65+0.35*(t*std::f32::consts::TAU).cos())).into_any_element()
-            };
-            line=line.child(indicator);
-        }
         let owner=target.clone();
-        let label=if running {"Working…"} else if open {"Chat activity"} else {"View activity"};
-        let toggle=Button::new("ordinary.chat.activity").ghost().compact()
+        let label=if open {
+            state.page.as_ref().filter(|p|p.offset==0 && !p.more && !p.rows.is_empty())
+                .map(|p|format!("{} {}",p.rows.len(),if p.rows.len()==1{"step"}else{"steps"}))
+                .unwrap_or_else(||"Activity".into())
+        } else if running && !writing && !inline {
+            "Working".to_owned()
+        } else {"Activity".into()};
+        let toggle=Button::new("ordinary.chat.activity").ghost().compact().rounded_full()
+            .text_color(if open {cx.theme().foreground} else {cx.theme().muted_foreground})
             .icon(if open {ShellIcon::ChevronDown} else {ShellIcon::ChevronRight})
-            .label(label).tooltip("Commands, files and other tool activity")
+            .label(label.clone()).tooltip("Commands, files and other tool activity")
             .accessibility_label(format!("{} · {}",label,if open {"Collapse activity"} else {"Expand activity"}))
             .on_activate(self.closing,cx.listener(move|v,_,_,cx|{
                 if v.selected.as_ref()!=Some(&owner) || v.saved.sidebar.active.as_ref()!=Some(&owner) {return;}
@@ -258,6 +266,11 @@ impl OrdinaryStartupView {
                 cx.notify();
             }));
         line=line.child(toggle);
+        // Keep the disclosure under the pointer when the first text arrives.
+        // Only the trailing dots retire. Motion respects the window and OS settings.
+        if running && !writing {
+            line=line.child(interaction_motion::working(self.motion.animate_activity, cx));
+        }
         if let Some(page)=state.page.as_ref().filter(|page|open && !page.rows.is_empty()) {
             let keys=page.rows.iter().map(|row|(row.run.clone(),row.id.clone())).collect::<std::collections::HashSet<_>>();
             let all=keys.is_subset(&state.inline_detail);
@@ -276,7 +289,8 @@ impl OrdinaryStartupView {
             .text_size(px(13.)).text_color(cx.theme().muted_foreground).child(line);
         if open {
             let mut log=div().id("ordinary.chat.steps").min_w_0().max_h(px(248.)).overflow_y_scroll()
-                .flex().flex_col().gap_1().ml_2().pl_3().border_l_1().border_color(cx.theme().border);
+                .flex().flex_col().gap_1().rounded_xl().p_2()
+                .bg(cx.theme().muted.opacity(0.38)).border_1().border_color(cx.theme().border);
             if let Some(issue)=state.issue {log=log.child(issue.message());}
             if state.loading {log=log.child("Reading activity…");}
             if let Some(page)=&state.page {
@@ -293,7 +307,11 @@ impl OrdinaryStartupView {
                         .icon(if expanded {ShellIcon::ChevronDown}else{ShellIcon::ChevronRight})
                         .accessibility_label(format!("{title} · {}",row.status))
                         .child(div().flex_1().min_w_0().truncate().child(title))
-                        .child(div().text_xs().text_color(cx.theme().muted_foreground).child(row.status.clone()))
+                        .child(if row.status.eq_ignore_ascii_case("completed"){
+                            div().text_sm().text_color(rgb(0x41be99)).child("✓")
+                        }else{
+                            div().text_xs().text_color(cx.theme().muted_foreground).child(row.status.clone())
+                        })
                         .on_activate(false,cx.listener(move|v,_,_,cx|{
                             if v.tool_activity.request==request && v.tool_activity.inline {
                                 if expanded {v.tool_activity.inline_detail.remove(&key);}
@@ -304,11 +322,20 @@ impl OrdinaryStartupView {
                         })));
                     if expanded {
                         let mut details=div().w_full().min_w_0().flex().flex_col().px_3().py_2()
-                            .rounded_lg().bg(cx.theme().muted).gap_1().text_color(cx.theme().foreground);
-                        for value in [&row.subject,&row.detail,&row.output] {
-                            if !value.is_empty() {details=details.child(value.clone());}
+                            .rounded_lg().bg(cx.theme().background).gap_1().text_color(cx.theme().foreground)
+                            .font_family("Consolas").text_size(px(13.));
+                        if !row.subject.is_empty(){
+                            details=details.child(div().flex().items_start().gap_2()
+                                .children(row.title.to_ascii_lowercase().contains("command").then(||
+                                    div().text_color(cx.theme().primary).child(">")))
+                                .child(div().flex_1().min_w_0().child(row.subject.clone())));
                         }
-                        if row.detail.is_empty() && row.output.is_empty() {details=details.child(row.tool.clone());}
+                        for value in [&row.detail,&row.output] {
+                            if !value.is_empty() && value!=&row.subject {
+                                details=details.child(div().text_color(cx.theme().muted_foreground).child(value.clone()));
+                            }
+                        }
+                        if row.subject.is_empty() && row.detail.is_empty() && row.output.is_empty() {details=details.child(row.tool.clone());}
                         if row.truncated || row.run_truncated {details=details.child("Partial capture");}
                         log=log.child(details);
                     }

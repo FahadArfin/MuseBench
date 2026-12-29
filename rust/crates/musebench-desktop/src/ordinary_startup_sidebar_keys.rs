@@ -35,7 +35,7 @@ impl OrdinaryStartupView {
         row: Div,
         cx: &mut Context<Self>,
     ) -> Div {
-        let token = self.saved.sidebar.collections.token();
+        let token = self.saved.sidebar.collections.token(&section);
         let generation = self.saved.generation.clone();
         let rendered = SidebarDrag {
             profile: self.saved.profile.clone(),
@@ -69,7 +69,7 @@ impl OrdinaryStartupView {
                 && matches!(k.key.as_str(), "up" | "down" | "home" | "end" | "f2")
             {
                 let rows = &this.keyboard.chat_rows;
-                let Some(at) = rows.iter().position(|r| r.listed == updated.is_some()
+                let Some(at) = rows.iter().position(|r| r.section == section
                     && r.id == id && r.project == owner && r.focus.is_focused(w)) else { return };
                 w.prevent_default();
                 cx.stop_propagation();
@@ -79,7 +79,7 @@ impl OrdinaryStartupView {
                 {
                     return;
                 }
-                if updated.is_some() && !token.as_ref().zip(this.saved.sidebar.collections.token().as_ref())
+                if updated.is_some() && !token.as_ref().zip(this.saved.sidebar.collections.token(&section).as_ref())
                     .is_some_and(|(a, b)| Arc::ptr_eq(a, b))
                 {
                     return;
@@ -123,7 +123,7 @@ impl OrdinaryStartupView {
                 return;
             }
             if section != SidebarSection::Projects
-                && !this.keyboard.chat_rows.iter().any(|row| row.listed == updated.is_some()
+                && !this.keyboard.chat_rows.iter().any(|row| row.section == section
                     && row.id == id && row.project == owner && row.focus.is_focused(w))
             {
                 return;

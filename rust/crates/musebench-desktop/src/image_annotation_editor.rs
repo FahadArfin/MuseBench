@@ -72,7 +72,7 @@ impl Editor {
         use std::sync::atomic::{AtomicU64, Ordering};
         static NEXT: AtomicU64 = AtomicU64::new(1);
         Self {
-            instance: NEXT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            instance: NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
                 .expect("annotation editor identity exhausted"),
             keyboard_cursor: Point { x: 0.5, y: 0.5 },
             keyboard_drawing: false,

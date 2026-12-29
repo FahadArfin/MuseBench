@@ -129,6 +129,7 @@ mod tests {
         let (prompt, steps, limit) = request.prepare().unwrap();
         assert_eq!(limit, Duration::from_secs(180));
         let cmd = TurnCommand {
+            chat_only: false,
             mode: request.mode,
             sites_generation: false,
             reasoning: request.reasoning,

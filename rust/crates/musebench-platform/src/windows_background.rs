@@ -35,6 +35,30 @@ mod native {
     const TRAY_CALLBACK: u32 = WM_APP + 71;
     const HOTKEY: i32 = 71;
     const CLOSE_TIMER: usize = 71;
+
+    // The hidden tray owner is a system STATIC window, so it has no GPUI class
+    // icon of its own. Load the executable's shared icon without owning a copy.
+    pub(crate) fn shell_icon() -> windows::core::Result<HICON> {
+        use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+
+        unsafe {
+            GetModuleHandleW(None)
+                .and_then(|module| {
+                    LoadImageW(
+                        Some(module.into()),
+                        PCWSTR(1 as _),
+                        IMAGE_ICON,
+                        GetSystemMetrics(SM_CXSMICON),
+                        GetSystemMetrics(SM_CYSMICON),
+                        LR_SHARED,
+                    )
+                })
+                .map(|icon| HICON(icon.0))
+                // Unit tests and other hosts may have no application icon.
+                .or_else(|_| LoadIconW(None, IDI_APPLICATION))
+        }
+    }
+
     enum Callback {
         Popup,
         Action(NativeAction),
@@ -243,8 +267,7 @@ mod native {
                 return Err(NativeResourceUnavailable);
             }
             if options.tray {
-                let icon = unsafe { LoadIconW(None, IDI_APPLICATION) }
-                    .map_err(|_| NativeResourceUnavailable)?;
+                let icon = shell_icon().map_err(|_| NativeResourceUnavailable)?;
                 let mut data = owner.icon_data();
                 data.hIcon = icon;
                 data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
@@ -908,6 +931,8 @@ mod native {
 }
 #[cfg(windows)]
 pub use native::WindowsBackground;
+#[cfg(windows)]
+pub(crate) use native::shell_icon;
 
 #[cfg(not(windows))]
 pub struct WindowsBackground;

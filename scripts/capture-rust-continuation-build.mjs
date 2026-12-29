@@ -15,6 +15,7 @@ const envKeys=['RUSTFLAGS','RUSTDOCFLAGS','CARGO_BUILD_TARGET','CARGO_TARGET_DIR
 // override values can contain paths or credentials, so record only digests.
 export function captureBuildEnvironment(source=process.env){
  const result=Object.fromEntries(envKeys.map(key=>[key,source[key]??null]));
+ if(source.CARGO_PROFILE_RELEASE_OPT_LEVEL!==undefined)result.CARGO_PROFILE_RELEASE_OPT_LEVEL=source.CARGO_PROFILE_RELEASE_OPT_LEVEL;
  for(const [name,value] of Object.entries(source).sort(([a],[b])=>a.localeCompare(b))){
   if(!/^CARGO_TARGET_[A-Z0-9_]+_(?:RUSTFLAGS|LINKER)$/i.test(name)||value===undefined||value===null)continue;
   const key=name.toUpperCase();
@@ -27,7 +28,7 @@ export async function captureSourceInputs(sourceRoot,sourceEnvironment=process.e
  return {...await captureRustSourceInputs({sourceRoot}),environment:captureBuildEnvironment(sourceEnvironment)};
 }
 export function assertStableCapture(before,after){assertStableRustSourceInputs(before,after);}
-export async function captureBuild({sourceRoot=PROJECT,output,standalone=false}={}){
+export async function captureBuild({sourceRoot=PROJECT,output,standalone=false,onMetadata}={}){
  assertNoCompilerSelectionOverrides(process.env);
  sourceRoot=path.resolve(sourceRoot);await noLinks(sourceRoot);
  const owned=path.join(sourceRoot,'artifacts/rust-migration-continuation');output??=path.join(owned,'build-'+randomUUID());
@@ -41,10 +42,10 @@ export async function captureBuild({sourceRoot=PROJECT,output,standalone=false}=
   try{const result=await exec(binary,args,{cwd:rust,env:executionEnvironment,windowsHide:true,maxBuffer:64*1024*1024,encoding:'utf8'});await writeFile(path.join(output,label+'.stdout.log'),result.stdout,{flag:'wx'});await writeFile(path.join(output,label+'.stderr.log'),result.stderr,{flag:'wx'});return {stdout:result.stdout,exitCode:0};}
   catch(error){await writeFile(path.join(output,label+'.stdout.log'),String(error.stdout??''),{flag:'wx'});await writeFile(path.join(output,label+'.stderr.log'),String(error.stderr??''),{flag:'wx'});await writeFile(path.join(output,label+'.failure.json'),json({exitCode:error.code??null,signal:error.signal??null}),{flag:'wx'});throw Error(label+' failed; no build receipt.');}
  };
- const compilerPath=(await command(rustup,['which','--toolchain','1.98.1','rustc'],'rustup-which-rustc')).stdout.trim(),plan=planPinnedCargoBuild({compilerPath,environment:executionEnvironment});executionEnvironment=plan.environment;
+ const compilerPath=(await command(rustup,['which','--toolchain','1.101.0','rustc'],'rustup-which-rustc')).stdout.trim(),plan=planPinnedCargoBuild({compilerPath,environment:executionEnvironment});executionEnvironment=plan.environment;
  const compilerRecord=await fileRecord(compilerPath,'rustc.exe');
- const version=(await command(cargo,['+1.98.1','-V'],'cargo-version')).stdout.trim(),compiler=(await command(compilerPath,['-Vv'],'effective-rustc-version')).stdout.trim();
- if(!version.startsWith('cargo 1.98.1 ')||!compiler.startsWith('rustc 1.98.1 '))throw Error('Pinned Rust toolchain identity required.');
+ const version=(await command(cargo,['+1.101.0','-V'],'cargo-version')).stdout.trim(),compiler=(await command(compilerPath,['-Vv'],'effective-rustc-version')).stdout.trim();
+ if(!version.startsWith('cargo 1.101.0 ')||!compiler.startsWith('rustc 1.101.0 '))throw Error('Pinned Rust toolchain identity required.');
  const metadataArgs=standalone?[...plan.metadataArgs,'--features','musebench-desktop/standalone']:plan.metadataArgs,metadata=(await command(cargo,metadataArgs,'cargo-metadata')).stdout,parsed=JSON.parse(metadata);
  if(path.resolve(parsed.workspace_root)!==rust||path.resolve(parsed.target_directory)!==path.join(rust,'target')||!parsed.resolve?.nodes?.length||!parsed.packages?.length)throw Error('Complete locked all-target Cargo metadata and existing target required.');
  const metadataFile=path.join(output,'cargo-metadata.json');await writeFile(metadataFile,metadata,{flag:'wx'});
@@ -56,6 +57,9 @@ export async function captureBuild({sourceRoot=PROJECT,output,standalone=false}=
  executionEnvironment.MUSEBENCH_NATIVE_CARGO_METADATA=sha256(metadata);
  executionEnvironment.MUSEBENCH_NATIVE_COMPILER_SHA256=compilerRecord.sha256;
  executionEnvironment.MUSEBENCH_NATIVE_RESOURCE_FINGERPRINT=fingerprint(before.compiledResources.files);
+ const lock=before.files.find(file=>file.path==='Cargo.lock');
+ const cargoResolution={schemaVersion:1,scope:'cargo-metadata-locked-all-targets',lockSha256:lock.sha256,metadataSha256:sha256(metadata)};
+ onMetadata?.(metadataFile,{...cargoResolution});
  const args=standalone?[...plan.buildArgs,'--features','standalone','--bin','MuseBenchPilot']:plan.buildArgs;await command(cargo,args,'release-build');
  const after=await captureSourceInputs(sourceRoot);assertStableCapture(before,after);await writeFile(path.join(output,'inputs-after.json'),json(after),{flag:'wx'});
  const record=async name=>fileRecord(path.join(sourceRoot,name),name),exe=await record('rust/target/release/MuseBenchPilot.exe'),pdb=await record('rust/target/release/MuseBenchPilot.pdb');
@@ -63,8 +67,8 @@ export async function captureBuild({sourceRoot=PROJECT,output,standalone=false}=
  const generated=before.compiledResources.schemaVersion===2?await collectGpuiShaderOutput({sourceRoot,cargoOutputPath:stdout.path}):undefined;
  const compiledResources=generated?await collectRustCompiledResources({sourceRoot,generated}):before.compiledResources;
  if(generated&&!isDeepStrictEqual(generated.executable,exe))throw Error('Shader linkage and captured final executable disagree.');
- const lock=before.files.find(file=>file.path==='Cargo.lock');
- const receipt={schemaVersion:1,sourceCommit,sourceInputsStable:true,files:before.files,compiledResources,executable:exe,pdb,sourceFingerprint:fingerprint(before.files),cargoResolution:{schemaVersion:1,scope:'cargo-metadata-locked-all-targets',lockSha256:lock.sha256,metadataSha256:sha256(metadata)},build:{command:[cargo,...args],cwd:'rust',exitCode:0,logs:{stdout,stderr},metadataCommand:[cargo,...metadataArgs],metadataExitCode:0,beganEvidenceAt,finishedEvidenceAt:new Date().toISOString(),rustc:compiler,cargo:version,environment:before.environment,effectiveCompiler:{...compilerRecord,path:compilerPath,version:compiler,selection:plan.selection,wrappersDisabled:true},cargoManifestDir:path.join(rust,'crates/musebench-desktop'),allConfigurationResourceSuperset:true},limitation:'Unsigned local pre/post source, literal/fixed-generated resource, executable/PDB and actual command-exit evidence; not publisher authentication or compiler reproducibility.'};
+
+ const receipt={schemaVersion:1,sourceCommit,sourceInputsStable:true,files:before.files,compiledResources,executable:exe,pdb,sourceFingerprint:fingerprint(before.files),cargoResolution,build:{command:[cargo,...args],cwd:'rust',exitCode:0,logs:{stdout,stderr},metadataCommand:[cargo,...metadataArgs],metadataExitCode:0,beganEvidenceAt,finishedEvidenceAt:new Date().toISOString(),rustc:compiler,cargo:version,environment:before.environment,effectiveCompiler:{...compilerRecord,path:compilerPath,version:compiler,selection:plan.selection,wrappersDisabled:true},cargoManifestDir:path.join(rust,'crates/musebench-desktop'),allConfigurationResourceSuperset:true},limitation:'Unsigned local pre/post source, literal/fixed-generated resource, executable/PDB and actual command-exit evidence; not publisher authentication or compiler reproducibility.'};
  // Keep the build outputs and inputs stable through the actual receipt write.
  assertStableCapture(before,await captureSourceInputs(sourceRoot));if(!isDeepStrictEqual(compilerRecord,await fileRecord(compilerPath,'rustc.exe')))throw Error('Effective compiler bytes changed before receipt.');if(!isDeepStrictEqual(exe,await record(exe.path))||!isDeepStrictEqual(pdb,await record(pdb.path)))throw Error('Build outputs changed before receipt.');
  if(generated&&!isDeepStrictEqual(generated,await collectGpuiShaderOutput({sourceRoot,cargoOutputPath:stdout.path})))throw Error('Generated shader evidence changed before receipt.');

@@ -139,7 +139,7 @@ pub fn native_constructor(
             RawWindowHandle::Win32(value) => value.hwnd.get() as usize,
             _ => return Err("windows-required"),
         };
-        let serial = SERIAL.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+        let serial = SERIAL.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| "platform-probe-owner-exhausted")?;
         let owner = format!("platform-probe-{native_generation}-{serial}");
         let runtime = PlatformRuntime::new(hwnd, native_generation, owner.clone())

@@ -24,7 +24,7 @@ impl OrdinaryStartupView {
         let blocked = busy || !self.settings_apps_ready();
         let (toolbar, query, filter) = self.connection_filters(busy, cx);
         let muted = cx.theme().muted_foreground;
-        let mut apps = div().flex().flex_wrap().gap_x_4().min_w_0();
+        let mut apps = div().flex().flex_wrap().gap_2().min_w_0();
         let mut count = 0;
         for (index, name) in super::apps_document::APPS.iter().copied().enumerate() {
             let (provider, description) = connection_details(name);
@@ -69,22 +69,20 @@ impl OrdinaryStartupView {
                                 .truncate()
                                 .child(description),
                         )
-                        .child(div().text_xs().text_color(muted).child(provider)),
-                );
+                        ,
+                ).child(gpui_kit::component::Icon::new(ShellIcon::ChevronRight).size(px(14.)).text_color(muted));
             apps = apps.child(
                 div()
                     .w(relative(0.48))
                     .flex_grow(1.)
                     .min_w(px(256.))
                     .max_w_full()
-                    .py_1()
-                    .border_b_1()
-                    .border_color(cx.theme().border)
+
                     .child(
                         Button::new(("settings.connections.connect", index))
                             .ghost()
                             .w_full()
-                            .h(px(86.))
+                            .h(px(66.)).px_3().rounded(px(14.)).border_1().border_color(cx.theme().border).bg(cx.theme().sidebar)
                             .accessibility_label(format!("Review {name}"))
                             .tooltip(format!("Review {name} in Meta AI"))
                             .child(content)
@@ -123,7 +121,7 @@ impl OrdinaryStartupView {
                     .items_center()
                     .justify_between()
                     .gap_2()
-                    .pt_2()
+
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
@@ -132,31 +130,19 @@ impl OrdinaryStartupView {
                     .child(
                         Button::new("settings.connections.meta")
                             .ghost()
-                            .label("Manage apps")
+                            .rounded_full().label("Manage apps")
                             .on_activate(
                                 blocked,
                                 cx.listener(|v, _, w, cx| v.open_settings_connections(w, cx)),
                             ),
                     ),
             )
-            .child(div().text_sm().text_color(muted).child(if blocked {
-                "Finish the current browser or account action to review apps."
-            } else {
-                "Choose an app to review its permissions in Meta AI."
-            }))
+            .children(blocked.then(|| div().text_sm().text_color(muted)
+                .child("Finish the current account or browser action to review apps.")))
             .child(apps)
-            .child(
-                div()
-                    .pt_3()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Muse & Code"),
-            )
-            .child(self.muse_connector_shortcuts(busy, cx))
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap_2()
+            .child(crate::ordinary_startup_view::settings_routes::setting_group(ShellIcon::Plug, "Muse & Code", cx)
+                .child(self.muse_connector_shortcuts(busy, cx))
+                .child(div().flex().flex_wrap().gap_2()
                     .child(
                         Button::new("settings.connections.code")
                             .ghost()
@@ -173,7 +159,7 @@ impl OrdinaryStartupView {
                         Button::new("settings.connections.plan")
                             .ghost()
                             .icon(ShellIcon::Globe)
-                            .label("Meta AI settings and plan")
+                            .label("Meta AI settings")
                             .on_activate(
                                 blocked,
                                 cx.listener(|v, _, w, cx| {
@@ -185,6 +171,19 @@ impl OrdinaryStartupView {
                                 }),
                             ),
                     ),
-            )
+                )
+                .child(div().flex().flex_wrap().items_center().gap_2().pt_3().border_t_1().border_color(cx.theme().border)
+                    .child(div().flex_1().min_w(px(160.)).text_sm().text_color(muted).child(if self.local_cli.connected_muse() {
+                        "Local Muse Code session active"
+                    } else if self.cli_target().is_some() { "Local Muse Code session offline" }
+                    else { "Select a Code chat to review access." }))
+                    .child(Button::new("settings.connections.local-review").rounded_full()
+                .label("Review access")
+                .on_activate(busy || self.cli_target().is_none(), cx.listener(|v, _, w, cx| {
+                    if v.cli_target().is_some() && v.navigate_local_section(Section::Code, w, cx) {
+                        v.local_cli.show_connection();
+                        cx.notify();
+                    }
+                })))))
     }
 }

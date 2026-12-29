@@ -114,11 +114,14 @@ impl OrdinaryStartupView {
         let state = &self.settings_routes.desktop;
         let generation = state.generation;
         let disabled = busy || state.reading || state.writing;
-        let mut panel=div().flex().flex_col().gap_2()
-            .child("On a new Muse connection you can review requests for running apps, controls and screenshots. Launch, focus, button, keyboard and pointer requests have separate switches and need your approval each time. Ctrl+Alt+Esc stops a request.")
-            .child("Saved app permissions apply to the original app. The native workspace asks each time, including for saved apps.")
-            .child(Button::new("ordinary.desktop-assist.refresh").label("Refresh app permissions")
-                .on_activate(disabled,cx.listener(move|view,_,w,cx|view.run_desktop_assist(Action::Refresh,generation,w,cx))));
+        let mut panel=div().flex().flex_col().gap_3().items_start()
+            .child(div().text_sm().text_color(cx.theme().muted_foreground)
+                .child("Approve each request for apps, screenshots and input. Saved permissions apply only in the original app."))
+            .child(div().w_full().flex().flex_wrap().items_center().gap_2()
+                .child(div().px_2().py_1().bg(cx.theme().muted).rounded_md().text_sm().child("Ctrl + Alt + Esc"))
+                .child("Stop a request").child(div().flex_1())
+                .child(Button::new("ordinary.desktop-assist.refresh").ghost().rounded_full().label("Refresh permissions")
+                .on_activate(disabled,cx.listener(move|view,_,w,cx|view.run_desktop_assist(Action::Refresh,generation,w,cx)))));
         if !state.message.is_empty() {
             panel = panel.child(
                 div()
@@ -132,21 +135,21 @@ impl OrdinaryStartupView {
             return panel;
         };
         let setting = if policy.enabled {
-            "Saved Desktop Assist preference: On"
+            "Desktop Assist is on"
         } else {
-            "Saved Desktop Assist preference: Off"
+            "Desktop Assist is off"
         };
-        panel = panel.child(
+        let mut preference = div().w_full().flex().items_center().flex_wrap().gap_2().child(
             div()
                 .id("ordinary.desktop-assist.preference")
                 .role(Role::Label)
                 .aria_label(setting)
-                .child(setting),
+                .flex_1().child(setting),
         );
         if policy.enabled {
-            panel = panel.child(
-                Button::new("ordinary.desktop-assist.disable")
-                    .label("Turn off Desktop Assist")
+            preference = preference.child(
+                Button::new("ordinary.desktop-assist.disable").rounded_full()
+                    .label("Turn off").accessibility_label("Turn off Desktop Assist")
                     .on_activate(
                         disabled,
                         cx.listener(move |view, _, w, cx| {
@@ -155,14 +158,15 @@ impl OrdinaryStartupView {
                     ),
             );
         } else if policy.apps().is_empty() {
-            panel = panel.child(Button::new("ordinary.desktop-assist.enable")
-                .label("Enable reviewed Desktop Assist")
+            preference = preference.child(Button::new("ordinary.desktop-assist.enable").primary().rounded_full()
+                .label("Turn on").accessibility_label("Enable Desktop Assist")
                 .on_activate(disabled, cx.listener(move |view, _, w, cx| {
                     view.run_desktop_assist(Action::Enable, generation, w, cx)
                 })));
         } else {
-            panel = panel.child("Re-enabling would also reactivate saved permissions in the original app. Revoke them below first if you want to turn this on here.");
+            preference = preference.child("Re-enabling would also reactivate saved permissions in the original app. Revoke them below first if you want to turn this on here.");
         }
+        panel = panel.child(preference);
         let mut apps = div()
             .id("ordinary.desktop-assist.apps")
             .role(Role::Group)
@@ -171,7 +175,7 @@ impl OrdinaryStartupView {
             .flex_col()
             .gap_2();
         if policy.apps().is_empty() {
-            apps = apps.child("No apps are always allowed.");
+            apps = apps.child(div().text_sm().text_color(cx.theme().muted_foreground).child("No saved app permissions."));
         }
         for (index, app) in policy.apps().iter().enumerate() {
             apps = apps.child(

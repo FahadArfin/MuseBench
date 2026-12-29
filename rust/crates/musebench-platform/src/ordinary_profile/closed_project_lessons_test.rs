@@ -44,10 +44,7 @@ fn saved_project_lessons_reopen_with_original_decisions_and_source_fences() {
     assert!(initial.lesson_source(old, d()).is_err());
     let cap = "native-lesson-validation";
     let image = Arc::new(
-        crate::windows_services::VerifiedGoalNode::pinned_fixture(
-            Path::new("C:/Program Files/nodejs/node.exe"),
-            cap,
-        )
+        crate::windows_services::VerifiedGoalNode::pinned_fixture(cap)
         .unwrap(),
     );
     let check = super::super::closed_code_composer::SavedProjectChecks::inspect(

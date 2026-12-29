@@ -13,6 +13,9 @@ fn sent_followup_keeps_newer_text_and_unconfirmed_delivery() {
 }
 
 impl OrdinaryStartupView {
+    pub(in crate::ordinary_startup_view) fn owns_connected_input(&self, field: &Entity<TextareaState>) -> bool {
+        self.local_cli.live.primary.editor.as_ref().is_some_and(|editor| editor.input == *field)
+    }
     pub(in crate::ordinary_startup_view) fn connected_voice_target(&self)->Option<Entity<TextareaState>> {
         if !self.active_message_editor() || self.local_cli.live.owners.as_ref()?.owned_turn.is_some(){return None;}
         Some(self.local_cli.live.primary.editor.as_ref()?.input.clone())
@@ -33,6 +36,9 @@ impl OrdinaryStartupView {
     fn primary_draft_key(
         &mut self, field: &Entity<TextareaState>, key: &Keystroke, w: &mut Window, cx: &mut Context<Self>,
     ) -> bool {
+        if self.voice_in_progress() && (submit_key(self, key) || queue_key(key)) {
+            return true;
+        }
         if crate::ordinary_startup_view::composer::input::last_queue_key(key, field.read(cx).selected_range()) {
             return self.edit_last_connected_prompt(field, w, cx);
         }
@@ -73,6 +79,7 @@ impl OrdinaryStartupView {
         }) {
             return div();
         }
+        if let Some(panel)=self.agent_panel(cx){return div().child(panel);}
         let held_by_muse = owner.peer.restored_queue_held();
         let can_queue = !owner.needs_recovery && !ui.uncertain && ui.editor.is_none();
         let show_queue = ui.queue_composer.is_some() || can_queue && owner.owned_turn.is_some();
@@ -90,10 +97,6 @@ impl OrdinaryStartupView {
             }
             if show_queue {
                 out = out.child(self.render_live_queue(can_queue, cx));
-            }
-            if !ui.streaming.is_empty() {
-                out = out.child(div().id("ordinary.primary.streaming").max_h(px(240.)).overflow_y_scroll()
-                    .child(ui.streaming.clone()));
             }
             return out;
         }
@@ -155,19 +158,35 @@ impl OrdinaryStartupView {
             return out;
         };
         let value = e.input.read(cx).value().to_string();
-        let locked = disabled || e.keys.pending();
+        let locked = disabled || e.keys.pending() || self.voice_in_progress();
         let input = e.input.clone();
         out=self.primary_attachment_controls(out,locked,cx);
         out=self.primary_file_controls(out,locked,cx);
         out = out
             .child(
-                e.keys.container().child(Textarea::new(&e.input)
+                self.voice_editor(&e.input, e.keys.container().relative().child(Textarea::new(&e.input)
                     .accessibility_id("ordinary.primary.input")
                     .aria_label("Connected chat message")
-                    .readonly(disabled).disabled(self.closing)),
+                    .readonly(disabled).disabled(self.closing)).children(self.prompt_hint(&e.input,cx)), cx),
             )
             .children(self.live_voice_panel(&e.input,cx))
-            .children(self.live_mic(&e.input,locked,cx))
+            .child({
+                let mut controls=div().flex().justify_end().items_center().gap_1()
+                    .children(self.live_mic(&e.input,locked,cx))
+                    .children(self.cancel_dictation_button(&e.input,cx));
+                if value.trim().is_empty(){
+                    controls=controls.children(self.conversation_button(&e.input,locked,cx)
+                        .map(|b|Self::composer_transition(b,false,cx)));
+                } else if !self.voice_in_progress() && ui.review.as_ref().is_none_or(|r|r.draft_text()!=value){
+                    let review=Button::new("ordinary.primary.review").primary()
+                        .icon(crate::ordinary_startup_view::ShellIcon::ArrowUp).rounded_full().w(px(36.)).h(px(36.))
+                        .tooltip("Review follow-up").accessibility_label("Review follow-up")
+                        .on_activate(locked || e.saved.submission_text_for(&value).is_none(),
+                            cx.listener(|v,_,w,cx|v.prepare_primary_draft(true,w,cx)));
+                    controls=controls.child(Self::composer_transition(review,true,cx));
+                }
+                controls
+            })
             .child(self.discard_primary_editor(locked, cx))
             .child(
                 Button::new("ordinary.primary.save")
@@ -177,14 +196,7 @@ impl OrdinaryStartupView {
                         cx.listener(|v, _, w, cx| v.prepare_primary_draft(false, w, cx)),
                     ),
             )
-            .child(
-                Button::new("ordinary.primary.review")
-                    .label("Review follow-up")
-                    .on_activate(
-                        locked || e.saved.submission_text_for(&value).is_none(),
-                        cx.listener(|v, _, w, cx| v.prepare_primary_draft(true, w, cx)),
-                    ),
-            ).child(Button::new("ordinary.primary.queue.last")
+            .child(Button::new("ordinary.primary.queue.last")
                 .label("Edit last paused prompt \u{b7} Alt+Up")
                 .on_activate(locked, cx.listener(move |v, _, w, cx| {
                     v.edit_last_connected_prompt(&input, w, cx);
@@ -269,7 +281,8 @@ impl OrdinaryStartupView {
                         i.set_selected_range(end..end, cx);
                     });
                     let keys = InputKeys::new(&input, w, cx, Self::primary_draft_key);
-                    let subscription = cx.subscribe_in(&input, w, move |this, _, event, _, cx| {
+                    let subscription = cx.subscribe_in(&input, w, move |this, field, event, w, cx| {
+                        if matches!(event,InputEvent::Change){this.prompt_changed(&field,w,cx);}else if matches!(event,InputEvent::Blur){this.dismiss_prompt_hint(&field);}
                         if matches!(event, InputEvent::Change) {
                             if let Some(cli) = this.connection_runtime_mut(attempt) {
                                 cli.live.primary.review = None;
@@ -594,6 +607,7 @@ impl OrdinaryStartupView {
                 cli.live.primary.completed_watch=None;
                 cli.live.primary.pending=Some(pending.clone());
                 cli.live.primary.streaming.clear();
+                this.bind_spoken_command(attempt,pending.command_id());
                 let deadline = Instant::now() + Duration::from_secs(15);
                 let dispatch=cx.background_executor().spawn(async move{
                     // The pending turn is already durable. A timeout here requires
@@ -728,6 +742,11 @@ impl OrdinaryStartupView {
                     return;
                 };
                 let committed=result.is_ok();
+                if let Some(update) = event.as_ref().filter(|_| committed) {
+                    if let Some(root) = update.turn_id() {
+                        cli.live.dispatch.update(root, update.tool_activity_version(), update.activity_clipped(), update.visible_commands());
+                    }
+                }
                 match result{
                     Ok((turn,recovery))=>{
                         if let Some(o)=&mut cli.live.owners{o.owned_turn=turn;o.needs_recovery=recovery;}
@@ -751,10 +770,48 @@ impl OrdinaryStartupView {
                     }
                     ui.streaming.clear();cli.live.history_dirty=true;
                 }
+                if committed && terminal && status=="completed" {
+                    if let Some(update)=event.as_ref(){this.finish_spoken_command(attempt,update.command_id(),update.assistant_text());}
+                }
                 if committed {if let Some((selected,root,version))=changed_tools{this.saved_tools_changed(&selected,&root,version,cx);}}
                 cx.notify();
             });
         }).detach();
         true
     }
+}
+
+impl OrdinaryStartupView {
+    pub(in crate::ordinary_startup_view) fn spoken_connection(&self)->Option<u64>{
+        let cli=&self.local_cli;
+        let owner=cli.live.owners.as_ref()?;
+        (!owner.needs_recovery && !cli.live.primary.uncertain && self.cli_target().is_some_and(|t|
+            t.project_id==owner.peer.opened().project && t.task_id.as_ref()==Some(&owner.peer.opened().task)
+        )).then_some(cli.attempt)
+    }
+    pub(in crate::ordinary_startup_view) fn spoken_editor_state(&self)->(bool,bool,bool){
+        let cli=&self.local_cli;
+        (cli.running,cli.live.primary.pending.is_some(),cli.live.primary.editor.is_some())
+    }
+    pub(in crate::ordinary_startup_view) fn spoken_draft_notice(&mut self){
+        self.local_cli.notice="Clear the draft and attachments before talking to this agent.".into();
+    }
+    pub(in crate::ordinary_startup_view) fn agent_editor_empty(&self,w:&mut Window,cx:&mut Context<Self>)->bool{
+        self.connected_voice_target().is_some() && self.local_cli.live.owners.as_ref().is_some_and(|o|!o.peer.restored_queue_held())
+          && self.local_cli.live.primary.editor.as_ref().is_some_and(|e|e.input.read(cx).value().is_empty()&&
+            !e.saved.has_references()&&e.saved.text().is_empty()&&!e.keys.composing(&e.input,w,cx))
+    }
+    pub(in crate::ordinary_startup_view) fn spoken_review_matches(&self,text:&str,w:&mut Window,cx:&mut Context<Self>)->bool{
+        self.connected_voice_target().is_some() && !self.local_cli.live.primary.composing(w,cx)
+            && self.local_cli.live.owners.as_ref().is_some_and(|o|!o.peer.restored_queue_held())
+            && self.local_cli.live.primary.review.as_ref().is_some_and(|r|r.text()==text && r.draft_text()==text)
+            && self.local_cli.live.primary.editor.as_ref().is_some_and(|e|e.input.read(cx).value().as_ref()==text && !e.saved.has_references())
+    }
+    pub(in crate::ordinary_startup_view) fn prepare_spoken_request(&mut self,text:String,w:&mut Window,cx:&mut Context<Self>){
+        let Some(e)=self.local_cli.live.primary.editor.as_ref() else{return};
+        e.input.update(cx,|i,cx|i.set_value(text,w,cx));
+        self.prepare_primary_draft(true,w,cx);
+    }
+    pub(in crate::ordinary_startup_view) fn send_spoken_review(&mut self,w:&mut Window,cx:&mut Context<Self>){self.start_primary(w,cx);}
+    pub(in crate::ordinary_startup_view) fn reopen_spoken_editor(&mut self,w:&mut Window,cx:&mut Context<Self>){self.edit_primary_draft(w,cx);}
 }

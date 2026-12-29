@@ -31,6 +31,31 @@ enum SavedRequest {
 /// This path admits only the user's reviewed original draft. Both execution
 /// modes use the existing fixed arguments, sandbox checks and Windows Job.
 impl OrdinaryWorker {
+    pub const CHAT_SIGN_IN_REQUIRED: &'static str =
+        "Sign in to Muse Code to send. Your draft is saved.";
+    pub const CHAT_PROFILE_OVERLAP: &'static str =
+        "Open MuseBench with a profile outside this repository. Your draft is saved here.";
+    pub const CHAT_ACCOUNT_UNVERIFIED: &'static str =
+        "Couldn’t verify Muse Code sign-in. Your draft is saved.";
+    pub const CHAT_ONLY_AVAILABLE: &'static str =
+        "Windows sandbox setup is required. Choose Chat only to send without tools.";
+
+    /// A fresh, explicit user action for this draft. No automatic fallback.
+    pub fn run_saved_chat_only(
+        review: SavedExecReview,
+        image: Arc<VerifiedMuseExecutable>,
+        selection: &str,
+        cancelled: &AtomicBool,
+        progress: impl FnMut(SavedTurnProgress),
+    ) -> Result<SavedExecResult, SavedTurnError> {
+        if !image.saved_chat_only() || !review.can_chat_only() {
+            return Err(SavedTurnError::Invalid);
+        }
+        Self::run_saved_request(
+            SavedRequest::Draft(review), image, selection, cancelled, true, progress,
+        )
+    }
+
     pub fn run_scheduled_chat(
         occurrence: &crate::ordinary_profile::SavedScheduleOccurrence,
         authority: &SavedScheduleProcess,
@@ -56,6 +81,7 @@ impl OrdinaryWorker {
             image,
             selection,
             cancelled,
+            false,
             progress,
         )
     }
@@ -72,6 +98,7 @@ impl OrdinaryWorker {
             image,
             selection,
             cancelled,
+            false,
             progress,
         )
     }
@@ -81,11 +108,21 @@ impl OrdinaryWorker {
         image: Arc<VerifiedMuseExecutable>,
         selection: &str,
         cancelled: &AtomicBool,
+        chat_only: bool,
         mut progress: impl FnMut(SavedTurnProgress),
     ) -> Result<SavedExecResult, SavedTurnError> {
         let deadline = || Instant::now() + Duration::from_secs(8);
         if cancelled.load(Ordering::Acquire) {
             return Err(SavedTurnError::Stale);
+        }
+        if image.saved_chat_only()
+            && !matches!(&request, SavedRequest::Draft(review) if review.input().mode == RestrictedTurnMode::ChatNoShell)
+        {
+            progress(SavedTurnProgress::ReadinessFailed {
+                message: "This Muse CLI supports only saved chats with shell disabled.",
+                cleanup_unknown: false,
+            });
+            return Err(SavedTurnError::Invalid);
         }
         let profile = match &request {
             SavedRequest::Draft(d) => d.profile(),
@@ -116,11 +153,15 @@ impl OrdinaryWorker {
             progress(SavedTurnProgress::ReadinessFailed { message: "The saved project workspace could not be verified.", cleanup_unknown: false });
             SavedTurnError::Invalid
         })?;
-        let config = Arc::new(ExecConfig::acquire(&roots, workspace).map_err(|_| {
+        let config = Arc::new(if image.saved_chat_only() {
+            ExecConfig::acquire_saved_chat(&roots, workspace)
+        } else {
+            ExecConfig::acquire(&roots, workspace)
+        }.map_err(|_| {
             progress(SavedTurnProgress::ReadinessFailed { message: "The managed Muse startup configuration could not be verified.", cleanup_unknown: false });
             SavedTurnError::Invalid
         })?);
-        image.checked_application_path(selection).map_err(|_| {
+        image.checked_chat_or_version_path(selection).map_err(|_| {
             progress(SavedTurnProgress::ReadinessFailed { message: "The selected Muse CLI executable could not be verified.", cleanup_unknown: false });
             SavedTurnError::Invalid
         })?;
@@ -132,13 +173,14 @@ impl OrdinaryWorker {
         };
         progress(SavedTurnProgress::Checking);
         let mut readiness_failure = "Muse CLI startup readiness could not be verified.";
-        let ready = broker_bootstrap::muse_version_job::exec_readiness_with_progress(
+        let ready = broker_bootstrap::muse_version_job::saved_chat_readiness_with_progress(
             &image,
             selection,
             config.cli(),
             config.cwd(),
             Instant::now() + Duration::from_secs(25),
             current,
+            chat_only,
             |stage| {
                 // The probe labels are fixed by exec_readiness_job. Report
                 // only fixed stage summaries, never subprocess output.
@@ -156,7 +198,19 @@ impl OrdinaryWorker {
                 progress(SavedTurnProgress::Probe(stage));
             },
         );
+        if matches!(ready, Ok(broker_bootstrap::muse_version_job::SavedChatReadiness::SetupRequired)) {
+            let eligible = !chat_only && current()
+                && matches!(&request, SavedRequest::Draft(review) if review.can_chat_only());
+            progress(SavedTurnProgress::ReadinessFailed {
+                message: if eligible { Self::CHAT_ONLY_AVAILABLE } else { "Windows sandbox setup is required for this request." },
+                cleanup_unknown: false,
+            });
+            return Err(SavedTurnError::Invalid);
+        }
         if let Err(err) = ready {
+            if err == ProcessError::ProfileInsideRepository {
+                readiness_failure = Self::CHAT_PROFILE_OVERLAP;
+            }
             progress(SavedTurnProgress::ReadinessFailed {
                 message: readiness_failure, cleanup_unknown: err == ProcessError::CleanupUnknown,
             });
@@ -169,10 +223,54 @@ impl OrdinaryWorker {
         if !current() {
             return Err(SavedTurnError::Stale);
         }
-        let (review, is_reviewer) = match request {
-            SavedRequest::Draft(d) => (d, false),
+        // The saved-chat CLI uses this profile's own home. A signed-in browser
+        // or another CLI installation says nothing about that home's session.
+        // Check it before admitting any message or writing a dispatch receipt.
+        // Account and API payers retain their separate authorization paths.
+        if image.saved_chat_only()
+            && config.cli().billing_mode() == crate::ordinary_profile::NativeBillingMode::Cli
+            && config.cli().provider_api_key().is_none()
+        {
+            progress(SavedTurnProgress::Probe("Checking Muse Code sign-in…"));
+            let account = broker_bootstrap::muse_version_job::read_account(
+                &image, selection, config.cli(), false, deadline(), current,
+            );
+            let cleanup_unknown = matches!(account, Err(ProcessError::CleanupUnknown));
+            if !cleanup_unknown && !current() {
+                return Err(SavedTurnError::Stale);
+            }
+            use NativeAccountState as State;
+            let failure = match account.map(|receipt| receipt.state) {
+                Ok(State::AccountLogin | State::ApiKey | State::EnvironmentApiKey | State::EnvApiKey) => None,
+                Ok(State::Unauthenticated | State::NotLoggedIn | State::None) =>
+                    Some(Self::CHAT_SIGN_IN_REQUIRED),
+                Ok(State::Unknown) | Err(_) => Some(Self::CHAT_ACCOUNT_UNVERIFIED),
+            };
+            if let Some(message) = failure {
+                progress(SavedTurnProgress::ReadinessFailed { message, cleanup_unknown });
+                return Err(if cleanup_unknown {
+                    SavedTurnError::Unconfirmed
+                } else {
+                    SavedTurnError::Invalid
+                });
+            }
+        }
+        // The explicit desktop sign-out proof may exercise the installed
+        // image's read-only probes, but must stop even if credentials exist.
+        #[cfg(all(feature = "private-window-tests", debug_assertions))]
+        if matches!(std::env::var("MB_TEST_FEATURES").as_deref(), Ok("enter-signed-out" | "enter-overlap")) {
+            return Err(SavedTurnError::Invalid);
+        }
+        let (mut review, is_reviewer) = match request {
+            SavedRequest::Draft(mut draft) => {
+                draft.admit_checked_chat_draft(&root)?;
+                (draft, false)
+            }
             SavedRequest::Reviewer(r) => (r.activate(deadline())?, true),
         };
+        if chat_only {
+            review.choose_chat_only()?;
+        }
         Self::run_ready_saved_turn(
             review,
             image,
@@ -193,6 +291,17 @@ impl OrdinaryWorker {
         cancelled: &AtomicBool,
         mut progress: impl FnMut(SavedTurnProgress),
     ) -> Result<SavedExecResult, SavedTurnError> {
+        let chat_only = review.chat_only();
+        if chat_only && (!image.saved_chat_only() || !review.can_chat_only()
+            || config.trust_workspace() || !config.reviewed_hooks().is_empty())
+        {
+            return Err(SavedTurnError::Invalid);
+        }
+        if image.saved_chat_only()
+            && (is_reviewer || connection.is_some() || review.input().mode != RestrictedTurnMode::ChatNoShell)
+        {
+            return Err(SavedTurnError::Invalid);
+        }
         let deadline = || Instant::now() + Duration::from_secs(8);
         if cancelled.load(Ordering::Acquire)
             || connection.as_ref().is_some_and(|current| !current())
@@ -224,6 +333,9 @@ impl OrdinaryWorker {
                     e.into()
                 }
             })?;
+        // Give the transcript a stable key to replace the optimistic prompt
+        // when saved history is reloaded during an active turn.
+        progress(SavedTurnProgress::Admitted(admission.prompt_id()));
         let fence = admission.runtime_fence();
         let input = admission.input().clone();
         let owner = RestrictedTurnOwner {
@@ -265,10 +377,11 @@ impl OrdinaryWorker {
             return admission.finish(fold, &outcome, deadline())
                 .map_err(|_| SavedTurnError::Unconfirmed);
         }
-        let outcome = owner.run(
+        let outcome = owner.run_saved(
             &request,
             cancelled,
             run_deadline,
+            chat_only,
             |event| {
                 match event {
                     RestrictedTurnEvent::Dispatched => {
@@ -324,6 +437,7 @@ pub enum SavedTurnProgress<'a> {
     Checking,
     Probe(&'static str),
     ReadinessFailed { message: &'static str, cleanup_unknown: bool },
+    Admitted(&'a str),
     Started,
     Accepted,
     Output(&'a str),
@@ -334,6 +448,7 @@ impl std::fmt::Debug for SavedTurnProgress<'_> {
             Self::Checking=>f.write_str("Checking"),
             Self::Probe(_)=>f.write_str("Probe"),
             Self::ReadinessFailed { .. }=>f.write_str("ReadinessFailed"),
+            Self::Admitted(_)=>f.write_str("Admitted"),
             Self::Started=>f.write_str("Started"),
             Self::Accepted=>f.write_str("Accepted"),
             Self::Output(text)=>f.debug_struct("Output").field("bytes",&text.len()).finish(),

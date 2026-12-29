@@ -8,6 +8,8 @@ const requiredDesktop = ['main.rs','standalone_entry.rs','ordinary_entry.rs','or
 const excludedDesktop = ['work_pdf_helper.rs','hybrid_entry.rs','continuation_shell.rs','editor_runtime.rs','personal_runtime.rs','personal_scripts.rs','personal-script-manifest.json','webview.rs','ordinary_code_actor.rs','ordinary_code_view.rs'];
 const legacyScripts = ['continuation_editor.js','continuation_measurement_editor.js','continuation_measurement_personal.js','continuation_personal.js','native_work_golden.js'];
 const playbackPath = 'rust/crates/musebench-core/src/work/artifact_site_assets/playback.js';
+const sidebarPath = 'rust/crates/musebench-desktop/src/ordinary_meta_rail.js';
+const sidebarSha256 = 'aab3943d0d425ff6084906ed450a6422a5c9b180e6c2a7df441d5f9cad5a2c99';
 const playbackSha256 = '21b4dee0eaaa4d7e980bacf1713721b43b66bd32b8a7e6df9cb22f980d1a32a5';
 
 const printModule = 'work_pdf_render.rs';
@@ -18,7 +20,7 @@ const printHelperFlag = '--native-work-pdf-helper';
 const printBodyMarker = "const pages = Array.from(document.querySelectorAll('.page'));";
 const printSources = {
     [printModule]: '4403406920bd4b031b2401f01a543f3c5f3e483bb6944a2503f868b118381939',
-    [printCaller]: '796913c570ce79c527b5b4dc2075116f2f5b2417db2c313efac6005b3068ba4a',
+    [printCaller]: '3712aaba68ebeb4de3b0ed1c8cf4f868a7a486985c8acfb5b697d7f350dd2e14',
     [printLayout]: 'e5f2294ebc1c039934a6cb145738f68cc9f416f0f4d888110606110d2f7afef2',
     [printStream]: 'edb99f952c47d522df85a109e099bb33a2f9d58b34ed4362ba7dd1af4afd2a53',
 };
@@ -175,7 +177,14 @@ export async function inspectStandaloneBuild(sourceRoot, generated) {
     const executable = await readFile(exe);
     const wryHostIpc = inspectWryHostIpc(output, executable, true);
     const printProbe = await inspectNativePrint(desktop, local, executable);
-    const playback = await inspectDocumentPlayback(sourceRoot, normalized, executable);
+    const sidebar = path.join(sourceRoot, sidebarPath);
+    assert.equal(normalized.filter(input => input === sidebar).length, 1, 'Expected one Meta sidebar input');
+    const raw = await readFile(sidebar);
+    assert.equal(sha256(raw.toString('utf8').replaceAll('\r\n', '\n')), sidebarSha256, 'Review Meta sidebar changes before updating its digest');
+    const executableOffset = executable.indexOf(raw);
+    assert.ok(executableOffset >= 0, 'Meta sidebar bytes absent from compiled executable');
+    const metaSidebar = {path: sidebarPath, sha256: sidebarSha256, bytes: raw.length, executableOffset};
+    const playback = await inspectDocumentPlayback(sourceRoot, normalized.filter(input => input !== sidebar), executable);
     const browserBoundary = await inspectBrowserBoundary(desktop, local, executable);
     for (const name of legacyScripts) {
         const bytes = await readFile(path.join(desktop, name));
@@ -185,7 +194,7 @@ export async function inspectStandaloneBuild(sourceRoot, generated) {
     assert.ok(JSON.parse(personalManifest).operations?.length && !executable.includes(personalManifest), 'Legacy Personal script templates in the standalone executable');
     return { schemaVersion: 1, entrypoint: 'standalone-workspace', cargoFeatures: binaries[0].features,
         desktopSourceCount: local.length, desktopSourceSetSha256:sha256(local.join('\n')),
-        wryHostIpc, appScriptInputs: 0,
+        wryHostIpc, appScriptInputs: 1, metaSidebar,
         appScriptInputsScope: 'standalone script files in compiler inputs excluding saved document playback',
         browserBoundary, nativePrintRenderer: printProbe, ...(playback ? {documentPlayback: playback} : {}),
         legacyScriptBodiesAbsent: legacyScripts, personalScriptManifestAbsent:true };

@@ -29,6 +29,7 @@ impl Recovery {
             Self::Home(PersonalDestination::Goals) => "Reopen Goals",
             Self::Dock(tool_navigation::Tool::Search) => "Reopen Muse Search",
             Self::Dock(tool_navigation::Tool::Feed) => "Reopen Muse Feed",
+            Self::Dock(tool_navigation::Tool::Spaces) => "Reopen shared spaces",
             Self::Dock(tool_navigation::Tool::Library) => "Reopen Muse Library",
         }
     }

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>Saturday pickup at Marigold Bakery</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#fff9e9;--ink:#38281e;--rust:#9f341a;--rule:#dac9ad}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+header,main,footer{width:min(1080px,90%);margin:auto}
+header,footer,.item,.quantity,.summary,.receipt-line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:24px 0;border-bottom:1px solid var(--rule)}
+.brand{font:bold italic 30px/1 Georgia,serif;letter-spacing:-1.4px;color:var(--rust)}
+small{font-size:13px}
+main{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:7%;padding:5vh 0}
+.art{overflow:hidden;border-radius:52% 52% 12px 12px / 42% 42% 12px 12px;background:#f6bd68}
+.art svg{display:block;width:100%;height:auto}
+h1,h2,p{margin:0}
+h1,h2{font:normal clamp(42px,5.8vw,74px)/1 Georgia,serif;letter-spacing:-.055em}
+h1 em{color:var(--rust)}
+p{margin-top:12px}
+.menu{margin:26px 0 21px;border-top:1px solid var(--rule)}
+.item{padding:16px 0;border-bottom:1px solid var(--rule)}
+.item strong{font:normal 23px/1.2 Georgia,serif;letter-spacing:-.03em}
+.item small{display:block;margin-top:4px;color:#6a4c3d}
+button{cursor:pointer;font:inherit;border:0;color:inherit;background:none;min-height:44px}
+button:focus-visible{outline:3px solid #0152bf;outline-offset:3px}
+button:disabled{cursor:default;opacity:.47}
+.quantity{gap:0}
+.quantity button{width:44px;border:1px solid #99785b;border-radius:50%;font-size:22px}
+.quantity button:enabled:hover{background:#fae9cb}
+output{min-width:32px;text-align:center;font-weight:600}
+.summary{padding:16px 24px;border-radius:99px;background:var(--rust);color:white;width:100%;font-weight:600}
+.summary:enabled:hover{background:#792911}
+.summary span{font-variant-numeric:tabular-nums}
+footer{padding:18px 0 24px;border-top:1px solid var(--rule);color:#664733}
+dialog{background:var(--paper);color:var(--ink);border:none;border-radius:20px;padding:28px;width:min(420px,90%);box-shadow:0 25px 120px #36170044}
+dialog::backdrop{background:#250e0575}
+h2{font-size:38px}
+.receipt-line{padding:12px 0;border-bottom:1px solid var(--rule)}
+#receipt{margin:16px 0}
+#edit{width:100%;text-decoration:underline;text-underline-offset:4px}
+#reset{margin-top:14px}
+@media(prefers-reduced-motion:no-preference){
+  button{transition:background .16s,transform .16s}
+  button:active:enabled{transform:scale(.97)}
+  dialog[open]{animation:arrive .22s ease-out}
+  @keyframes arrive{from{transform:translateY(10px);opacity:0}}
+}
+@media(max-width:760px){
+  header,main,footer{width:min(92%,480px)}
+  header{padding:16px 0}
+  main{display:block;padding:20px 0}
+  .art{border-radius:16px;margin-bottom:20px}
+  .art svg{height:clamp(155px,48vw,240px)}
+  h1{font-size:clamp(36px,9vw,46px)}
+  .item strong{font-size:20px}
+  .item{padding:12px 0;gap:6px}
+  .menu{margin:18px 0}
+  footer{flex-wrap:wrap}
+}
+@media(max-width:355px){
+  .item small{max-width:142px}
+}
+@media(max-width:480px) and (max-height:600px){
+  header{padding:8px 0}
+  .brand{font-size:23px}
+  main{padding:10px 0}
+  .art{margin-bottom:10px}
+  .art svg{height:clamp(95px,22vh,135px)}
+  h1{font-size:31px}
+  p{margin-top:6px;font-size:15px}
+  .menu{margin:10px 0}
+  .item{padding:6px 0}
+  .item strong{font-size:18px}
+  .item small{margin-top:0}
+  .summary{padding:12px 20px}
+}
+</style>
+</head>
+<body>
+<header><div class="brand">Marigold</div><small>Bakery &amp; café</small></header>
+<main>
+  <div class="art" id="pastry-art">
+    <svg viewBox="0 0 460 530" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Golden croissant on a striped ceramic plate in the morning sun">
+      <defs>
+        <linearGradient id="table" x2=".9" y2=".8">
+          <stop stop-color="#ffe7a7"/><stop offset="1" stop-color="#e98d49"/>
+        </linearGradient>
+        <linearGradient id="crust" x2=".2" y2="1">
+          <stop stop-color="#f69b38"/><stop offset=".23" stop-color="#ffbf50"/>
+          <stop offset=".65" stop-color="#d6581e"/><stop offset="1" stop-color="#883018"/>
+        </linearGradient>
+        <pattern id="cloth" width="28" height="28" patternUnits="userSpaceOnUse">
+          <path fill="#b4492c" d="M0 0h28v28H0z"/>
+          <path stroke="#f9c087" stroke-width="8" opacity=".5" d="M0 12h28M12 0v28"/>
+        </pattern>
+        <g id="flower" fill="#fff6cc">
+          <ellipse cy="-17" rx="7" ry="14"/>
+          <ellipse cy="17" rx="7" ry="14"/>
+          <ellipse cx="17" rx="14" ry="7"/>
+          <ellipse cx="-17" rx="14" ry="7"/>
+          <circle r="9" fill="#e7751b"/>
+        </g>
+      </defs>
+      <path fill="url(#table)" d="M0 0h460v530H0z"/>
+      <path fill="#b56032" opacity=".21" d="M0 0h171L0 221ZM460 0h-86L0 474v56h77L460 44Z"/>
+      <path fill="url(#cloth)" transform="rotate(16 230 450)" d="M-80 397h640v211H-80z"/>
+      <circle cx="216" cy="291" r="192" fill="#923c23" opacity=".34"/>
+      <circle cx="228" cy="264" r="191" fill="#fff5d8"/>
+      <g fill="none" stroke="#2b5957">
+        <circle cx="228" cy="264" r="179" stroke-width="4"/>
+        <circle cx="228" cy="264" r="163" stroke-width="13" stroke-dasharray="3 13"/>
+        <circle cx="228" cy="264" r="149" stroke-width="2"/>
+      </g>
+      <g id="croissant" transform="rotate(-12 230 266)">
+        <path fill="#773421" opacity=".26" d="M87 324Q67 208 204 188T355 356Q316 362 295 318Q238 277 160 326T87 324Z"/>
+        <g fill="url(#crust)" stroke="#993818" stroke-width="2" stroke-linejoin="round">
+          <path d="M144 232Q73 245 91 345Q96 358 115 325L163 289Z"/>
+          <path d="M308 228Q386 252 360 350Q353 359 341 332L288 281Z"/>
+          <path d="M166 190Q105 215 97 277Q130 267 148 314L201 278Z"/>
+          <path d="M290 189Q349 217 357 280Q328 270 306 314L253 274Z"/>
+          <path d="M221 167Q167 157 129 222Q171 228 178 303L234 276Z"/>
+          <path d="M234 161Q289 159 322 221Q289 225 275 302L222 276Z"/>
+          <path d="M173 175Q218 126 285 174L260 274Q242 314 200 275Z"/>
+        </g>
+        <g fill="none" stroke="#ffda80" stroke-linecap="round" stroke-width="5">
+          <path d="M186 180Q225 155 269 181M192 197Q222 179 260 197M203 216Q226 206 250 214"/>
+          <path d="M144 216Q147 201 167 190M152 224Q166 208 174 208M283 191Q303 199 309 213M281 208L299 222"/>
+          <path d="M108 257L125 237M112 265L135 246M329 241L345 260M325 255L337 268"/>
+        </g>
+        <path stroke="#ffb441" stroke-width="3" fill="none" d="M201 246Q225 232 255 247M164 247L185 233M298 244L277 235M105 292L101 312M349 295L353 319"/>
+      </g>
+      <g fill="#c26a2f"><circle cx="180" cy="341" r="4"/><circle cx="190" cy="360" r="2"/><circle cx="260" cy="332" r="3"/><circle cx="246" cy="336" r="2"/><circle cx="254" cy="357" r="4"/></g>
+      <use href="#flower" transform="translate(355 77) rotate(20)"/>
+      <use href="#flower" transform="translate(403 104) rotate(37) scale(.65)"/>
+      <use href="#flower" transform="translate(49 425) rotate(12) scale(.8)"/>
+    </svg>
+  </div>
+  <section aria-labelledby="heading">
+    <h1 id="heading">Saturday <em>bakes</em></h1>
+    <p id="pickup">Pick up at the bakery from 8 am to noon.</p>
+    <div class="menu" id="menu"></div>
+    <button type="button" id="review" class="summary" disabled>Review sample order <span id="total">$0.00</span></button>
+    <noscript>Enable JavaScript to try a sample order.</noscript>
+  </section>
+</main>
+<footer><small>Marigold Bakery</small><small>Local demo. No orders or payments leave this page.</small></footer>
+<dialog id="ticket" aria-labelledby="ticket-title">
+  <h2 id="ticket-title">Sample order</h2>
+  <div id="receipt"></div>
+  <p>Saturday pickup by noon.</p>
+  <button type="button" class="summary" id="reset">Start a new sample order</button>
+  <button type="button" id="edit" autofocus>Edit quantities</button>
+</dialog>
+<script>
+const items = [
+  { name: "Butter croissant", detail: "Cultured butter", cents: 450 },
+  { name: "Marigold bun", detail: "Orange zest and cardamom", cents: 525 },
+  { name: "Country loaf", detail: "Stoneground rye", cents: 900 }
+];
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const money = cents => usd.format(cents / 100);
+const menu = document.getElementById("menu");
+const review = document.getElementById("review");
+const ticket = document.getElementById("ticket");
+const receipt = document.getElementById("receipt");
+const total = document.getElementById("total");
+const counts = items.map(() => 0);
+const resetters = [];
+
+function refresh() {
+  const sum = items.reduce((cost, item, i) => cost + item.cents * counts[i], 0);
+  total.textContent = money(sum);
+  review.disabled = sum === 0;
+}
+
+items.forEach(({name, detail, cents}, i) => {
+  const row = document.createElement("div");
+  row.className = "item";
+  row.innerHTML = '<div><strong></strong><small></small></div><div class="quantity"><button type="button">−</button><output></output><button type="button">+</button></div>';
+  row.querySelector("strong").textContent = name;
+  row.querySelector("small").textContent = detail + "  /\u00a0" + money(cents);
+  const [less, more] = row.querySelectorAll("button");
+  const count = row.querySelector("output");
+  less.setAttribute("aria-label", "Remove one " + name);
+  more.setAttribute("aria-label", "Add one " + name);
+  count.setAttribute("aria-label", name + " quantity");
+  function change(delta) {
+    counts[i] = Math.max(0, Math.min(12, counts[i] + delta));
+    count.textContent = counts[i];
+    less.disabled = counts[i] === 0;
+    more.disabled = counts[i] === 12;
+    refresh();
+  }
+  less.onclick = () => change(-1);
+  more.onclick = () => change(1);
+  menu.append(row);
+  resetters.push(() => change(-12));
+  change(0);
+});
+
+function receiptLine(label, price) {
+  const row = document.createElement("div");
+  row.className = "receipt-line";
+  const amount = document.createElement("strong");
+  amount.textContent = price;
+  row.append(label, amount);
+  receipt.append(row);
+}
+review.onclick = () => {
+  receipt.replaceChildren();
+  items.forEach((item, i) => {
+    if (counts[i]) receiptLine(counts[i] + " × " + item.name, money(counts[i] * item.cents));
+  });
+  receiptLine("Total", total.textContent);
+  ticket.showModal();
+};
+document.getElementById("edit").onclick = () => ticket.close();
+document.getElementById("reset").onclick = () => {
+  ticket.close();
+  resetters.forEach(reset => reset());
+  menu.querySelectorAll('button')[1].focus();
+};
+</script>
+</body>
+</html>

@@ -86,6 +86,17 @@ fn selected_export_retains_and_copies_original_after_unknown_outcome() {
         calls.set(calls.get()+1);
         calls.get() < 3
     });
+    assert!(matches!(result, Err(WorkSaveError::Rejected)));
+    assert_eq!(std::fs::read(&target).unwrap(), b"original private bytes");
+    assert!(library.work_export_backups().unwrap().is_empty());
+
+    // Cancel only after the destination has been replaced. The number of
+    // cancellation checks during backup depends on the size of the original.
+    let observed = selected.try_clone().unwrap();
+    let original_len = observed.metadata().unwrap().len();
+    let result = library.publish_selected_bytes(b"replacement", &mut selected, || {
+        observed.metadata().unwrap().len() == original_len
+    });
     assert!(matches!(result, Err(WorkSaveError::Unknown)));
     assert_eq!(std::fs::read(&target).unwrap(), b"replacement");
     let backups = library.work_export_backups().unwrap();

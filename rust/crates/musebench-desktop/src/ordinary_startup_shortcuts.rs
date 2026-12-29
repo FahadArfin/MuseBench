@@ -1,15 +1,53 @@
 use super::*;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 
+fn summary_shortcut(key: &Keystroke) -> bool {
+    let m = &key.modifiers;
+    m.control && !m.alt && !m.platform &&
+        ((!m.shift && key.key == ".") || (m.shift && key.key.eq_ignore_ascii_case("s")))
+}
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn summary_shortcuts_leave_save_and_typing_alone() {
+    for key in ["ctrl-.", "ctrl-shift-s"] {
+        assert!(summary_shortcut(&Keystroke::parse(key).unwrap()));
+    }
+    for key in [".", "ctrl-s", "ctrl-alt-.", "ctrl-shift-.", "shift-s", "s"] {
+        assert!(!summary_shortcut(&Keystroke::parse(key).unwrap()));
+    }
+}
+
+fn chat_number(key: &Keystroke) -> Option<usize> {
+    let m = &key.modifiers;
+    if !m.control || m.shift || m.alt || m.platform { return None; }
+    match key.key.as_bytes() {
+        [n @ b'1'..=b'9'] => Some(usize::from(*n - b'1')),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn numbered_chat_shortcuts_are_exact() {
+    for (text, index) in [("ctrl-1",Some(0)),("ctrl-9",Some(8)),("ctrl-0",None),
+        ("ctrl-shift-2",None),("alt-1",None),("2",None)] {
+        assert_eq!(chat_number(&Keystroke::parse(text).unwrap()), index);
+    }
+}
+
 pub(super) struct WorkspaceKeyboard {
     pub(super) sidebar: FocusHandle,
     pub(super) sidebar_scroll: ScrollHandle,
     pub(super) chat_rows: Vec<ChatFocus>,
+    pub(super) chat_starts: std::collections::HashMap<musebench_platform::ordinary_profile::SidebarSection, usize>,
     pub(super) tools_scroll: ScrollHandle,
     pub(super) tools: FocusHandle,
     pub(super) find: FocusHandle,
     pub(super) rename_anchor: ScrollAnchor,
     pub(super) history: FocusHandle,
+    pub(super) review_files: FocusHandle,
+    pub(super) review_tools: FocusHandle,
     pub(super) settings: FocusHandle,
     pub(super) shortcut_query: Entity<InputState>,
     shortcut_group: Option<&'static str>,
@@ -26,7 +64,7 @@ pub(super) struct WorkspaceKeyboard {
 pub(super) struct ChatFocus {
     pub(super) project: String,
     pub(super) id: String,
-    pub(super) listed: bool,
+    pub(super) section: musebench_platform::ordinary_profile::SidebarSection,
     pub(super) focus: FocusHandle,
     pub(super) anchor: ScrollAnchor,
 }
@@ -79,7 +117,7 @@ impl WorkspaceKeyboard {
                 return;
             }
             if key.key=="escape" && !key.modifiers.alt && !key.modifiers.control && !key.modifiers.shift && !key.modifiers.platform
-                && target.update(cx,|view,cx|view.dismiss_live_voice(cx)).unwrap_or(false) {
+                && target.update(cx,|view,cx|view.dismiss_live_voice(window,cx)).unwrap_or(false) {
                 window.prevent_default();
                 cx.stop_propagation();
                 return;
@@ -115,10 +153,10 @@ impl WorkspaceKeyboard {
                 return;
             }
             let focus_mode = key.modifiers.control && key.modifiers.shift && key.key == "f";
-            let cycle_chat = key.modifiers.control && key.key == "tab";
+            let cycle_chat = (key.modifiers.control && key.key == "tab") || chat_number(key).is_some();
             let recent = recent_shortcut_key(key);
             let unread = key.modifiers.control && key.modifiers.shift && key.key == "u";
-            if normal || escape || travel || focus_mode || cycle_chat || recent || unread || key.key == "f6" {
+            if summary_shortcut(key) || normal || escape || travel || focus_mode || cycle_chat || recent || unread || matches!(key.key.as_str(),"f6"|"f7") {
                 let _ = target.update(cx, |view, cx| {
                     if view.workspace_shortcut(key, window, cx) {
                         window.prevent_default();
@@ -138,11 +176,14 @@ impl WorkspaceKeyboard {
             sidebar: cx.focus_handle(),
             sidebar_scroll: ScrollHandle::new(),
             chat_rows: Vec::new(),
+            chat_starts: Default::default(),
             rename_anchor: ScrollAnchor::for_handle(tools_scroll.clone()),
             tools_scroll,
             tools: cx.focus_handle(),
             find: cx.focus_handle(),
             history: cx.focus_handle(),
+            review_files: cx.focus_handle(),
+            review_tools: cx.focus_handle(),
             settings: cx.focus_handle(),
             shortcut_query,
             shortcut_group: Some("Essentials"),
@@ -210,12 +251,11 @@ pub(super) fn foreground_workspace_focus(window: &Window) -> bool {
 impl OrdinaryStartupView {
     pub(super) fn native_section_focus_label(&self) -> Option<&'static str> {
         match self.section {
-            Section::Home | Section::Projects => Some("Code directory"),
+            Section::Home => Some("Code directory"),
             Section::Overview => Some("Project overview"),
             Section::RunOptions => Some("Run options"),
             Section::Work => Some("Work library and editor"),
             Section::Profile => Some("Profile activity"),
-            Section::Workflows => Some("Workflows"),
             Section::PromptShelf => Some("Prompt Shelf"),
             Section::Goal => Some("Goal"),
             Section::Guidance => Some("Project guidance"),
@@ -319,6 +359,21 @@ impl OrdinaryStartupView {
         if key.key == "f6" && (!foreground_workspace_focus(window) || native_composition()) {
             return false;
         }
+        // Leave Escape to open overlays and input composition. Only the
+        // current chat's own inline send may take it while the workspace is busy.
+        if key.key == "escape" && !key.modifiers.control && !key.modifiers.shift
+            && !key.modifiers.alt && !key.modifiers.platform && !self.closing && !self.opening
+            && !self.has_full_view() && !self.chat_tools_expanded && !self.summary_visible()
+            && !self.summary_diff_visible() && !self.workspace_tools_open() && !self.room_visible()
+            && !self.private_workspace_visible(cx) && !self.session_browser_open()
+            && !self.chat_library.is_open() && !self.chat_find_open() && !self.welcome_open
+            && !self.navigation.reviewing_navigation() && !self.composer_review_open()
+            && !self.composer.reviewing_close() && !self.composer.composing(window, cx)
+            && !self.prompt_queue.composing(window, cx) && !native_composition()
+            && self.stop_inline_send(cx)
+        {
+            return true;
+        }
         // Layout changes remain available during a running turn.
         if key.modifiers.control && key.modifiers.shift && key.key == "f" {
             if !self.can_toggle_chat_focus() || self.has_full_view() || self.closing || self.opening
@@ -344,10 +399,14 @@ impl OrdinaryStartupView {
             }
             return self.focus_workspace_area(key.modifiers.shift, window, cx);
         }
+        // A chat that can safely park permits the same navigation by keyboard
+        // as by sidebar click. Other shortcuts keep the full busy guard.
+        let switch_chat = (key.key == "tab" && key.modifiers.control
+            && !key.modifiers.alt && !key.modifiers.platform) || chat_number(key).is_some();
         if self.has_full_view()
             || self.closing
             || self.opening
-            || self.busy()
+            || (self.busy() && !switch_chat)
             || native_composition()
             || self.composer.composing(window, cx)
             || self.prompt_queue.composing(window, cx)
@@ -366,7 +425,31 @@ impl OrdinaryStartupView {
                 return self.show_prompt_recall(window, cx),
             "escape" if self.context_review_open() => {self.clear_context_review();cx.notify();},
             _ if self.context_review_open() => return true,
-            "tab" if key.modifiers.control && !key.modifiers.alt && !key.modifiers.platform => {
+            "f7" if self.section==Section::Code && self.summary_diff_visible() && !self.summary_visible()
+                && !self.chat_tools_expanded && !self.chat_find_open() && !self.private_workspace_visible(cx)
+                && !self.chat_library.is_open() && !self.room_visible() && !self.session_browser_open()
+                && !self.composer_review_open() && !self.composer.reviewing_close()
+                && !key.modifiers.control && !key.modifiers.alt && !key.modifiers.platform =>
+                return self.step_quick_review(key.modifiers.shift,window,cx),
+            "escape" if self.section==Section::Code && (self.summary_diff_visible() || self.summary_visible())
+                && !self.chat_tools_expanded && !self.chat_find_open() && !self.private_workspace_visible(cx)
+                && !self.chat_library.is_open() && !self.room_visible() && !self.session_browser_open()
+                && !self.composer_review_open() && !self.composer.reviewing_close()
+                && !key.modifiers.control && !key.modifiers.shift && !key.modifiers.alt && !key.modifiers.platform => {
+                if self.summary_visible() { self.toggle_summary(cx); }
+                else { self.escape_quick_review(window, cx); }
+                return true;
+            }
+            _ if summary_shortcut(key) => {
+                if self.section!=Section::Code || self.chat_focus_active() || self.welcome_open
+                    || self.private_workspace_visible(cx) || self.chat_find_open() || self.organizing()
+                    || self.navigation.reviewing_navigation() || self.navigation.recent_open()
+                    || self.chat_library.is_open() || self.room_visible() || self.session_browser_open()
+                    || self.selected.as_ref().is_none_or(|s|s.task_id.is_none()) {return false;}
+                self.toggle_summary(cx);
+                return true;
+            }
+            _ if switch_chat => {
                 if self.section != Section::Code || self.chat_selection_busy()
                     || self.chat_focus_active() || self.appearance.collapsed()
                     || self.private_workspace_visible(cx) || self.navigation.reviewing_navigation()
@@ -375,7 +458,13 @@ impl OrdinaryStartupView {
                 {
                     return false;
                 }
-                let Some(action) = self.adjacent_visible_chat(key.modifiers.shift) else {
+                let action = if let Some(index) = chat_number(key) {
+                    if self.personal_product || self.voice_in_progress() || self.session_browser_open() {return false;}
+                    self.numbered_chat(index)
+                } else {
+                    self.adjacent_visible_chat(key.modifiers.shift)
+                };
+                let Some(action) = action else {
                     return false;
                 };
                 // Use the same dirty-draft and ownership checks as a sidebar click.
@@ -443,9 +532,9 @@ impl OrdinaryStartupView {
             }
             "n" if self.section == Section::Code && self.selected.is_none()
                 && self.saved.inputs.worker().is_none() => {
-                if self.navigation.reviewing_navigation() || self.chat_library.is_open()
-                    || self.navigation.recent_open() || self.chat_find_open()
+                if self.navigation.reviewing_navigation() || self.navigation.recent_open() || self.chat_find_open()
                     || !self.allow_native_navigation(window,cx) { return true; }
+                self.chat_library.dismiss();
                 self.chat_focus = false;
                 self.welcome_open = true;
                 self.navigation.request.read(cx).focus_handle(cx).focus(window,cx);
@@ -454,6 +543,7 @@ impl OrdinaryStartupView {
                 if !self.allow_native_navigation(window, cx) {
                     return true;
                 }
+                self.chat_library.dismiss();
                 self.chat_focus = false;
                 self.navigation.show_new_chat(window, cx);
             }
@@ -524,6 +614,9 @@ pub(super) fn shortcut_reference(enter: bool, keyboard: &WorkspaceKeyboard, cx: 
         ("New chat", "Ctrl+N"),
         ("Toggle recent chats", "Ctrl+Shift+J"),
         ("Close recent chats", "Escape"),
+        ("Stop a chat response", "Escape"),
+        ("Toggle chat summary", "Ctrl+."),
+        ("Jump to visible chat", "Ctrl+1 … Ctrl+9"),
         ("Next visible chat", "Ctrl+Tab"),
         ("Previous visible chat", "Ctrl+Shift+Tab"),
         ("Next unread chat", "Ctrl+Shift+U"),

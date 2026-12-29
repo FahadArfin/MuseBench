@@ -32,7 +32,10 @@ pub(super) enum Action {
     IntegrateReviewer(Arc<musebench_platform::ordinary_profile::SavedReviewerIntegration>),
     Related(Arc<musebench_platform::ordinary_profile::OrdinarySavedRelations>,musebench_platform::ordinary_profile::SavedRelationAction),
     Project(String),
-    ProjectForChat(String),
+    // Only these two explicit, foreground submit actions can send a first
+    // message. Creating, reopening or restoring a draft must never send it.
+    WelcomePrompt(Option<String>, String),
+    ProjectPrompt(String, String),
     ProjectDraft(String, String),
     Managed(Arc<SavedWorktreeChoice>),
     ImportFolder(Arc<SavedProjectImport>),
@@ -185,6 +188,9 @@ pub(super) struct Navigation {
     _watch: Vec<Subscription>,
     pub(super) linked: chat_relations::LinkedChat,
     pub writing: bool,
+    pub(super) switching_chat: bool,
+    pub(super) sidebar_switch: Option<sidebar_collections::SidebarSwitch>,
+    pub(super) creating_chat: bool,
     unknown: bool,
     failed_commits: Vec<FailedCommit>,
     worktrees:Vec<Arc<SavedWorktreeChoice>>,
@@ -309,6 +315,9 @@ impl Navigation {
             _watch: watch,
             linked: Default::default(),
             writing: false,
+            switching_chat: false,
+            sidebar_switch: None,
+            creating_chat: false,
             unknown: false,
             failed_commits: Vec::new(),
             worktrees:Vec::new(),checkout_notices:Vec::new(),worktree_picker:None,task_roots:TaskRoots::default(),git_open:false,git_branch,git_base,git_review:None,archive_review:None,restore_review:None,setup:SetupView::default(),
@@ -380,10 +389,18 @@ impl OrdinaryStartupView {
         self.navigation.park_file_review(cx);
         self.reports=Default::default();
         if self.selected!=sidebar.active {
+            // Never display the outgoing chat under the destination name.
+            // The viewport separately retains the IDs needed for restoration.
+            self.messages.clear();
+            self.before = None;
+            self.after = None;
+            self.at_search_hit = false;
+            self.saved_context = None;
             self.prompt_rail.reset();
-            self.setup_open=None;
+            self.focus_new_chat = None;
             self.collapse_inline_activity();
         }
+        self.remember_toolbar(cx);
         self.select_chat_cli(sidebar.active.as_ref());
         self.navigation.worktrees.clear();
         self.navigation.checkout_notices.clear();
@@ -410,7 +427,7 @@ impl OrdinaryStartupView {
     ) {
         let hub_side=self.navigation.linked.from_hub() && matches!(&action,
             Action::Related(_,musebench_platform::ordinary_profile::SavedRelationAction::Side{..}));
-        let switching=hub_side || matches!(action,Action::Project(_)|Action::ProjectForChat(_)|Action::ProjectDraft(..)|Action::MainRequest(..)|Action::CreateChat(..)|Action::Task(..)|Action::RetryBrowse(_)|Action::Listed(_)|Action::Mobile(..));
+        let switching=hub_side || matches!(action,Action::Project(_)|Action::WelcomePrompt(..)|Action::ProjectPrompt(..)|Action::ProjectDraft(..)|Action::MainRequest(..)|Action::CreateChat(..)|Action::Task(..)|Action::RetryBrowse(_)|Action::Listed(_)|Action::Mobile(..));
         let reject_mobile=||{
             if let Action::Mobile(_,_,_,receipt)=&action{
                 receipt.failed("Finish the current desktop operation before switching chats.");
@@ -432,7 +449,8 @@ impl OrdinaryStartupView {
             if self.selected.as_ref() != Some(target) || self.selected == self.saved.sidebar.active { return; }
         }
         let displayed_selection = self.selected.clone();
-        let submitted = self.navigation.request.read(cx).value().to_string();
+        let creating_chat = matches!(action, Action::WelcomePrompt(..) | Action::ProjectPrompt(..)
+            | Action::ProjectDraft(..) | Action::CreateChat(..));
         let for_worker = action.clone();
         let reordering = matches!(&action, Action::Organize(r) if r.reorder_endpoints().is_some());
         let rebinding = matches!(&action, Action::ImportFolder(r) if r.is_rebind());
@@ -441,25 +459,64 @@ impl OrdinaryStartupView {
         let expected_profile=profile.clone();
         let expected_generation=self.saved.generation.clone();
         let previous = self.saved.sidebar.active.clone();
+        // Selecting a project touches its newest chat. An expanded sidebar may
+        // still hold the pre-selection timestamp. Only refresh a visible row.
+        let listed_page = match &action {
+            Action::Listed(row) => self.saved.sidebar.collections.pages().into_iter().find(|(section, _)|
+                self.section_rows(section).iter().any(|r| r.id == row.id && r.project_id == row.project_id
+                    && r.updated_at == row.updated_at)),
+            _ => None,
+        };
         let expected_selection=previous.clone();
         let defaults = self.appearance.review.as_ref().map(|r| r.value.chat_defaults.clone()).unwrap_or_default();
         self.loading = true;
         self.navigation.writing = true;
-        self.status = "Updating the saved workspace…".into();
+        self.navigation.switching_chat = switching || matches!(&action, Action::SearchOpen(_));
+        self.navigation.creating_chat = creating_chat;
+        self.navigation.sidebar_switch = match &action {
+            Action::Listed(row) if self.section == Section::Code =>
+                Some(sidebar_collections::SidebarSwitch::new(row)),
+            _ => None,
+        };
+        if self.navigation.switching_chat {
+            self.summary = None;
+            self.chat_tools_expanded = false;
+        }
+        // The outgoing empty chat still owns the viewport until selection commits.
+        if !self.navigation.switching_chat {
+            self.status = "Updating the saved workspace…".into();
+        }
         let read = cx.background_executor().spawn(async move {
             let p = previous.as_ref().map(|o| o.project_id.as_str());
             let t = previous.as_ref().and_then(|o| o.task_id.as_deref());
-            let d = Instant::now() + Duration::from_secs(8);
+            // Creating a chat includes a checked source snapshot. Navigation
+            // does not. Keep routine switching on its short read budget.
+            let d = Instant::now() + Duration::from_secs(if creating_chat { 45 } else { 8 });
             let mut tutorial_result=None;
             let mut created=None;
             match for_worker {
-                Action::Listed(row)=>OrdinarySavedNavigation::select_listed_chat(profile.clone(),p,t,&row,&owners,d)?,
+                Action::Listed(row) => {
+                    let select = |target: &musebench_platform::ordinary_profile::SidebarChat|
+                        OrdinarySavedNavigation::select_listed_chat(profile.clone(), p, t, target, &owners, d);
+                    match select(&row) {
+                        Err(ColdComposerError::Stale) if listed_page.is_some() => {
+                            let (section, start) = listed_page.ok_or(ColdComposerError::Stale)?;
+                            let page = musebench_platform::ordinary_profile::SidebarCollection::containing(
+                                profile.clone(), section, start, d).map_err(|_| ColdComposerError::Stale)?;
+                            let fresh = page.rows.iter().find(|r| r.id == row.id && r.project_id == row.project_id
+                                && r.title == row.title && r.project_name == row.project_name && r.pinned == row.pinned
+                                && r.updated_at > row.updated_at).ok_or(ColdComposerError::Stale)?;
+                            select(fresh)?;
+                        }
+                        result => result?,
+                    }
+                }
                 Action::Mobile(project,task,updated,receipt)=>{
                     OrdinarySavedNavigation::select_from_companion(profile.clone(),p,t,&project,&task,&updated,&owners,&receipt,d)?;
                 }
                 Action::Organize(review)=>review.apply(p,t,Instant::now()+Duration::from_secs(60))?,
                 Action::IntegrateReviewer(review)=>review.apply(p,t,Instant::now()+Duration::from_secs(20))?,
-                Action::Project(to) | Action::ProjectForChat(to) => {
+                Action::Project(to) => {
                     if retained {OrdinarySavedNavigation::select_retained(profile.clone(),p,t,&to,None,&owners,d)?;}
                     else {OrdinarySavedNavigation::select(profile.clone(), p, t, &to, None, d)?;}
                 }
@@ -505,7 +562,11 @@ impl OrdinaryStartupView {
                     )?;
                     created=Some((project,id));
                 }
-                Action::ProjectDraft(project,text) => {
+                Action::WelcomePrompt(None, _) => {
+                    OrdinarySavedNavigation::create_project(profile.clone(), p, t, "Quick chats", "", "", d)?;
+                }
+                Action::WelcomePrompt(Some(project),text) | Action::ProjectPrompt(project,text)
+                | Action::ProjectDraft(project,text) => {
                     // Create and switch in one transaction without staging the request on Home.
                     let id=OrdinarySavedNavigation::create_workspace_chat(
                         profile.clone(),p,t,&project,&text,true,&defaults,&owners,d,
@@ -552,6 +613,10 @@ impl OrdinaryStartupView {
             Ok((sidebar, tutorial_result))
         });
         cx.spawn_in(window,async move|this,cx|{
+            #[cfg(all(test, feature = "standalone", debug_assertions))]
+            while crate::ordinary_startup_view::local_cli::private_window::chat_enter::holding_capture() {
+                cx.background_executor().timer(std::time::Duration::from_millis(15)).await;
+            }
             let (result,tutorial_result)=match read.await {
                 Ok((rows,checked))=>(Ok(rows),checked),
                 Err(error)=>(Err(error),None),
@@ -562,6 +627,9 @@ impl OrdinaryStartupView {
                     cx.notify();return;
                 }
                 this.loading=false;this.navigation.writing=false;
+                this.navigation.switching_chat=false;
+                if result.is_err() { this.navigation.sidebar_switch = None; }
+                this.navigation.creating_chat=false;
                 let result = match (&action, result) {
                     (Action::RetryBrowse(target), Ok(sidebar)) if !retry_browse_confirmed(target, sidebar.active.as_ref()) => Err(ColdComposerError::Unknown),
                     (Action::Organize(_), Ok(sidebar)) if reordering
@@ -587,9 +655,11 @@ impl OrdinaryStartupView {
                     }
                     Ok(sidebar)=>{
                         let mut sidebar = sidebar;
-                        if matches!(&action,Action::Project(_)|Action::Task(..)|Action::Listed(_)) {
+                        // Opening a verified search hit changes selection just like clicking
+                        // its sidebar row. Keep settled, visible groups and their pages.
+                        if matches!(&action,Action::Project(_)|Action::Task(..)|Action::Listed(_)|Action::SearchOpen(_)) {
                             let collection = &mut this.saved.sidebar.collections;
-                            if collection.settled() && collection.visible_page().is_some_and(|(section,_)| {
+                            if collection.settled() && collection.pages().into_iter().all(|(section,_)| {
                                 match section {
                                     musebench_platform::ordinary_profile::SidebarSection::Chats(id) =>
                                         sidebar.projects.iter().any(|p|p.id==id),
@@ -621,7 +691,9 @@ impl OrdinaryStartupView {
                             Action::MainRequest(row,request)=>Some((row.project_id.clone(),row.id.clone(),request.clone())),
                             _=>None,
                         };
-                        if matches!(action,Action::ProjectDraft(..)|Action::CreateChat(..)|Action::CreateDemo) && this.saved.inputs.worker().is_none() {
+                        let reveal_search = matches!(action, Action::SearchOpen(_)) && !this.projects_collapsed;
+                        if (reveal_search || creating_chat || matches!(action,Action::CreateDemo))
+                            && this.saved.inputs.worker().is_none() {
                             this.reveal_selected_chat(window,cx);
                         }
                         if !matches!(action,Action::EditChat(..)){this.messages.clear();this.before=None;}
@@ -634,13 +706,36 @@ impl OrdinaryStartupView {
                             Action::ProjectDraft(project,text) if !text.is_empty()=>{
                                 this.clear_hub_request(project,text,window,cx);
                             }
-                            Action::ProjectForChat(id) if this.selected.as_ref().is_some_and(|s|s.project_id==*id)=>{
-                                this.destinations.welcome.reset_choice();
-                                if this.navigation.request.read(cx).value().as_ref()==submitted {
-                                    this.navigate_saved(Action::CreateChat(id.clone(),submitted.trim().to_owned(),true),window,cx);
-                                    cx.notify();return;
+                            Action::WelcomePrompt(None, text) => {
+                                this.remember_quick_project();
+                                this.welcome_open = true;
+                                if let Some(owner) = this.selected.as_ref().filter(|_|
+                                    !text.is_empty() && this.navigation.request.read(cx).value().trim() == text) {
+                                    this.navigate_saved(Action::WelcomePrompt(Some(owner.project_id.clone()), text.clone()), window, cx);
+                                    cx.notify();
+                                    return;
                                 }
-                                this.welcome_open=true;
+                            }
+                            Action::ProjectPrompt(project, text) | Action::WelcomePrompt(Some(project), text) => {
+                                let unchanged = if matches!(action, Action::ProjectPrompt(..)) {
+                                    let matches = this.hub_request_matches(project, text, cx);
+                                    if matches { this.clear_hub_request(project, text, window, cx); }
+                                    matches
+                                } else {
+                                    let matches = this.navigation.request.read(cx).value().trim() == text;
+                                    if matches {
+                                        this.navigation.request.update(cx, |field,cx| field.set_value("",window,cx));
+                                    }
+                                    this.destinations.welcome.reset_choice();
+                                    matches
+                                };
+                                this.focus_new_chat = this.selected.clone();
+                                if unchanged && !text.is_empty() {
+                                    if let Some(owner) = this.selected.as_ref().filter(|s|
+                                        s.project_id == *project && s.task_id.is_some()) {
+                                        this.composer.arm_first_send(owner, text, &this.saved.profile);
+                                    }
+                                }
                             }
                             Action::CreateDemo=>this.navigation.form=Form::Closed,
                             Action::ImportFolder(review)=>{
@@ -659,20 +754,13 @@ impl OrdinaryStartupView {
                             } else {
                                 "The tutorial check failed. Review the filter controls and apply the tutorial change.".into()
                             },
-                            Action::CreateProject(name,..)=>{
-                                if name=="Quick chats" && this.navigation.form==Form::Closed {
-                                    this.remember_quick_project();
-                                }
+                            Action::CreateProject(..)=>{
                                 for input in [&this.navigation.name,&this.navigation.goals,&this.navigation.context]{input.update(cx,|v,cx|v.set_value("",window,cx));}
                                 this.navigation.form=Form::Closed;
                                 this.welcome_open=true;
-                                if let Some(owner)=this.selected.clone().filter(|_| !submitted.trim().is_empty()
-                                    && this.navigation.request.read(cx).value().as_ref()==submitted) {
-                                    this.navigate_saved(Action::CreateChat(owner.project_id,submitted.trim().to_owned(),true),window,cx);
-                                    cx.notify();return;
-                                }
                             }
                             Action::CreateChat(_,text,_)=>{
+                                this.focus_new_chat = this.selected.clone();
                                 if !text.is_empty() && this.navigation.request.read(cx).value().trim()==text {
                                     this.navigation.request.update(cx,|v,cx|v.set_value("",window,cx));
                                 }
@@ -722,7 +810,8 @@ impl OrdinaryStartupView {
                         Action::Mobile(..)=>this.status="The companion could not select this chat. Check the project and any active chats.".into(),
                         Action::IntegrateReviewer(_)=>this.status="Check that the reviewer finished, the files are unchanged, and the parent draft is empty.".into(),
                         Action::Organize(_)=>this.status="The move could not be verified. Check the folders and finish active work before trying again.".into(),
-                        _=>this.status="This version cannot create the project or chat in this profile. Your form text is retained.".into(),
+                        _ if creating_chat=>this.status="Couldn’t verify the project files. Your draft is safe. Check the folder and try again.".into(),
+                        _=>this.status="Couldn’t create this project. Check the folder and try again.".into(),
                     },
                     Err(ColdComposerError::Stale)=>{
                         this.status="The saved project or chat changed. Reopen the workspace to review the current selection.".into();
@@ -856,7 +945,7 @@ impl OrdinaryStartupView {
                         })));
             }
         }
-        bar = bar.child(self.organizer_button("ordinary.organize.tools",disabled,cx))
+        bar = bar
             .child(self.task_root_controls(disabled,cx))
             .child(self.working_copy_controls(disabled,cx))
             .child(self.project_check_controls(disabled,cx)).child(self.managed_worktree_controls(disabled,cx)).child(self.saved_relation_controls(disabled,cx));

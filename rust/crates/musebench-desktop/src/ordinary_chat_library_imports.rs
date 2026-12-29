@@ -98,6 +98,7 @@ impl OrdinaryStartupView {
             return panel.child("Press Enter to search the new text.");
         }
         let generation = library.generation;
+        if matches!(&hits.page, ImportPage::Ready(page) if page.total() == 0) { return panel; }
         let heading = "Imported conversations · read-only";
         panel = panel.child(
             div()

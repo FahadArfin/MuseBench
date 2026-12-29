@@ -169,14 +169,26 @@ fn original_held_node_path_stays_suspended_until_verified_and_mismatch_never_res
             assert_ne!(unsafe { IsProcessInJob(process, self.0, &mut member) }, 0);
             assert_ne!(member, 0, "exact suspended process is in test Job");
         }
+        #[track_caller]
         fn assert_drained(&self) {
-            let mut accounting: BasicJobAccounting = unsafe { std::mem::zeroed() };
-            assert_ne!(unsafe { QueryInformationJobObject(self.0, 1, (&mut accounting as *mut BasicJobAccounting).cast(), std::mem::size_of::<BasicJobAccounting>() as u32, std::ptr::null_mut()) }, 0);
-            assert_eq!(accounting.active_processes, 0, "test Job active-process count");
-            let mut pids = JobPidList { assigned: 0, count: 64, ids: [0; 64] };
-            assert_ne!(unsafe { QueryInformationJobObject(self.0, 3, (&mut pids as *mut JobPidList).cast(), std::mem::size_of::<JobPidList>() as u32, std::ptr::null_mut()) }, 0);
-            assert_eq!(pids.count, 0, "test Job PID list is empty");
-            assert_eq!(pids.assigned, 0, "test Job has no assigned process IDs");
+            // The process handle can signal before Job accounting catches up.
+            // Require both views to be empty together before reusing this Job.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            loop {
+                let mut accounting: BasicJobAccounting = unsafe { std::mem::zeroed() };
+                assert_ne!(unsafe { QueryInformationJobObject(self.0, 1, (&mut accounting as *mut BasicJobAccounting).cast(), std::mem::size_of::<BasicJobAccounting>() as u32, std::ptr::null_mut()) }, 0);
+                let mut pids = JobPidList { assigned: 0, count: 64, ids: [0; 64] };
+                assert_ne!(unsafe { QueryInformationJobObject(self.0, 3, (&mut pids as *mut JobPidList).cast(), std::mem::size_of::<JobPidList>() as u32, std::ptr::null_mut()) }, 0);
+                if accounting.active_processes == 0 && pids.count == 0 && pids.assigned == 0 {
+                    return;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "test Job did not drain within 5s (active {}, PID count {}, assigned {})",
+                    accounting.active_processes, pids.count, pids.assigned,
+                );
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
         }
     }
     impl Drop for TestJob { fn drop(&mut self) { unsafe { let _ = CloseHandle(self.0); } } }
@@ -262,13 +274,8 @@ fn original_held_node_path_stays_suspended_until_verified_and_mismatch_never_res
     assert!(expected.revalidate_held_source().is_ok());
     assert!(!marker.exists(), "payload did not run before the proof gate");
     assert_eq!(unsafe { ResumeThread(child.1) }, 1, "first resume count proves still suspended");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
-    loop {
-        if fs::read(&marker).ok().as_deref() == Some(b"ran") { break; }
-        assert_eq!(unsafe { WaitForSingleObject(child.0, 0) }, 258);
-        assert!(std::time::Instant::now() < deadline, "marker deadline");
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+    // The child can finish between a marker read and a process status query.
+    // Its only action is a synchronous write, so inspect the file after exit.
     assert_eq!(unsafe { WaitForSingleObject(child.0, 8000) }, 0);
     assert_eq!(fs::read(&marker).unwrap(), b"ran", "complete marker after normal child exit");
     child.2 = true;
@@ -292,6 +299,7 @@ fn original_held_node_path_stays_suspended_until_verified_and_mismatch_never_res
     assert_eq!(unsafe { WaitForSingleObject(mismatch.0, 5000) }, 0);
     assert!(!marker.exists(), "mismatched suspended image must never execute");
     mismatch.2 = true;
+    drop(mismatch);
     job.assert_drained();
 }
 

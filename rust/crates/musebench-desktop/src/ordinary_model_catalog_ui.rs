@@ -3,6 +3,18 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use std::collections::BTreeSet;
 
 const MAX_FAVORITES:usize=128;
+const FAMILIES:[&str;3]=["muse-ember","muse-spark","muse-wonder"];
+const EFFORTS:[&str;3]=["low","medium","high"];
+const TASKS:[&str;4]=["General","Coding","Research","Writing"];
+
+fn recommendation_hint(mode:usize,models:&[Model],visible:&[usize])->String {
+    let family=["muse-ember","muse-spark","muse-wonder"][mode];
+    match visible.first().map(|&i| &models[i]) {
+        Some(model) if model.id.starts_with(family) =>
+            format!("Suggested · {} · Select below to review. Payer and cost are not reported.",model.id),
+        _ => format!("No matching {family} model is visible. Review and explicitly select an alternative below; payer and cost are not reported."),
+    }
+}
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all="camelCase")]
@@ -24,11 +36,23 @@ pub(super) struct Browse {
     favorites:BTreeSet<String>,
     comparison:Vec<String>,
     favorites_only:bool,
+    preset:Option<usize>,
+    task:usize,
+    task_families:[usize;4],
+    task_efforts:[usize;4],
+    minimum_context:u64,
+    high_effort:bool,
     search:Option<(Entity<InputState>,Subscription)>,
     pub offset:usize,
 }
 #[derive(Clone)]
 pub(super) enum Action {
+    Recommend(usize),
+    Task,
+    Family,
+    Effort,
+    ContextFloor,
+    HighEffort,
     Search,
     SearchChanged,
     ClearSearch,
@@ -46,9 +70,11 @@ impl Browse {
             self.favorites.clear();
             self.source=source.to_owned();
         }
+        self.minimum_context=0;self.high_effort=false;
         self.search=None;
         self.comparison.clear();
         self.favorites_only=false;
+        self.preset=None;
         self.offset=0;
     }
     pub(super) fn apply(&mut self,action:Action,models:&[Model],window:&mut Window,cx:&mut Context<OrdinaryStartupView>,
@@ -69,6 +95,15 @@ impl Browse {
     }
     fn apply_local(&mut self,action:Action,models:&[Model]){
         match action {
+            Action::ContextFloor=>{self.minimum_context=match self.minimum_context{0=>32000,32000=>128000,_=>0};self.offset=0;}
+            Action::HighEffort=>{self.high_effort=!self.high_effort;self.offset=0;}
+            Action::Recommend(i)=>{
+                self.preset=if i<3 || i==4 {Some(i)}else{None};
+                self.offset=0;
+            }
+            Action::Task=>{self.task=(self.task+1)%TASKS.len();self.offset=0;}
+            Action::Family=>{self.task_families[self.task]=(self.task_families[self.task]+1)%FAMILIES.len();self.offset=0;}
+            Action::Effort=>{self.task_efforts[self.task]=(self.task_efforts[self.task]+1)%EFFORTS.len();self.offset=0;}
             Action::SearchChanged if self.search.is_some()=>self.offset=0,
             Action::ClearSearch=>{self.search=None;self.offset=0;}
             Action::FavoritesOnly=>{self.favorites_only=!self.favorites_only;self.offset=0;}
@@ -89,6 +124,7 @@ impl Browse {
                 if let (Some((index,_)),None)=(matches.next(),matches.next()){
                     self.search=None;
                     self.favorites_only=false;
+                    self.preset=None;
                     self.offset=index/page_size*page_size;
                 }
             }
@@ -103,10 +139,21 @@ impl Browse {
     }
     fn visible_query(&self,models:&[Model],query:&str)->Vec<usize>{
         let query=query.trim().to_lowercase();
-        models.iter().enumerate().filter(|(_,m)|{
+        let mut matches:Vec<usize>=models.iter().enumerate().filter(|(_,m)|{
+            (self.minimum_context==0 || m.context_limit.is_some_and(|n|n>=self.minimum_context)) &&
+            (!self.high_effort || m.efforts.iter().any(|e|e=="high")) &&
             (!self.favorites_only || self.favorites.contains(&m.id)) &&
                 (query.is_empty() || m.id.to_lowercase().contains(&query) || m.label.to_lowercase().contains(&query))
-        }).map(|(i,_)|i).collect()
+        }).map(|(i,_)|i).collect();
+        if let Some(mode)=self.preset {
+            let preferred=if mode==4 {FAMILIES[self.task_families[self.task]]} else {FAMILIES[mode]};
+            let effort=if mode==4 {Some(EFFORTS[self.task_efforts[self.task]])} else {None};
+            matches.sort_by_key(|&i|{
+                let m=&models[i];
+                (!(m.id.starts_with(preferred) && effort.is_none_or(|e|m.efforts.iter().any(|v|v==e))), !m.is_default)
+            });
+        }
+        matches
     }
     pub(super) fn header<F>(&self,models:&[Model],prefix:&'static str,disabled:bool,
         page_size:usize,dispatch:F,cx:&mut Context<OrdinaryStartupView>)->Div
@@ -122,7 +169,32 @@ impl Browse {
         let offset=self.offset.min(visible.len().saturating_sub(1)/page_size*page_size);
         let count=visible.len();
         let missing=self.favorites.iter().filter(|id|!models.iter().any(|m|&m.id==*id)).count();
-        let mut body=div().flex().flex_col().gap_2()
+        let mut choices=div().flex().items_center().flex_wrap().gap_1().child("Suggestions");
+        for (i,label) in ["Economy","Balanced","Quality","Manual","Custom"].into_iter().enumerate(){
+            choices=choices.child(button(&format!("pick-{i}"),label,Action::Recommend(i),false,cx)
+                .toggled(self.preset.unwrap_or(3)==i));
+        }
+        choices=choices.child(button("context-filter",match self.minimum_context{0=>"Any context",32000=>"32k+ context",_=>"128k+ context"},Action::ContextFloor,false,cx))
+            .child(button("effort-filter","Supports high effort",Action::HighEffort,false,cx).toggled(self.high_effort));
+        let mut body=div().flex().flex_col().gap_2().child(choices);
+        if self.preset==Some(4) {
+            let family=FAMILIES[self.task_families[self.task]];
+            let effort=EFFORTS[self.task_efforts[self.task]];
+            body=body.child(div().flex().flex_wrap().gap_1()
+                .child(button("task",&format!("Task: {}",TASKS[self.task]),Action::Task,false,cx))
+                .child(button("family",&format!("Family: {family}"),Action::Family,false,cx))
+                .child(button("effort",&format!("Effort: {effort}"),Action::Effort,false,cx)));
+            let suggestion=visible.first().map(|&i|&models[i]).filter(|m|m.id.starts_with(family) && m.efforts.iter().any(|e|e==effort));
+            let hint=match suggestion {
+                Some(m)=>format!("Suggested for {}: {} with {effort} effort. Select below to review; payer and cost are not reported.",TASKS[self.task],m.id),
+                None=>format!("No visible {family} model reports {effort} effort for {}. Review and explicitly select an alternative; payer and cost are not reported.",TASKS[self.task]),
+            };
+            body=body.child(div().text_sm().child(hint));
+        } else if let Some(mode)=self.preset {
+            body=body.child(div().text_sm().child(recommendation_hint(mode,models,&visible)));
+        }
+        body=body.child(div().text_sm().child("Suggestions only reorder the catalog. Subscription access, payer, price and modality are not verified here; automatic routing and spending limits are unavailable."));
+        body=body
             .child(div().flex().flex_wrap().gap_2()
                 .child(button("search","Search models",Action::Search,self.search.is_some(),cx))
                 .child(button("favorites",if self.favorites_only{"Show all models"}else{"Show session favorites"},Action::FavoritesOnly,false,cx))
@@ -221,6 +293,38 @@ mod tests {
     fn model(id:&str,label:&str)->Model{
         Model{id:id.into(),label:label.into(),description:String::new(),efforts:vec!["high".into()],
             is_default:false,context_limit:Some(4096),default_effort:Some("high".into())}
+    }
+
+    #[::core::prelude::v1::test]
+    fn suggestions_disclose_unknown_payer_and_require_an_explicit_alternative() {
+        let models=[model("muse-ember-1","Ember"),model("other","Other")];
+        assert!(recommendation_hint(0,&models,&[0,1]).contains("Payer and cost are not reported"));
+        let missing=recommendation_hint(2,&models,&[1]);
+        assert!(missing.contains("No matching muse-wonder"));
+        assert!(missing.contains("explicitly select an alternative"));
+        assert!(recommendation_hint(2,&models,&[]).contains("No matching"));
+    }
+
+    #[::core::prelude::v1::test]
+    fn custom_task_mapping_requires_the_reported_effort_and_preserves_other_tasks() {
+        let mut ember=model("muse-ember-1","Ember");
+        ember.efforts=vec!["low".into()];
+        let spark=model("muse-spark-1","Spark");
+        let models=[spark,ember];
+        let mut state=Browse::default();
+        state.apply_local(Action::Recommend(4),&models);
+        assert_eq!(state.visible_query(&models,""),vec![1,0]);
+        state.apply_local(Action::Task,&models);
+        state.apply_local(Action::Family,&models);
+        state.apply_local(Action::Effort,&models);
+        state.apply_local(Action::Effort,&models);
+        assert_eq!(state.visible_query(&models,""),vec![0,1]);
+        state.apply_local(Action::Task,&models);
+        state.apply_local(Action::Task,&models);
+        state.apply_local(Action::Task,&models);
+        assert_eq!(state.visible_query(&models,""),vec![1,0]);
+        assert_eq!(state.task_families[1],1);
+        assert_eq!(state.task_efforts[1],2);
     }
 
     #[::core::prelude::v1::test]

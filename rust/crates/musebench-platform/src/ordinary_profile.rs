@@ -162,7 +162,9 @@ pub struct ImportedPageSource {
 }
 
 #[cfg(windows)]
-pub use native::muse_live::{LiveVoice,VoiceFrame};
+pub use native::muse_live::{HostedVoiceLogin,LiveVoice,VoiceFrame,CallSettings,RealtimeCall,headset_outputs,headset_test};
+#[cfg(windows)]
+pub use native::voice_budget::VoiceBudgetStatus;
 #[cfg(windows)]
 pub use native::{personal_pins::{SavedMetaChatPins,PortableMetaChatPins},OrdinaryProfile,ordinary_mobile_devices::{SavedMobileDevice,SavedMobileDevices,MobileDevicesError,MobilePairingHost,MobilePairingInvitation}};
 #[cfg(windows)]
@@ -216,7 +218,7 @@ pub use native::closed_code_composer::{PrimaryQueueReview, PrimaryQueueTurnRevie
 #[cfg(windows)]
 pub use native::closed_code_composer::{OrdinarySavedSchedules, SavedScheduleRow, SavedScheduleChange, SavedScheduleHistory,SavedScheduleOccurrence,SavedScheduleRuntime,SavedScheduleStatus};
 #[cfg(windows)]
-pub use native::closed_code_composer::{ProjectApp, SavedProjectLauncher, SavedProjectActions, SavedActionDefinition, ProjectActionInput, ProjectActionCommands};
+pub use native::closed_code_composer::{PreparedCodeFile, ProjectApp, SavedProjectLauncher, SavedProjectActions, SavedActionDefinition, ProjectActionInput, ProjectActionCommands};
 #[cfg(windows)]
 pub use native::closed_code_composer::{ChatImageCatalog, SavedChatImage, SavedChatImages};
 #[cfg(windows)]
@@ -321,7 +323,7 @@ pub use native::{SavedTraySnapshot, SavedUsageAnalytics};
 #[cfg(windows)]
 pub use native::{SavedImports, SavedImportedChat, ImportCard, ImportMessage, ImportedChatImageArchive};
 #[cfg(windows)]
-pub use native::ordinary_appearance_store::{SavedDesktopAssist,DesktopAssistApp,SavedReplyFeedback,SavedBackgroundPreference,SavedMuseCard,SavedSiteSetup,SiteLaunchPreferences,OrdinaryAppearance,AppearanceRead,AppearanceError,SavedAppearance,NewChatDefaults};
+pub use native::ordinary_appearance_store::{SavedDesktopAssist,DesktopAssistApp,SavedReplyFeedback,SavedBackgroundPreference,SavedMuseCard,SavedSiteSetup,SiteLaunchPreferences,VoiceCallPreferences,OrdinaryAppearance,AppearanceRead,AppearanceError,SavedAppearance,NewChatDefaults};
 #[cfg(windows)]
 pub(crate) use native::ordinary_appearance_store::OrdinaryAppearanceStore;
 
@@ -379,6 +381,7 @@ mod native {
     pub(crate) mod ordinary_exec_config { include!("ordinary_profile/ordinary_exec_config.rs"); }
     pub(super) mod muse_live { include!("ordinary_profile/muse_live.rs"); }
     mod muse_dictation { include!("ordinary_profile/muse_dictation.rs"); }
+    pub(super) mod voice_budget { include!("ordinary_profile/voice_budget.rs"); }
     pub(crate) mod work_transcription_http { include!("ordinary_profile/work_transcription_http.rs"); }
     pub(crate) mod native_billing { include!("ordinary_profile/native_billing.rs"); }
     pub(crate) mod cli_environment { include!("ordinary_profile/cli_environment.rs"); }

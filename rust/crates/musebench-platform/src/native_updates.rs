@@ -466,7 +466,7 @@ pub struct SignatureObservation {
     pub certificate_sha256: String,
 }
 #[cfg(windows)]
-fn inspect_signature(
+pub(crate) fn inspect_signature(
     file: &std::fs::File,
     path: &std::path::Path,
 ) -> Result<SignatureObservation, Rejected> {

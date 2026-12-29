@@ -599,32 +599,38 @@ impl Inventory {
         Ok(if dir { self.parents.contains(&key) } else { self.tracked.contains(&key) })
     }
     pub(super) fn include(&self, path: &str, dir: bool) -> Result<bool> {
+        self.inclusion(path, dir)?.ok_or(Unsupported)
+    }
+    // None is narrowly reserved for an untracked file whose exclude rules
+    // are unknown. Invalid metadata, type changes and unsupported paths are
+    // still errors, even for the read-only run report.
+    pub(super) fn inclusion(&self, path: &str, dir: bool) -> Result<Option<bool>> {
         if !self.git {
-            return Ok(true);
+            return Ok(Some(true));
         }
         if !path.is_ascii() {
             return Err(Unsupported);
         }
         let key = self.key(path);
         if self.tracked.contains(&key) {
-            return if dir { Err(Unsupported) } else { Ok(true) };
+            return if dir { Err(Unsupported) } else { Ok(Some(true)) };
         }
         if self.parents.contains(&key) {
-            return if dir { Ok(true) } else { Err(Unsupported) };
+            return if dir { Ok(Some(true)) } else { Err(Unsupported) };
         }
         let mut uncertain = false;
         for (end, _) in key.match_indices('/') {
             match self.decision(&key[..end], true) {
-                Some(false) => return Ok(false),
+                Some(false) => return Ok(Some(false)),
                 None => uncertain = true,
                 _ => (),
             }
         }
         match self.decision(&key, dir) {
-            Some(false) => Ok(false),
-            _ if dir => Ok(true), // walk to discover proven ignored descendants
-            Some(true) if !uncertain => Ok(true),
-            _ => Err(Unsupported),
+            Some(false) => Ok(Some(false)),
+            _ if dir => Ok(Some(true)), // walk to discover proven ignored descendants
+            Some(true) if !uncertain => Ok(Some(true)),
+            _ => Ok(None),
         }
     }
     pub(super) fn conflict_preview(&self) -> Option<(usize, Vec<(String,u8)>)> {
@@ -721,6 +727,33 @@ fn index_status_component(name: &str) -> bool {
 mod index_status_tests {
     use super::*;
     use ring::digest::{digest,SHA1_FOR_LEGACY_USE_ONLY};
+
+    #[::core::prelude::v1::test]
+    fn review_sibling_checks_only_listed_names_and_never_selects_extra_files() {
+        let mut git = Inventory::default();
+        git.git = true;
+        git.parents.insert("src".into());
+        git.tracked.insert("src/main.rs".into());
+        git.tracked.insert("src/other.rs".into());
+        git.rules(b"!/src/\n!/src/permitted.txt\n*.private\n").unwrap();
+        let selected = BTreeSet::from(["src/main.rs"]);
+        let scope = CaptureScope::Report(&selected);
+        let mut blocked = false;
+        assert!(scope.visit(&git, "src", true, &mut blocked));
+        assert!(!scope.visit(&git, "other", true, &mut blocked));
+        for name in ["src/other.rs", "src/permitted.txt", "src/key.private"] {
+            assert!(!scope.visit(&git, name, false, &mut blocked));
+            assert!(!blocked);
+        }
+        for name in ["scratch.txt", "src/unknown.rs", "src/α.rs"] {
+            blocked = false;
+            assert!(!scope.visit(&git, name, false, &mut blocked));
+            assert!(blocked);
+            assert!(git.include(name, false).is_err());
+            assert!(scope.visit(&git, "src/main.rs", false, &mut blocked));
+            assert!(blocked);
+        }
+    }
 
     #[::core::prelude::v1::test]
     fn nested_ignore_revisit_checks_snapshot_without_duplicate_rules() {

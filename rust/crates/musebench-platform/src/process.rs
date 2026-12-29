@@ -95,6 +95,7 @@ use zeroize::Zeroize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProcessError {
     Rejected,
+    ProfileInsideRepository,
     GoalValidation(GoalValidationFailure),
     MigrationRecoveryRequired,
     ProjectCheckRecoveryRequired,
@@ -145,6 +146,7 @@ impl std::fmt::Display for ProcessError {
         f.write_str(match self {
             Self::GoalValidation(_) => unreachable!(),
             Self::Rejected => "Owned host launch rejected",
+            Self::ProfileInsideRepository => "Muse Code needs a profile outside the project repository.",
             Self::MigrationRecoveryRequired => "This profile has an incomplete migration. Reopen the profile chooser and review its migration rollback.",
             Self::ProjectCheckRecoveryRequired => "The previous project check could not be reconciled. Close any other process using this profile and reopen it to retry.",
             Self::Disconnected => "Owned host disconnected",
@@ -220,7 +222,7 @@ pub struct CleanupFailureDiagnostic {
 }
 enum FixtureLaunch<'a> {
     #[cfg(all(test, windows))]
-    RootIdentity,
+    RootIdentity(Option<crate::artifact::TestPackagedAuthority>),
     CodeReadback,
     None,
     LoadedHistory,
@@ -336,21 +338,35 @@ impl OwnedHost {
         }
     }
     #[cfg(all(test, windows))]
+    fn test_package(&self) -> Option<&crate::artifact::TestPackagedAuthority> {
+        let HostTransport::Direct(job) = &self.transport else { return None };
+        job.test_package.as_ref()
+    }
+    #[cfg(all(test, windows))]
     fn test_packaged_helper_identity(&self) -> Option<(u32, u64)> {
-        None
+        self.test_package()?.held_helper_identity()
     }
     #[cfg(all(test, windows))]
     fn test_packaged_helper_handle(&self) -> Option<usize> {
-        None
+        self.test_package()?.held_helper_handle()
     }
-    // Tests-first unavailable seam; no production route or launch is added.
+    // Only the marked fixture's exact sealed paths can enter the test handoff.
+    // The original authority moves into the real Job owner before pipe setup.
     #[cfg(all(test, windows))]
     fn launch_packaged_identity_for_test(
-        _profile: Arc<PilotProfile>,
-        _launch: HostLaunch,
-        _authority: crate::artifact::TestPackagedAuthority,
+        profile: Arc<PilotProfile>,
+        launch: HostLaunch,
+        authority: crate::artifact::TestPackagedAuthority,
     ) -> Result<Self, ProcessError> {
-        Err(ProcessError::Rejected)
+        let root = authority.package().directory();
+        if launch.working_dir != root
+            || launch.helper_exe != root.join("native/bin/MuseBenchJob.exe")
+            || launch.node_exe != root.join("runtime/node.exe")
+            || launch.host_script != root.join("src/compat/rust-host.mjs")
+        {
+            return Err(ProcessError::Rejected);
+        }
+        Self::launch_plan(profile, launch, FixtureLaunch::RootIdentity(Some(authority)))
     }
     /// Only the fixed packaged headless Code reader, with a freshly held OS lease.
     pub fn launch_code_readback_fixture(
@@ -560,7 +576,7 @@ impl OwnedHost {
         let mut command = Command::new(normal_path(&launch.helper_exe));
         command.arg("--duplex");
         #[cfg(all(test, windows))]
-        if matches!(fixture, FixtureLaunch::RootIdentity) {
+        if matches!(fixture, FixtureLaunch::RootIdentity(_)) {
             command.arg("--root-handle-v1");
         }
         #[cfg(windows)]
@@ -721,6 +737,15 @@ impl OwnedHost {
         };
         // Only infallible field transfers/Arc cloning occur after Child returns.
         // Own that exact Child before any pipe, pump, checkpoint or fallible work.
+        #[cfg(all(test, windows))]
+        let (transport, fixture) = {
+            let mut transport = transport;
+            let mut fixture = fixture;
+            if let FixtureLaunch::RootIdentity(package) = &mut fixture {
+                transport.test_package = package.take();
+            }
+            (transport, fixture)
+        };
         let mut host = Self {
             profile: partial.profile.clone(),
             generation: launch.generation,
@@ -741,7 +766,7 @@ impl OwnedHost {
         launch_guard_tests::panic_checkpoint(launch_guard_tests::Fault::PanicAfterHelperSpawn);
         let job = host.transport.direct_mut()?;
         #[cfg(all(test, windows))]
-        if matches!(fixture, FixtureLaunch::RootIdentity) {
+        if matches!(fixture, FixtureLaunch::RootIdentity(_)) {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 job.setup_identity(tx)?;
                 launch_guard_tests::checkpoint(launch_guard_tests::Fault::BeforeReady)?;
@@ -760,7 +785,7 @@ impl OwnedHost {
                                 &job.helper,
                             ),
                         );
-                        std::mem::forget(host);
+                        launch_guard_tests::retain_unjoined_owner(host);
                     } else {
                         // Startup failed: close the pipe before Drop, which must
                         // not perform a synchronous stop write on a stalled helper.
@@ -778,7 +803,7 @@ impl OwnedHost {
                                 &job.helper,
                             ),
                         );
-                        std::mem::forget(host);
+                        launch_guard_tests::retain_unjoined_owner(host);
                     } else {
                         job.input.take();
                     }
@@ -838,7 +863,7 @@ impl OwnedHost {
         profile: Arc<PilotProfile>,
         launch: HostLaunch,
     ) -> Result<Self, ProcessError> {
-        Self::launch_plan(profile, launch, FixtureLaunch::RootIdentity)
+        Self::launch_plan(profile, launch, FixtureLaunch::RootIdentity(None))
     }
     // Tests-first seam only. A numeric PID or a freshly opened process handle
     // does not establish that it is the helper's exact retained Job root.

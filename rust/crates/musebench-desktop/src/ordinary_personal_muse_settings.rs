@@ -58,7 +58,7 @@ impl OrdinaryStartupView {
             ("ordinary.personal.muse.connectors", "Muse apps", Destination::Connectors),
             ("ordinary.personal.muse.messaging", "Messaging channels", Destination::Messaging),
         ] {
-            buttons = buttons.child(Button::new(id).label(label)
+            buttons = buttons.child(Button::new(id).rounded_full().label(label)
                 .on_activate(locked, cx.listener(move |v, _, w, cx| {
                     if v.section == Section::Personal {
                         v.open_muse_settings(destination, w, cx);
@@ -85,9 +85,9 @@ impl OrdinaryStartupView {
         let mut buttons = div().flex().flex_wrap().gap_2();
         for (id, label, destination) in [
             ("settings.muse.apps", "Muse connected apps", Destination::Connectors),
-            ("settings.muse.whatsapp", "WhatsApp messaging channels", Destination::Messaging),
+            ("settings.muse.whatsapp", "WhatsApp channels", Destination::Messaging),
         ] {
-            buttons = buttons.child(Button::new(id).label(label)
+            buttons = buttons.child(Button::new(id).rounded_full().label(label)
                 .on_activate(locked, cx.listener(move |v, _, w, cx| {
                     if !v.busy() && w.is_visible() && w.is_window_active()
                         && v.personal_browser.can_open_settings()
@@ -100,8 +100,7 @@ impl OrdinaryStartupView {
                     }
                 })));
         }
-        div().flex().flex_col().gap_1().child(buttons)
-            .child("Opens Muse settings. You decide which apps to connect and whether to pair a phone.")
+        buttons
     }
 
     fn open_muse_settings(&mut self, destination: Destination, w: &mut Window, cx: &mut Context<Self>) {

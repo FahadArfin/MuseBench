@@ -173,17 +173,32 @@ fn javascript_rounding_retains_tie_and_negative_zero_semantics() {
 
 fn check_scene_image_cases(prefix: &str) {
     use musebench_core::work::{self, compat::NoCompatibility};
-    let fixture: Value = serde_json::from_str(include_str!(
+    let mut fixture: Value = serde_json::from_str(include_str!(
         "../../../../test/fixtures/rust-migration/work-domain/cases.json"
     ))
     .unwrap();
     let mut checked = 0;
     for case in fixture["cases"]
-        .as_array()
+        .as_array_mut()
         .unwrap()
-        .iter()
+        .iter_mut()
         .filter(|c| c["id"].as_str().unwrap().starts_with(prefix))
     {
+        // The archived validator predates horizontal bars. Pin both messages
+        // and keep the full envelope and property-order comparisons below.
+        if matches!(
+            case["id"].as_str().unwrap(),
+            "motion-review-array-like-charts-11"
+                | "motion-review-utf16-pair"
+                | "motion-review-utf16-both-units"
+                | "motion-review-utf16-prefix-and-both-units"
+                | "motion-review-utf16-bmp-control"
+                | "motion-review-utf16-document"
+        ) {
+            let message = &mut case["expected"]["error"]["message"];
+            assert_eq!(*message, "motion.scenes[0].nodes.2.chart.type: expected bar|line");
+            *message = json!("motion.scenes[0].nodes.2.chart.type: expected bar|horizontalBar|line");
+        }
         let request = &case["request"];
         let before = request.clone();
         let mut context = WorkContext {

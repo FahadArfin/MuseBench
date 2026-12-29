@@ -96,6 +96,13 @@ fn source_capture(
     root: &str,
     deadline: Instant,
 ) -> Result<capture::TurnCapture> {
+    let root = checked_workspace_root(roots, workspace, root)?;
+    capture::TurnCapture::open(roots, root, deadline)
+}
+
+fn checked_workspace_root<'a>(
+    roots: &OrdinarySourceRoots, workspace: &OrdinaryModelWorkspace, root: &'a str,
+) -> Result<&'a str> {
     roots
         .check_project_workspace(workspace)
         .map_err(|_| Stale)?;
@@ -105,7 +112,7 @@ fn source_capture(
     if !same_path(cwd, root) {
         return Err(Stale);
     }
-    capture::TurnCapture::open(roots, root, deadline)
+    Ok(root)
 }
 pub(super) struct VerifiedSources { _capture: capture::TurnCapture }
 pub(super) fn verify_revision(
@@ -346,8 +353,12 @@ pub(super) fn run_change_finish(
     before_files: &Value,
     deadline: Instant,
 ) -> Result<FinishedCapture> {
-    let mut capture = source_capture(roots, workspace, root, deadline)?;
-    let record = changes::changes(before_files, &capture.files_json)?;
+    let root = checked_workspace_root(roots, workspace, root)?;
+    let mut capture = capture::TurnCapture::finished(roots, root, deadline, before_files)?;
+    let mut record = changes::changes(before_files, &capture.files_json)?;
+    if capture.skipped_untracked {
+        record["nativeSkippedUntracked"] = json!(true);
+    }
     capture.publish_objects(roots, deadline)?;
     Ok(FinishedCapture { record, _capture: capture })
 }
@@ -400,8 +411,37 @@ pub(in super::super) struct GitComparisonData {
     pub(in super::super) worktree_nontext: bool,
 }
 pub(in super::super) type InspectedIndex = (Option<(usize,bool)>,Option<bool>,Option<usize>,Option<(usize,Vec<(String,u8)>)>);
+/// A read-only view for rendering saved changes. Never use a partial
+/// observation to authorize a write or to prove that a file was deleted.
+pub(in super::super) struct ReportCheckout {
+    snapshot: capture::TurnCapture,
+}
+impl ReportCheckout {
+    pub(in super::super) fn observe(
+        roots: &OrdinarySourceRoots, root: &str, paths: Option<&std::collections::BTreeSet<&str>>,
+        deadline: Instant,
+    ) -> Result<Self> {
+        let snapshot = match paths {
+            Some(files) => capture::TurnCapture::report_files(roots, root, deadline, files)?,
+            None => capture::TurnCapture::open(roots, root, deadline)?,
+        };
+        Ok(Self { snapshot })
+    }
+
+    pub(in super::super) fn matches(&self, row: &Value) -> bool {
+        self.snapshot.matches_after(row)
+    }
+
+    pub(in super::super) fn unverified_sibling(&self) -> bool {
+        self.snapshot.unverified_sibling
+    }
+}
+
 pub(in super::super) struct ReviewedCheckout(capture::TurnCapture);
 impl ReviewedCheckout {
+    pub(in super::super) fn matches_after(&self, row: &Value) -> bool {
+        self.0.matches_after(row)
+    }
     pub(in super::super) fn recovered_navigation(
         roots: &OrdinarySourceRoots, root: &str, deadline: Instant,
     ) -> Result<Self> {

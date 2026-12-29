@@ -34,7 +34,7 @@ pub(super) struct PrimaryUi {
     queue_menu: Option<String>,
     pub(super) queue_root: Option<String>,
     queue_composer: Option<LiveQueueComposer>,
-    streaming: String,
+    pub(super) streaming: reply_stream::ReplyText,
     next_stream_save: Option<Instant>,
     uncertain: bool,
     pub(super) pending: Option<Arc<PendingInteractiveTurn>>,
@@ -133,15 +133,15 @@ impl PrimaryUi {
         {
             return;
         }
-        if event.status() == "running" {
-            self.streaming = event.assistant_text().chars().take(16_000).collect();
-        }
         if !event.follows_completed_turn() && self
             .updates
             .iter()
             .any(|old| !matches!(old.status(), "accepted" | "running"))
         {
             return;
+        }
+        if event.status() == "running" {
+            self.streaming.replace(event.assistant_text());
         }
         if let Some(last) = self.updates.back_mut() {
             if last.status() == event.status() && last.foreground_turn_id()==event.foreground_turn_id() {

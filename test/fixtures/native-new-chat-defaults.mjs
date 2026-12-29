@@ -3,7 +3,6 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {createController} from '../../src/controller/index.mjs';
-import {DEFAULT_CHAT_MODEL} from '../../src/shared/models.mjs';
 import {validateRunOptions} from '../../src/shared/run-options.mjs';
 import {readPreferences,writePreferences,PREFERENCES_KEY} from '../../src/ui/preferences.mjs';
 
@@ -30,7 +29,10 @@ if(action==='seed'){
     assert.equal(prefs.musePredictions,true);
     assert.equal(prefs.defaultReasoning,'minimal');assert.equal(prefs.defaultApproval,'ask');assert.equal(prefs.notificationSound,false);assert.equal(prefs.notifyAttention,true);assert.equal(prefs.notifyCompletion,true);
     assert.deepEqual(JSON.parse(data[PREFERENCES_KEY]).futureSetting,{field:'keep'});
-    const appOptions=validateRunOptions({model:DEFAULT_CHAT_MODEL,reasoning:prefs.defaultReasoning,approval:prefs.defaultApproval});
+    // A new native chat defers model choice to the signed-in provider. A
+    // hardcoded model can prevent dispatch when the local catalog is empty.
+    const appOptions=validateRunOptions({reasoning:prefs.defaultReasoning,approval:prefs.defaultApproval});
+    assert.equal(Object.hasOwn(appOptions,'model'),false);
     const db=new DatabaseSync(join(dataDir,'musebench.sqlite'),{readOnly:true});
     try {
         const get=id=>JSON.parse(db.prepare('SELECT json FROM tasks WHERE id=?').get(id).json);

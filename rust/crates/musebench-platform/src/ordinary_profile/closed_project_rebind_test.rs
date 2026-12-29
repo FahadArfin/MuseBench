@@ -1,3 +1,22 @@
+// Keep the profile checkout-bound. When the checkout is under a protected
+// ancestor such as .codex, the caller can select a separate disposable base
+// for the synthetic picker source. Normal import validation still applies.
+#[cfg(feature = "standalone-image")]
+fn project_import_source(fixture: &Fixture, name: &str) -> PathBuf {
+    let source = match std::env::var_os("MUSEBENCH_PROJECT_IMPORT_FIXTURE_BASE") {
+        Some(base) => {
+            let base = PathBuf::from(base);
+            assert!(base.is_absolute() && base.is_dir());
+            let mut nonce = [0u8; 16];
+            getrandom::fill(&mut nonce).unwrap();
+            base.join(format!("{name}-{:032x}", u128::from_le_bytes(nonce)))
+        }
+        None => fixture.root.join(name),
+    };
+    fs::create_dir(&source).unwrap();
+    source
+}
+
 #[cfg(feature = "standalone-image")]
 #[test]
 fn detached_code_project_rebind_preserves_task_draft_and_rejects_passed_check() {
@@ -19,10 +38,7 @@ fn detached_code_project_rebind_preserves_task_draft_and_rejects_passed_check() 
         .join(format!("recovered-{:x}", Sha256::digest(project_id.as_bytes())));
     fs::create_dir_all(&previous_root).unwrap();
     fs::write(previous_root.join("draft.txt"), b"Recovered draft file").unwrap();
-    // Run this checkout-bound fixture outside blocked import ancestors such
-    // as .codex; the synthetic picker intentionally uses normal import policy.
-    let selected_root = fixture.root.join("import-source");
-    fs::create_dir(&selected_root).unwrap();
+    let selected_root = project_import_source(&fixture, "import-source");
     fs::write(selected_root.join("app.txt"), b"Reviewed fresh file").unwrap();
 
     let project = json!({
@@ -70,7 +86,7 @@ fn detached_code_project_rebind_preserves_task_draft_and_rejects_passed_check() 
     let eligible = || SavedProjectImport::rebind_eligible(profile.clone(),project_id,Some(task_id),deadline()).unwrap();
     let review = || SavedProjectImport::review_rebind(
         profile.clone(),project_id,Some(task_id),
-        ProjectDirectory::for_checkpoint_fixture(&selected_root).unwrap(),||true,deadline(),
+        ProjectDirectory::for_import_fixture(&selected_root).unwrap(),||true,deadline(),
     );
     assert!(eligible());
     let stale = review().unwrap();

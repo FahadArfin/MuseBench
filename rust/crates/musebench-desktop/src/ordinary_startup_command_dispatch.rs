@@ -36,7 +36,7 @@ impl OrdinaryStartupView {
             return false;
         }
         if !matches!(id, "settings" | "shortcuts" | "customize" | "plugins" | "mcp" | "hooks"
-            | "skills" | "workflows" | "usage" | "logout" | "project" | "tasks" | "theme"
+            | "skills" | "usage" | "logout" | "project" | "tasks" | "theme"
             | "pet" | "exit" | "copy" | "init" | "recap" | "feedback" | "resume" | "rename")
             && self.selected != self.saved.sidebar.active
         {
@@ -181,7 +181,6 @@ impl OrdinaryStartupView {
         self.composer.status.clear();
         match id {
             "settings" => { self.settings_overview(w, cx); }
-            "workflows" => { self.navigate_local_section(Section::Workflows, w, cx); }
             "customize" => { self.select_customize_tab("skills", w, cx); }
             "skills" | "mcp" | "plugins" | "hooks" => { self.select_customize_tab(id, w, cx); }
             "shortcuts" | "usage" | "logout" => {
@@ -256,7 +255,7 @@ impl OrdinaryStartupView {
             "mention" => self.composer.files.show_search(&args, w, cx),
             "sketch" => self.composer.media.show_attachments(),
             "voice" => self.show_draft_voice(w, cx),
-            "project" => { self.navigate_local_section(Section::Projects, w, cx); }
+            "project" => { self.show_sidebar_projects(w, cx); }
             "tasks" => {self.open_project_overview(owner.project_id,w,cx);}
             "imports" => {self.navigate_local_section(Section::Imports,w,cx);}
             "home" => {self.navigate_local_section(Section::Home,w,cx);}

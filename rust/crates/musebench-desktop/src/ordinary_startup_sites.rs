@@ -315,7 +315,7 @@ impl OrdinaryStartupView {
                             this.open_project_overview(id.clone(),window,cx);
                         }
                     } else {
-                        this.navigate_local_section(Section::Projects,window,cx);
+                        this.show_sidebar_projects(window,cx);
                     }
                 }));
             panel.child(div().flex().items_center().flex_wrap().justify_between().gap_2()

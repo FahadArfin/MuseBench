@@ -28,8 +28,21 @@ pub enum AppearanceError {
     Conflict,
     Unknown,
 }
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct VoiceCallPreferences {
+    pub rain: bool,
+    pub language: usize,
+    pub duration: usize,
+    pub idle: usize,
+    pub output: String,
+    pub headphones: bool,
+    pub retain: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrdinaryAppearance {
+    pub voice_call: VoiceCallPreferences,
     pub chat_defaults: NewChatDefaults,
     pub enter_to_send: bool,
     pub show_predictions: bool,
@@ -48,6 +61,7 @@ pub struct OrdinaryAppearance {
     pub font: String,
     pub reduced_motion: bool,
     pub sidebar_collapsed: bool,
+    pub sidebar_groups: [u8; 3],
     pub wide_transcript: bool,
 }
 impl Default for OrdinaryAppearance {
@@ -66,11 +80,13 @@ impl Default for OrdinaryAppearance {
             notification_volume: None,
             notification_pcm: Arc::default(),
             windows_dictation: false,
+            voice_call: Default::default(),
             theme: "dark".into(),
             text_size: "medium".into(),
             font: "system".into(),
             reduced_motion: false,
             sidebar_collapsed: false,
+            sidebar_groups: [0,1,2],
             wide_transcript: false,
         }
     }
@@ -98,6 +114,7 @@ impl OrdinaryAppearance {
             ("font".into(), Value::String(self.font.clone())),
             ("reducedMotion".into(), Value::Bool(self.reduced_motion)),
             ("sidebarCollapsed".into(), Value::Bool(self.sidebar_collapsed)),
+            ("sidebarGroupOrder".into(), serde_json::json!(self.sidebar_groups)),
             ("transcriptWidth".into(), Value::String(if self.wide_transcript { "wide" } else { "narrow" }.into())),
         ])
     }
@@ -217,6 +234,7 @@ fn parse_envelope(
     if let Some(level @ ("soft" | "medium" | "strong")) = prefs.get("notificationIntensity").and_then(Value::as_str) {
         value.notification_intensity = level.into();
     }
+    value.voice_call = prefs.get("voiceCall").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
     value.windows_dictation = prefs.get("windowsDictation").and_then(Value::as_bool).unwrap_or(false);
     value.notification_sound = prefs.get("notificationSound").and_then(Value::as_bool).unwrap_or(false);
     if let Some(v) = prefs.get("theme") {
@@ -230,6 +248,12 @@ fn parse_envelope(
     }
     if let Some(v) = prefs.get("reducedMotion") {
         value.reduced_motion = v.as_bool().ok_or(AppearanceError::Invalid)?;
+    }
+    if let Some(order) = prefs.get("sidebarGroupOrder")
+        .and_then(|v| serde_json::from_value::<[u8; 3]>(v.clone()).ok())
+        .filter(|a| a.contains(&0) && a.contains(&1) && a.contains(&2))
+    {
+        value.sidebar_groups = order;
     }
     if let Some(v) = prefs.get("sidebarCollapsed") {
         value.sidebar_collapsed = v.as_bool().ok_or(AppearanceError::Invalid)?;
@@ -357,6 +381,7 @@ pub(super) fn publish_mcp_settings(file: &File, replace: bool, backup: bool) -> 
 pub(super) fn publish_hook_presets(file:&File, replace:bool)->Result<(),AppearanceError>{rename_named(file,"hook-presets.json",replace)}
 pub(super) fn publish_skill_imports(file:&File, replace:bool)->Result<(),AppearanceError>{rename_named(file,"skill-imports.json",replace)}
 pub(super) fn publish_code_billing(file:&File,replace:bool)->Result<(),AppearanceError>{rename_named(file,"code-billing.bin",replace)}
+pub(super) fn publish_voice_budget(file:&File, replace:bool)->Result<(),AppearanceError>{rename_named(file,"voice-budget.json",replace)}
 pub(super) fn publish_mobile_devices(file:&File, replace:bool)->Result<(),AppearanceError>{rename_named(file,"mobile-devices.bin",replace)}
 pub(super) fn publish_local_profiles(file: &File, replace: bool) -> Result<(), AppearanceError> {
     rename_named(file, "native-personal-profiles.bin", replace)
@@ -567,6 +592,9 @@ impl OrdinaryAppearanceStore {
         ] {
             if before != after { prefs.insert(key.into(), Value::String(after.clone())); }
         }
+        if current.voice_call != next.voice_call {
+            prefs.insert("voiceCall".into(), serde_json::json!(next.voice_call));
+        }
         if current.notification_pcm != next.notification_pcm {
             use base64::Engine as _;
             if next.notification_pcm.is_empty() {
@@ -745,6 +773,12 @@ mod tests {
     #[test]
     fn ordinary_sidebar_preference_uses_original_key_and_default() {
         let (_, _, empty) = parse_envelope(None).unwrap();
+        assert_eq!(empty.sidebar_groups,[0,1,2]);
+        let (_,_,sorted)=parse_envelope(Some(br#"{"musebench.preferences.v1":"{\"sidebarGroupOrder\":[2,0,1]}"}"#)).unwrap();
+        assert_eq!(sorted.sidebar_groups,[2,0,1]);
+        assert_eq!(sorted.as_preferences()["sidebarGroupOrder"],serde_json::json!([2,0,1]));
+        let (_,_,invalid)=parse_envelope(Some(br#"{"musebench.preferences.v1":"{\"sidebarGroupOrder\":[2,2,1]}"}"#)).unwrap();
+        assert_eq!(invalid.sidebar_groups,[0,1,2]);
         assert!(!empty.sidebar_collapsed);
         assert!(!empty.wide_transcript);
         let (_, prefs, stored) = parse_envelope(Some(br#"{"musebench.preferences.v1":"{\"sidebarCollapsed\":true,\"transcriptWidth\":\"wide\",\"future\":42}"}"#)).unwrap();

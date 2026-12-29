@@ -161,6 +161,19 @@ fn bounded_capture(hwnd: isize, deadline: Instant) -> Option<Vec<u8>> {
         .flatten()
 }
 impl OrdinaryStartupView {
+    pub(super) fn show_sidebar_projects(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.navigate_local_section(Section::Code, w, cx) { return false; }
+        self.chat_library.dismiss();
+        if self.chat_library.is_open() { return false; }
+        self.chat_focus = false;
+        self.projects_collapsed = false;
+        if self.appearance.collapsed() {
+            self.save_saved_appearance("sidebar", "show", w, cx);
+        }
+        cx.notify();
+        true
+    }
+
     pub(super) fn navigate_local_section(
         &mut self,
         section: Section,
@@ -187,7 +200,7 @@ impl OrdinaryStartupView {
         if section == Section::Appearance { self.prepare_settings_search(w, cx); }
         self.keyboard.section_changed(self.section, section);
         self.section = section;
-        if matches!(section, Section::Home | Section::Projects) {
+        if matches!(section, Section::Home) {
             self.read_code_directory(0, None, cx);
         }
         cx.notify();
@@ -211,6 +224,8 @@ impl OrdinaryStartupView {
         self.private_workspace_visible(cx)
     }
     pub(super) fn private_workspace_visible(&self,cx:&App)->bool{
+        if self.hosted_voice_pending() { return true; }
+        if self.room_visible() || (self.section==Section::Work && self.studio.open) {return true;}
         if self.section == Section::Overview && self.overview.private_review(cx)
             || self.section == Section::Code && (self.navigation.linked.from_hub() || self.overview.handoff.is_some())
         {return true;}
@@ -823,7 +838,6 @@ impl OrdinaryStartupView {
     fn control_route(&self) -> &'static str {
         match self.section {
             Section::Home => "home",
-            Section::Projects => "projects",
             Section::Overview => "project",
             Section::Imports => "imports",
             Section::Code if self.schedules_visible() => "codeSchedules",
@@ -838,7 +852,6 @@ impl OrdinaryStartupView {
             Section::Goal => "goal",
             Section::PromptShelf => "promptShelf",
             Section::RunOptions => "runOptions",
-            Section::Workflows => "workflows",
             Section::Personal => "personal",
             Section::Guidance => "guidance",
         }

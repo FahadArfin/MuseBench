@@ -61,7 +61,7 @@ fn multipart(wav: &[u8]) -> Result<(String, Full<Bytes>), &'static str> {
     ))
 }
 
-fn bearer(key: &str) -> Result<HeaderValue, &'static str> {
+pub(super) fn bearer(key: &str) -> Result<HeaderValue, &'static str> {
     let mut bytes = Zeroizing::new(Vec::with_capacity(7 + key.len()));
     bytes.extend_from_slice(b"Bearer ");
     bytes.extend_from_slice(key.as_bytes());
@@ -117,6 +117,7 @@ fn request_once<T>(
         return Err(AUTH);
     }
     authorized_request(
+        HOST,
         key,
         || lease.revalidate().map_err(|_| AUTH),
         live,
@@ -142,13 +143,14 @@ pub(super) fn submit_voice(
     }
     let verify = || {
         roots.revalidate().map_err(|_| AUTH)?;
-        if profile.voice_secret().map_err(|_| AUTH)?.key != secret.key {
+        if profile.active_voice_secret().map_err(|_| AUTH)?.key != secret.key {
             return Err(AUTH);
         }
         Ok(())
     };
     verify()?;
     authorized_request(
+        secret.voice_host().map_err(|_| AUTH)?,
         &secret.key,
         verify,
         live,
@@ -160,6 +162,7 @@ pub(super) fn submit_voice(
 }
 
 fn authorized_request<T>(
+    host: &'static str,
     key: &str,
     check: impl Fn() -> Result<(), &'static str>,
     live: impl Fn() -> bool,
@@ -169,7 +172,7 @@ fn authorized_request<T>(
     decode: impl FnOnce(Option<String>, &[u8]) -> Result<T, &'static str>,
 ) -> Result<T, &'static str> {
     let request = Request::post(path)
-        .header(header::HOST, HOST)
+        .header(header::HOST, host)
         .header(header::ACCEPT, "application/json")
         .header(header::CONTENT_TYPE, content_type)
         .header(header::AUTHORIZATION, bearer(key)?)
@@ -189,7 +192,7 @@ fn authorized_request<T>(
     let sent = std::cell::Cell::new(false);
     let result = runtime.block_on(async {
         // Poll a single POST, never resubmit on cancellation or timeout.
-        let mut pending = std::pin::pin!(post_once(request, &verify, &sent, limit, decode));
+        let mut pending = std::pin::pin!(post_once(host, request, &verify, &sent, limit, |_, id, bytes| decode(id, bytes)));
         while current() {
             if let Ok(result) =
                 tokio::time::timeout(Duration::from_millis(50), pending.as_mut()).await
@@ -207,15 +210,16 @@ fn authorized_request<T>(
     Ok(output)
 }
 
-async fn post_once<T>(
+pub(super) async fn post_once<T>(
+    host: &'static str,
     request: Request<Full<Bytes>>,
     verify: &dyn Fn() -> Result<(), &'static str>,
     sent: &std::cell::Cell<bool>,
     limit: usize,
-    decode: impl FnOnce(Option<String>, &[u8]) -> Result<T, &'static str>,
+    decode: impl FnOnce(u16, Option<String>, &[u8]) -> Result<T, &'static str>,
 ) -> Result<T, &'static str> {
     // One public address, verified TLS for the fixed host, no redirects, proxies or cookies.
-    let url = url::Url::parse(&format!("https://{HOST}/")).map_err(|_| NOT_SENT)?;
+    let url = url::Url::parse(&format!("https://{host}/")).map_err(|_| NOT_SENT)?;
     let addr = SocketAddr::new(
         discovery_destination(&url).await.map_err(|_| NOT_SENT)?,
         443,
@@ -226,7 +230,7 @@ async fn post_once<T>(
         return Err(NOT_SENT);
     }
     let tls = TlsConnector::from(discovery_tls().map_err(|_| NOT_SENT)?)
-        .connect(ServerName::try_from(HOST).map_err(|_| NOT_SENT)?, socket)
+        .connect(ServerName::try_from(host).map_err(|_| NOT_SENT)?, socket)
         .await
         .map_err(|_| NOT_SENT)?;
     let (mut sender, connection) = http1::Builder::new()
@@ -274,6 +278,7 @@ async fn post_once<T>(
             !s.is_empty() && s.len() <= 256 && s.bytes().all(|b| b.is_ascii_graphic() || b == b' ')
         })
         .map(str::to_owned);
+    let status = response.status().as_u16();
     let mut body = response.into_body();
     let mut bytes = Zeroizing::new(Vec::new());
     while let Some(frame) = body.frame().await {
@@ -286,10 +291,12 @@ async fn post_once<T>(
         }
         bytes.extend_from_slice(&data);
     }
-    decode(request_id, &bytes)
+    decode(status, request_id, &bytes)
 }
 
 mod images {
     include!("work_image_http.rs");
 }
 pub(super) use images::submit_image;
+
+include!("muse_completion.rs");

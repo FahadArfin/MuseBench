@@ -4,6 +4,7 @@ use crate::{
 };
 #[cfg(not(feature = "standalone"))]
 use crate::{ordinary_code_actor::OrdinaryCodeActor,ordinary_code_view::OrdinaryCodeView};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{component::{button::Button, ActiveTheme}, *};
 use gpui_kit::{assets::IconName as ShellIcon, component::{button::ButtonVariants as _, Selectable as _}};
 use musebench_platform::{
@@ -25,12 +26,15 @@ mod welcome;
 mod workspace_rail;
 #[path="ordinary_workspace_motion.rs"]
 mod workspace_motion;
+#[path = "ordinary_interaction_motion.rs"]
+mod interaction_motion;
 #[path = "ordinary_startup_control.rs"]
 mod read_control;
 #[path = "ordinary_startup_document_viewer.rs"]
 mod document_viewer;
 #[path = "ordinary_startup_cli.rs"]
 mod local_cli;
+#[path="ordinary_studio.rs"] mod studio;
 #[path = "ordinary_startup_temporary_chat.rs"]
 mod temporary_chat;
 #[path="ordinary_startup_project_actions.rs"] mod project_actions;
@@ -84,8 +88,8 @@ mod reports;
 mod checkpoints;
 #[path = "ordinary_startup_schedules.rs"]
 mod saved_schedules;
-#[path = "ordinary_startup_workflows.rs"]
-mod saved_workflows;
+#[path = "ordinary_chat_summary.rs"]
+mod chat_summary;
 #[path = "ordinary_startup_prompt_shelf.rs"]
 mod saved_shelf;
 #[path = "ordinary_startup_queue.rs"]
@@ -172,6 +176,8 @@ mod saved_notifications;
 mod saved_history;
 #[path="ordinary_history_viewport.rs"]
 mod history_viewport;
+#[path="ordinary_reply_stream.rs"]
+mod reply_stream;
 #[path="ordinary_startup_response_actions.rs"] mod reply_actions;
 use saved_history::Message;
 pub(crate) struct SavedWorkspace {
@@ -212,15 +218,18 @@ impl WorkspaceStart {
         inputs: crate::ordinary_payload::OrdinaryPayload,
         generation: String,
     ) -> Result<Self, Box<dyn std::error::Error>> {
+        #[cfg(not(feature = "standalone"))]
         if mode == OrdinaryProfileMode::New {
-            #[cfg(feature = "standalone")]
-            OrdinaryWorker::initialize_new_workspace(profile.clone()).map_err(|_|BootstrapFailure::NewWorkspaceUnavailable)?;
-            #[cfg(not(feature = "standalone"))]
             OrdinaryWorker::initialize_new_workspace(profile.clone())?;
         }
         #[cfg(feature = "standalone")]
         let mut failure = BootstrapFailure::ReadUnavailable;
-        match OrdinaryWorker::open_bootstrap_sidebar(profile.clone(), Instant::now() + READ_BUDGET) {
+        let sidebar = match mode {
+            #[cfg(all(windows, feature = "standalone"))]
+            OrdinaryProfileMode::New => OrdinaryWorker::initialize_and_read_sidebar(profile.clone(), READ_BUDGET),
+            _ => OrdinaryWorker::open_bootstrap_sidebar(profile.clone(), Instant::now() + READ_BUDGET),
+        };
+        match sidebar {
             Ok(Some(value)) => {
                 if let Ok(sidebar) = serde_json::from_value::<Sidebar>(value) {
                     eprintln!("ordinary-native-startup: saved-workspace ready");
@@ -254,14 +263,12 @@ impl WorkspaceStart {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Section {
     Home,
-    Projects,
     Overview,
     Imports,
     RunOptions,
     Profile,
     Goal,
     PromptShelf,
-    Workflows,
     Personal,
     Guidance,
     Appearance,
@@ -342,6 +349,9 @@ pub(crate) struct OrdinaryStartupView {
     saved: SavedWorkspace,
     selected: Option<Selection>,
     section: Section,
+    workspace_expanded: bool,
+    code_workspace_expanded: bool,
+    projects_collapsed: bool,
     personal_product: bool,
     motion: workspace_motion::WorkspaceMotion,
     code_return: Section,
@@ -352,7 +362,9 @@ pub(crate) struct OrdinaryStartupView {
     tool_activity:tool_activity::Pane,
     run_report:saved_run_report::State,
     saved_commands:saved_commands::Pane,
-    setup_open: Option<(Selection,String)>,
+    focus_new_chat: Option<Selection>,
+    #[cfg(all(test,feature="standalone",debug_assertions))]
+    fixture_chat_discovery: Option<(Arc<musebench_platform::windows_services::VerifiedMuseExecutable>,String)>,
     history_viewport: history_viewport::HistoryViewport,
     prompt_rail:saved_history::prompt_timeline::Rail,
     before: Option<String>,
@@ -366,6 +378,9 @@ pub(crate) struct OrdinaryStartupView {
     project_actions:project_actions::ProjectActions,
     options:run_options::OptionsPane,
     local_cli: local_cli::LocalCli,
+    #[cfg(all(test,feature="standalone",debug_assertions))]
+    sample_office:Option<bool>,
+    studio:studio::Studio,
     temporary_chat: temporary_chat::Pane,
     background_chats: local_cli::BackgroundChats,
     appearance:appearance::Appearance,
@@ -400,8 +415,7 @@ pub(crate) struct OrdinaryStartupView {
     checkpoints:checkpoints::CheckpointPane,
     response_actions: reply_actions::ResponseActions,
     history_tools:history_tools::HistoryTools,
-    workflows:saved_workflows::Library,
-    workflow_ui:saved_workflows::WorkflowUi,
+    summary: Option<chat_summary::Summary>,
     work: work::WorkBrowse,
     finance: finance::FinanceBrowse,
     sites: Option<sites::StartupSites>,
@@ -425,8 +439,7 @@ impl OrdinaryStartupView {
     }
     pub(crate) fn new(saved: SavedWorkspace, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let selected = saved.sidebar.active.clone();
-        // New profiles land on the offline Muse surface. Keep a saved coding session
-        // directly reachable on restart. Product selection never launches a browser.
+        // Empty profiles start in Meta AI Chat. Preserve saved coding sessions on restart.
         let personal_product = cfg!(feature="standalone") && saved.inputs.worker().is_none()
             && selected.is_none() && saved.sidebar.projects.is_empty();
         let appearance=appearance::Appearance::new(saved.preferences.clone());
@@ -449,6 +462,9 @@ impl OrdinaryStartupView {
             project_actions:Default::default(),
             options:Default::default(),
             local_cli: local_cli::LocalCli::default(),
+            #[cfg(all(test,feature="standalone",debug_assertions))]
+            sample_office:None,
+            studio:studio::Studio::new(window,cx),
             temporary_chat: Default::default(),
             background_chats: Default::default(),
             discovery_grant:None,
@@ -463,6 +479,9 @@ impl OrdinaryStartupView {
             saved,
             selected,
             section: if personal_product { Section::Personal } else { Section::Code },
+            workspace_expanded: false,
+            code_workspace_expanded: false,
+            projects_collapsed: false,
             personal_product,
             motion: Default::default(),
             code_return: Section::Code,
@@ -473,7 +492,7 @@ impl OrdinaryStartupView {
             palette_usage: Default::default(),
             keyboard: shortcuts::WorkspaceKeyboard::new(window,cx),
             visits: visits::History::default(),
-            destinations: destinations::Directory::new(window, cx),
+            destinations: destinations::Directory::new(),
             overview: Default::default(),
             gallery: Default::default(),
             prompt_rail:saved_history::prompt_timeline::Rail::new(cx),
@@ -487,7 +506,7 @@ impl OrdinaryStartupView {
             tray: Default::default(),
             app_control: Default::default(),
             #[cfg(feature="standalone")]
-            personal_browser:Default::default(),
+            personal_browser:personal_destinations::Pane::with_default_chat(personal_product),
             #[cfg(feature="standalone")]
             personal_pins_export:Default::default(),
             schedule_pane: saved_schedules::Pane::default(),
@@ -495,7 +514,9 @@ impl OrdinaryStartupView {
             profile_activity: Default::default(),
             messages: Vec::new(),
             saved_context:None,usage_details:None,tool_activity:Default::default(),run_report:Default::default(),saved_commands:Default::default(),
-            setup_open: None,
+            focus_new_chat: None,
+            #[cfg(all(test,feature="standalone",debug_assertions))]
+            fixture_chat_discovery: None,
             history_viewport: history_viewport::HistoryViewport::new(),
             before: None,
             after: None,
@@ -525,8 +546,7 @@ impl OrdinaryStartupView {
             checkpoints:checkpoints::CheckpointPane::default(),
             response_actions:Default::default(),
             history_tools:history_tools::HistoryTools::new(window,cx),
-            workflows:Default::default(),
-            workflow_ui:Default::default(),
+            summary: None,
             work,
             finance,
             sites: None,
@@ -689,8 +709,7 @@ impl OrdinaryStartupView {
             Section::Finance => Some(ToolGroup::Finance),
             Section::Sites => Some(ToolGroup::Sites),
             Section::Spaces => Some(ToolGroup::Spaces),
-            Section::Workflows=>Some(ToolGroup::Workflows),
-            Section::Code | Section::Home | Section::Projects | Section::Overview | Section::Imports | Section::RunOptions | Section::PromptShelf | Section::Goal | Section::Guidance | Section::Personal | Section::Profile => None,
+            Section::Code | Section::Home | Section::Overview | Section::Imports | Section::RunOptions | Section::PromptShelf | Section::Goal | Section::Guidance | Section::Personal | Section::Profile => None,
         };
         self.open_group(group, window, cx);
     }
@@ -890,7 +909,46 @@ impl OrdinaryStartupView {
 
 impl Render for OrdinaryStartupView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.reconcile_live_voice();
+        let mut integrated = false;
+        let body = self.render_workspace(window, cx, &mut integrated);
+        if !cfg!(all(windows, feature="standalone")) || integrated || window.is_fullscreen() {
+            return body;
+        }
+        // Modal and preview routes replace the whole workspace, including its toolbar.
+        div().size_full().flex().flex_col().bg(cx.theme().background)
+            .child(window_caption(window, cx))
+            .child(div().flex().flex_1().min_h_0().child(body)).into_any_element()
+    }
+}
+
+// Use native hit testing for drag, Snap layouts, double-click, and WM_CLOSE.
+// In particular, closing must still pass through the application's close guard.
+fn window_caption(window: &Window, cx: &App) -> Div {
+    let maximized = window.is_maximized();
+    let caption = div().flex().items_center().flex_shrink_0().h(px(32.)).w_full()
+        .text_color(cx.theme().muted_foreground)
+        .child(div().flex_1().h_full().window_control_area(WindowControlArea::Drag));
+    let mut controls = div().flex().items_center().flex_shrink_0().mr(px(5.))
+        .rounded(px(10.)).bg(cx.theme().muted.opacity(0.62))
+        .border_1().border_color(cx.theme().border.opacity(0.6));
+    for (id, label, glyph, area) in [
+        ("window.minimize", "Minimize", "\u{E921}", WindowControlArea::Min),
+        ("window.zoom", if maximized {"Restore"} else {"Maximize"}, if maximized {"\u{E923}"} else {"\u{E922}"}, WindowControlArea::Max),
+        ("window.close", "Close", "\u{E8BB}", WindowControlArea::Close),
+    ] {
+        controls = controls.child(div().id(id).role(Role::Button).aria_label(label)
+            .window_control_area(area).flex().items_center().justify_center()
+            .w(px(38.)).h(px(26.)).rounded(px(9.)).font_family("Segoe MDL2 Assets").text_size(px(10.))
+            .hover(move |s| if id == "window.close" {s.bg(rgb(0xc93646)).text_color(rgb(0xffffff))}
+                else {s.bg(rgba(0x378bff32)).text_color(rgb(0x529fff))})
+            .child(glyph));
+    }
+    caption.child(controls)
+}
+
+impl OrdinaryStartupView {
+    fn render_workspace(&mut self, window:&mut Window, cx:&mut Context<Self>, integrated: &mut bool) -> AnyElement {
+        self.reconcile_live_voice(window, cx);
         // Overlay render paths return before the regular control frame is built.
         if self.opening || self.closing || self.feedback.is_some()
             || self.document_viewer.is_some() || self.has_full_view()
@@ -980,6 +1038,7 @@ impl Render for OrdinaryStartupView {
         if self.section == Section::Code && !self.workspace_read_pending() {
             self.ensure_composer(window, cx);
         }
+        self.finish_sidebar_switch(window, cx);
         let busy = self.busy();
         if !busy { self.remember_workspace_visit(); }
         let selection_busy=self.chat_selection_busy();
@@ -989,7 +1048,7 @@ impl Render for OrdinaryStartupView {
         let compatibility = self.saved.inputs.worker().is_some();
         if !compatibility {
             match self.section {
-                Section::Code | Section::Projects | Section::Home | Section::Overview => self.personal_product=false,
+                Section::Code | Section::Home | Section::Overview => self.personal_product=false,
                 Section::Personal | Section::Work | Section::Finance => self.personal_product=true,
                 _ => {}
             }
@@ -997,12 +1056,18 @@ impl Render for OrdinaryStartupView {
         self.animate_workspace(window,cx);
         let settings_page = !compatibility && matches!(self.section,Section::Appearance|Section::Profile);
         let show_sidebar = !settings_page && !self.chat_focus_active() && !self.appearance.collapsed();
+        #[cfg(feature="standalone")]
+        let show_sidebar = show_sidebar && !(self.section == Section::Personal && self.personal_browser.browser_focus);
         let rail = show_sidebar && !compatibility;
+        // Saving a chat selection locks navigation, but isn't a request to show workspace tools.
+        let switching_chat = !compatibility && self.section == Section::Code && self.navigation.switching_chat;
         let welcome = !compatibility && self.section == Section::Code
             && (self.selected.is_none() || self.welcome_open)
-            && !self.chat_focus_navigation_open() && !self.navigation.recent_open()
+            && (switching_chat || (!self.chat_focus_navigation_open() && !self.navigation.recent_open()))
             && !self.chat_focus_active() && !self.chat_find_open();
-        let sidebar_width = if width < px(840.) { px(212.) } else { px(276.) };
+        // Keep the conversation stable through intermediate window widths.
+        let sidebar_width = if compatibility {if width < px(840.) {px(212.)} else {px(276.)}}
+            else { (width * 0.225).clamp(px(212.),px(276.)) };
         let workspace_width = if show_sidebar { width - sidebar_width } else { width };
         let brand = if rail {
             let compact = sidebar_width < px(240.);
@@ -1033,29 +1098,40 @@ impl Render for OrdinaryStartupView {
             .flex_col()
             .gap_1()
             .p_2()
-            .overflow_y_scroll()
-            .child(brand)
+            .overflow_y_scroll();
+        let header = div().flex_shrink_0().px_2().pt_2().child(brand)
             .children(rail.then(|| self.workspace_rail(&frame, busy, welcome, cx)));
+        #[cfg(feature="standalone")]
+        if rail && self.personal_product { sidebar=sidebar.children(self.meta_chats(busy,cx)); }
         if !rail || !self.personal_product {
-        sidebar = sidebar.child(
-                frame.heading(div()
-                    .text_color(cx.theme().muted_foreground)
-                    .font_weight(FontWeight::SEMIBOLD).text_size(px(13.))
-                    .id("ordinary.native.projects.heading")
-                    .role(Role::Heading)
-                    .aria_label("Projects and chats")
-                    .mt_4().mb_1().px_2().child("Projects and chats"), "ordinary.native.projects.heading", "Projects and chats"),
-            );
         sidebar=self.sidebar_drag_scroll(sidebar,cx);
-        if self.saved.sidebar.active.is_some() || self.organizing() {
-            sidebar=sidebar.child(self.organizer_button("ordinary.organize.sidebar",busy,cx)
-                .ghost().w_full().justify_start());
+        for group in self.group_order() {
+        if group != 2 {
+            sidebar = self.render_collection(group,sidebar,selection_busy,cx);
+            continue;
         }
-        sidebar=self.render_collections(sidebar,selection_busy,cx);
+        let collapsed = self.projects_collapsed;
+        let projects = Button::new("ordinary.native.projects.heading").ghost().w_full().h(px(30.)).px_2()
+            .accessibility_label(if collapsed { "Expand Projects" } else { "Collapse Projects" })
+            .child(workspace_rail::section_label("Projects", !collapsed, cx))
+            .on_activate(false,cx.listener(|v,_,_,cx|{v.projects_collapsed = !v.projects_collapsed;cx.notify();}));
+        let create = Button::new("ordinary.sidebar.create-project").ghost().icon(ShellIcon::Plus)
+            .w(px(28.)).h(px(28.)).accessibility_label("Create project").tooltip("Create project")
+            .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
+            .on_activate(busy || self.navigation.reviewing_navigation(), cx.listener(|v,_,w,cx|{
+                if v.show_sidebar_projects(w,cx) {
+                    v.navigation.show_new_project(w,cx);
+                }
+            }));
+        sidebar=sidebar.child(div().flex().items_center().gap_1()
+            .child(div().flex_1().min_w_0().child(self.group_heading(group, div().child(projects), cx)))
+            .child(create));
+        if !collapsed {
         sidebar=self.project_page_controls(sidebar,self.chat_selection_busy(),cx);
         for project in &self.saved.sidebar.projects {
             let id = project.id.clone();
-            let label = if self.selected.as_ref().is_some_and(|s| s.project_id == id) {
+            let active_project = self.section == Section::Overview && self.overview.project == id;
+            let label = if active_project {
                 format!("{} (selected)", project.name)
             } else {
                 project.name.clone()
@@ -1067,9 +1143,11 @@ impl Render for OrdinaryStartupView {
                 .child(div().flex_1().min_w_0().child(
                 Button::new(SharedString::from(format!("ordinary.project.{id}")))
                     .ghost().w_full().px_1().h(px(32.))
-                    .selected(if self.section == Section::Overview { self.overview.project == id }
-                        else { !welcome && self.selected.as_ref().is_some_and(|s| s.project_id == id) })
-                    .accessibility_label(label).child(workspace_rail::row(ShellIcon::Folder, project.name.clone()))
+                    .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
+                    .accessibility_label(label)
+                    .child(div().w_full().min_w_0().flex().justify_start()
+                        .text_color(if active_project { cx.theme().primary } else { cx.theme().foreground })
+                        .child(div().min_w_0().truncate().child(project.name.clone())))
                     .on_activate(
                         selection_busy,
                         cx.listener(move |this, _, window, cx| {
@@ -1079,6 +1157,7 @@ impl Render for OrdinaryStartupView {
             )).child(Button::new(SharedString::from(format!("ordinary.project.new-chat.{new_id}")))
                 .ghost().icon(ShellIcon::Plus).w(px(28.)).h(px(28.)).flex_none()
                 .accessibility_label(add_label.clone()).tooltip(add_label)
+                .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                 .on_activate(selection_busy, cx.listener(move |view, _, window, cx| {
                     if view.saved.sidebar.projects.iter().any(|row| row.id == new_id) {
                         view.new_project_chat(&new_id, window, cx);
@@ -1088,6 +1167,8 @@ impl Render for OrdinaryStartupView {
                 project.id.clone(),project.id.clone(),project.name.clone(),None,project_row,cx));
             sidebar=self.render_expanded_project(sidebar,project,selection_busy,cx);
         }
+        }
+        }
         sidebar=sidebar.child(self.background_chat_controls(cx));
         } else if !self.navigation_owners().is_empty() {
             sidebar=sidebar.child(self.background_chat_controls(cx));
@@ -1095,7 +1176,7 @@ impl Render for OrdinaryStartupView {
         let sidebar = div().w(sidebar_width).flex_shrink_0().min_h_0().flex().flex_col()
             .bg(cx.theme().sidebar).text_color(cx.theme().sidebar_foreground)
             .border_r_1().border_color(cx.theme().sidebar_border)
-            .child(sidebar)
+            .child(header).child(sidebar)
             .children(rail.then(|| self.sidebar_account(busy, cx)));
         let mut tabs = div().flex().items_center().flex_wrap().gap_1()
             .flex_shrink_0().w_full().pb_2().border_b_1().border_color(cx.theme().border);
@@ -1105,12 +1186,12 @@ impl Render for OrdinaryStartupView {
         let focused = self.chat_focus_active();
         let compact = self.section == Section::Code && !welcome && !focused && !compatibility
             && self.selected.as_ref().is_some_and(|s| s.task_id.is_some())
-            && !self.chat_focus_navigation_open() && !self.navigation.recent_open();
+            && (switching_chat || (!self.chat_focus_navigation_open() && !self.navigation.recent_open()));
         let chat_header = compact && rail;
         let tools_button = |expanded: bool, cx: &mut Context<Self>| {
             let label = if expanded { "Hide options" } else { "Chat options" };
             let button = Button::new("ordinary.chat.tools.toggle").ghost()
-                        .icon(if expanded { ShellIcon::ChevronUp } else { ShellIcon::ChevronDown })
+                        .icon(if expanded { ShellIcon::X } else { ShellIcon::Ellipsis })
                         .accessibility_label(label).tooltip("Files, plans, approvals and queued prompts")
                         .selected(expanded)
                         .on_activate(false, cx.listener(|view, _, _, cx| {
@@ -1137,7 +1218,7 @@ impl Render for OrdinaryStartupView {
                 cx.listener(move |this, _, window, cx| this.open_group(Some(group), window, cx)),
             ));
         }
-        tabs=tabs.children(self.mobile_sharing_control(cx)).child(self.workflow_button(busy,cx));
+        tabs=tabs.children(self.mobile_sharing_control(cx));
         tabs = tabs.child(div().w(px(1.)).h(px(18.)).mx_1().bg(cx.theme().border));
         let destinations = [
             (Section::Work, "ordinary.tools.work", "Work library", ShellIcon::BriefcaseBusiness),
@@ -1190,32 +1271,41 @@ impl Render for OrdinaryStartupView {
         ); }
         } else {
             tabs = div().w_full().min_w_0().flex().items_center().justify_end().gap_1().flex_shrink_0();
+            if !chat_header && cfg!(all(windows, feature="standalone")) {
+                tabs = tabs.child(div().flex_1().h(px(26.)).window_control_area(WindowControlArea::Drag));
+            }
             if chat_header {
                 let title = self.selected.as_ref().and_then(|s| s.task_id.as_ref())
                     .and_then(|id| self.saved.sidebar.known_tasks().find(|r| &r.id == id))
                     .map(|r| r.title.clone()).unwrap_or_else(|| "Chat".into());
                 if let Some(active) = self.selected.clone() {
-                    tabs = tabs.child(Button::new("ordinary.chat.project-hub").ghost().icon(ShellIcon::FolderOpen)
-                        .tooltip("Project overview").accessibility_label("Project overview")
+                    let project=self.saved.sidebar.projects.iter().find(|p|p.id==active.project_id)
+                        .map(|p|p.name.clone()).unwrap_or_else(||"Project".into());
+                    let mut hub=Button::new("ordinary.chat.project-hub").ghost().rounded_full().icon(ShellIcon::FolderOpen)
+                        .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
+                        .tooltip(format!("Open {project}")).accessibility_label(format!("Open project {project}"));
+                    if workspace_width>=px(730.) {
+                        hub=hub.child(div().max_w(px(158.)).truncate().text_sm().text_color(cx.theme().muted_foreground)
+                            .child(project));
+                    }
+                    tabs = tabs.child(hub
                         .on_activate(busy, cx.listener(move |v, _, w, cx| {
                             if v.selected.as_ref() == Some(&active) {
                                 v.open_project_overview(active.project_id.clone(), w, cx);
                             }
                         })));
                 }
-                tabs = tabs.child(div().id("ordinary.chat.heading").role(Role::Heading)
+                if workspace_width>=px(730.) {tabs=tabs.child(div().text_color(cx.theme().muted_foreground).mr_1().child("/"));}
+                tabs = tabs.child(div().id("ordinary.chat.heading").role(Role::Heading).window_control_area(WindowControlArea::Drag)
                     .flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()
                     .font_weight(FontWeight::SEMIBOLD).text_size(px(17.))
                     .aria_label(format!("Selected chat: {title}")).child(title));
-                #[cfg(feature="standalone")]
-                if !self.chat_tools_expanded && !self.session_browser_open() && !self.session_browser_retained() {
-                    tabs = tabs.children(self.session_browser_entry(None, cx));
-                }
-                tabs = tabs.child(tools_button(self.chat_tools_expanded, cx));
+                if self.room_available() && !self.room_visible() && !self.chat_tools_expanded {tabs=tabs.child(self.room_button(cx));}
+                if self.chat_tools_expanded { tabs = tabs.child(tools_button(true, cx)); }
             }
             tabs = tabs.children(self.mobile_sharing_control(cx));
-            if self.section == Section::Code && !welcome && self.selected.is_some() {
-                tabs = tabs.child(self.workflow_button(busy, cx));
+            if compact && !self.room_visible() {
+                tabs = tabs.child(self.summary_button(cx));
             }
         }
         if !welcome && (focused || self.chat_tools_expanded) && self.can_toggle_chat_focus() {
@@ -1239,6 +1329,13 @@ impl Render for OrdinaryStartupView {
                 .focus_visible(|style| style.border_1().border_color(cx.theme().ring))
                 .into_any_element()
         } else { tabs.into_any_element() };
+        let tabs = if cfg!(all(windows,feature="standalone")) && !settings_page && !window.is_fullscreen() {
+            *integrated = true;
+            div().w_full().flex().items_start().flex_shrink_0()
+                .child(div().min_w_0().flex_1().child(tabs))
+                .child(div().flex_shrink_0().w(px(192.)).mr(px(-12.)).mt(px(-12.)).child(window_caption(window, cx)))
+                .into_any_element()
+        } else {tabs};
         let mut content = div()
             .flex_1()
             .min_w_0()
@@ -1248,7 +1345,8 @@ impl Render for OrdinaryStartupView {
             .gap_2()
             .p_3()
             .children((!settings_page).then_some(tabs))
-            .children((!matches!(self.status.as_str(), "Saved workspace" | "Saved messages" | "No saved messages in this chat." | "Saved workspace updated.")).then(||
+            .children((!matches!(self.status.as_str(), "Loading saved chats…" | "Loading saved messages…"
+                | "Updating the saved workspace…" | "Saved workspace" | "Saved messages" | "No saved messages in this chat." | "Saved workspace updated.")).then(||
                 div()
                     .text_color(cx.theme().muted_foreground)
                     .id("ordinary.code.status")
@@ -1271,11 +1369,12 @@ impl Render for OrdinaryStartupView {
         };
         match self.section {
             Section::Home if !compatibility => content=content.child(self.render_welcome(window,cx).into_any_element()),
-            Section::Home | Section::Projects => content = content.child(wrap_native_section(self.render_code_directory(cx).into_any_element())),
+            Section::Home => content = content.child(wrap_native_section(self.render_code_directory(cx).into_any_element())),
             Section::Overview => content = content.child(wrap_native_section(self.render_project_overview(cx).into_any_element())),
             Section::Imports if self.import_review.open() => content = content.child(self.render_import_review(cx)),
             Section::Imports => content = content.child(self.render_imports(window, cx)),
             Section::RunOptions=>content=content.child(wrap_native_section(self.render_run_options(busy,cx).into_any_element())),
+            Section::Work if self.studio.open => content=content.child(wrap_native_section(self.studio_view(window,cx).into_any_element())),
             Section::Work => content = content.child(wrap_native_section(self.work.render(window,cx, compatibility).into_any_element())),
             Section::Personal => content = content.child(self.render_personal_destinations(window,cx)),
             Section::Profile => {
@@ -1288,7 +1387,6 @@ impl Render for OrdinaryStartupView {
                         }))))
                     .child(wrap_native_section(self.render_profile_activity(busy,cx).into_any_element()));
             }
-            Section::Workflows=>content=content.child(wrap_native_section(self.render_workflows(busy,cx).into_any_element())),
             Section::PromptShelf=>content=content.child(wrap_native_section(self.render_saved_shelf(busy,cx).into_any_element())),
             Section::Goal=>content=content.child(wrap_native_section(self.render_goal(cx).into_any_element())),
             Section::Guidance=>content=content.child(wrap_native_section(self.render_guidance(cx).into_any_element())),
@@ -1304,7 +1402,7 @@ impl Render for OrdinaryStartupView {
             Section::Code if self.workspace_tools_open() => content=content.child(self.render_workspace_tools(cx)),
             Section::Code if self.context_review_open() => content=content.child(self.render_context_review(window,cx)),
             Section::Code if !compatibility && self.chat_library.is_open()
-                && !self.navigation.reviewing_navigation() && self.navigation_owners().is_empty() => {
+                && (switching_chat || !self.navigation.reviewing_navigation()) && self.navigation_owners().is_empty() => {
                 content = content.child(div().id("ordinary.chat-library.page")
                     .track_focus(&crate::accessibility::tab_target(&self.keyboard.tools, true)).flex_1().min_h_0().overflow_y_scroll()
                     .child(div().flex().justify_center().px_3().py_4()
@@ -1317,7 +1415,10 @@ impl Render for OrdinaryStartupView {
                 && !self.chat_focus_active() && self.navigation_owners().is_empty() => {
                 content = content.child(self.render_creation_page(busy, cx));
             }
+            #[cfg(all(test,feature="standalone",debug_assertions))]
+            Section::Code if self.sample_office.is_some()=>content=content.child(self.sample_room(self.sample_office.unwrap(),cx)),
             Section::Code if welcome => content = content.child(self.render_welcome(window, cx)),
+            Section::Code if self.room_visible()=>content=content.child(self.room_view(cx)),
             Section::Code => {
                 // Keep several transcript lines and the draft available on a compact window.
                 let tools_height = (f32::from(window.viewport_size().height) - 600.).clamp(72., 240.);
@@ -1336,7 +1437,7 @@ impl Render for OrdinaryStartupView {
                 let tools = if compact && !rail {
                     tools.child(tools_button(self.chat_tools_expanded, cx))
                 } else { tools };
-                let tools = if focused || (compact && !self.chat_tools_expanded) {
+                let tools = if focused || switching_chat || (compact && !self.chat_tools_expanded) {
                     // Keep turn status, stop actions, live approvals and background requests reachable.
                     #[cfg(feature="standalone")]
                     let tools = if self.session_browser_retained() {
@@ -1381,6 +1482,7 @@ impl Render for OrdinaryStartupView {
                         .child(self.saved_shelf_button(busy,cx)))
                 };
                 content=content.child(tools);
+                let reviewing=compact && !self.chat_tools_expanded && self.summary_diff_visible() && !self.chat_find_open();
                 if self.chat_find_open() {
                     content=content.child(div().id("ordinary.code.find-panel")
                         .role(Role::Group).aria_label(if self.history_tools.share_private() {"Share chat preview"} else {"Search this chat"})
@@ -1406,18 +1508,29 @@ impl Render for OrdinaryStartupView {
                             .child(selected.title.clone()),
                     );
                 }
+                let live_rows = self.sync_reply_rows(window, cx);
+                let starter_only = self.messages.len() == 2 && self.has_starter_pair();
+                let empty_chat = !live_rows && self.selected.is_some() && self.before.is_none()
+                    && self.after.is_none() && !self.at_search_hit
+                    && (starter_only || (self.messages.is_empty() && (self.status == "No saved messages in this chat."
+                        || self.opening_chat_editor())));
                 let following=self.history_viewport.state.is_following_tail();
-                let show_follow=!self.messages.is_empty() && !self.at_search_hit && self.after.is_none()
+                let show_follow=!empty_chat && (live_rows || !self.messages.is_empty()) && !self.at_search_hit && self.after.is_none()
                     && (!following || self.chat_tools_expanded);
                 let owner=self.selected.clone();
-                let follow=Button::new("ordinary.history.follow").ghost().compact()
-                    .label(if following {"Pause auto-scroll"} else {"Jump to latest"})
-                    .on_activate(false,cx.listener(move|v,_,_,cx|{
-                        if v.selected==owner && v.after.is_none() && !v.at_search_hit && !v.messages.is_empty() {
-                            v.history_viewport.set_reading_pause(following);
-                            cx.notify();
-                        }
-                    }));
+                let follow_label = if following { "Pause auto-scroll" } else { "Jump to latest" };
+                let follow = div().absolute().bottom(px(8.)).right(px(12.)).rounded_full()
+                    .bg(cx.theme().background).border_1().border_color(cx.theme().border).shadow_sm()
+                    .child(Button::new("ordinary.history.follow").ghost().size(px(32.)).rounded_full()
+                        .icon(if following { ShellIcon::Pause } else { ShellIcon::ChevronDown })
+                        .accessibility_label(follow_label).tooltip(follow_label)
+                        .on_activate(false,cx.listener(move|v,_,_,cx|{
+                            if v.selected == owner && v.after.is_none() && !v.at_search_hit
+                                && v.history_viewport.state.item_count() > 0 {
+                                v.history_viewport.set_reading_pause(following);
+                                cx.notify();
+                            }
+                        })));
                 let mut history = div()
                     .id("ordinary.history.scroll")
                     .track_focus(&crate::accessibility::tab_target(&self.keyboard.history, true))
@@ -1430,8 +1543,14 @@ impl Render for OrdinaryStartupView {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .overflow_hidden()
-                    .children(show_follow.then_some(follow));
+                    .relative()
+                    .overflow_hidden();
+                if let Some(delta) = self.history_viewport.entrance(
+                    Instant::now(), self.motion.animate_activity && !reviewing,
+                ) {
+                    history = history.top(px(3. * delta)).opacity(1. - 0.18 * delta);
+                    window.request_animation_frame();
+                }
                 if self.at_search_hit || self.after.is_some() {
                     history=history.child(Button::new("ordinary.saved.history-latest").label("Show latest messages")
                         .on_activate(busy,cx.listener(|this,_,w,cx|this.show_latest_saved_history(w,cx))));
@@ -1449,14 +1568,24 @@ impl Render for OrdinaryStartupView {
                     );
                 }
                 let weak=cx.entity().downgrade();
-                let empty_chat = self.messages.is_empty() && self.selected.is_some() && !busy
-                    && self.before.is_none() && self.after.is_none() && !self.at_search_hit
-                    && self.status == "No saved messages in this chat.";
-                if empty_chat {
-                    history = history.child(div().flex_1().flex().items_center().justify_center()
-                        .child(div().text_size(px(26.)).font_weight(FontWeight::MEDIUM)
-                            .child("What would you like to build?")));
-                } else {
+                // A preference write retains this editor and its position.
+                let ready = self.composer.preview_ready(&self.selected);
+                let keep_layout = self.composer.saving_control_for(&self.selected) || self.opening_chat_editor();
+                let start = !reviewing && empty_chat && (ready || keep_layout) && !self.chat_tools_expanded && !self.chat_find_open()
+                    && !self.local_cli.connected_muse() && (!self.local_cli.preview_blocked() || self.composer_access_current())
+                    && !self.composer.speech_recording() && !self.composer.reviewing_close()
+                    && window.viewport_size().height >= px(520.);
+                if ready && !busy && self.focus_new_chat.take().is_some_and(|owner| self.selected.as_ref() == Some(&owner))
+                    && !self.chat_find_open() && !self.chat_tools_expanded && window.is_window_active()
+                    && (window.focused(cx).is_none() || self.keyboard.sidebar.contains_focused(window,cx)
+                        || self.keyboard.history.contains_focused(window,cx))
+                {
+                    if let Some(input) = self.composer.focus_input(cx) { input.focus(window, cx); }
+                }
+                if start {
+                    history = history.child(div().flex_1().flex().items_end().justify_center().pb_4()
+                        .child(Self::welcome_title(window.is_window_active() && !switching_chat, cx)));
+                } else if !reviewing && !empty_chat {
                 history=history.child(div().flex().flex_1().min_h(px(64.))
                     .child(div().min_w_0().flex_1().h_full().child(
                     list(self.history_viewport.state.clone(),move|index,_,cx|{
@@ -1466,26 +1595,51 @@ impl Render for OrdinaryStartupView {
                     }).size_full()
                 )));
                 }
+                if show_follow { history = history.child(follow); }
                 if self.after.is_some(){
                     history=history.child(Button::new("ordinary.history.newer").label("Load newer messages").on_activate(busy,cx.listener(|this,_,w,cx|this.newer_saved_history(w,cx))));
                 }
-                let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if self.appearance.wide(){1080.}else{800.}))
-                    .flex().flex_col().child(history).children((!self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.restricted_response_preview(cx))
-                    .child(self.render_composer(busy,window,cx));
-                let timeline=if focused {None} else {self.prompt_timeline(window,cx)};
-                let inset=if timeline.is_some(){px(34.)}else{px(0.)};
-                content=content.child(div().min_h_0().flex_1().flex().relative().px(inset).justify_center()
+                let conversation=div().flex_1().min_h_0().min_w_0().w_full().max_w(px(if reviewing || self.appearance.wide(){1080.}else{800.}))
+                    .flex().flex_col().child(if reviewing { self.quick_review_panel(cx).into_any_element() } else { history.into_any_element() }).children(self.chat_dispatch(window, cx)).children((!live_rows && !self.activity_in_history()).then(||self.transcript_activity(cx)).flatten()).children(self.inline_send_feedback(cx))
+                    .child(div().relative().flex().flex_col().flex_shrink_0().w_full()
+                        .child(self.render_composer(busy,window,cx))
+                        .children(self.composer_access_card(window,cx).map(|card|
+                            div().absolute().bottom(relative(1.)).left_0().right_0()
+                                .occlude().child(card.shadow_lg()))))
+                    .children(start.then(||div().flex_1().min_h_0()
+                        .children(self.chat_starters(busy,workspace_width,window,cx))));
+                let docked_summary=compact && self.summary_visible() && workspace_width>=px(912.);
+                let room=workspace_width-if docked_summary{px(296.)}else{px(0.)};
+                let timeline=if reviewing || focused || room<px(620.) {None} else {self.prompt_timeline(window,cx)};
+                let inset=if timeline.is_some(){px(36.)}else if room>=px(640.){px(16.)}else{px(4.)};
+                let chat=div().min_h_0().min_w_0().flex_1().flex().relative().px(inset).justify_center()
                     .child(conversation)
-                    .children(timeline.map(|rail|div().absolute().left_0().top_0().bottom_0().flex().flex_col().justify_center().child(rail))));
+                    .children(timeline.map(|rail|div().absolute().left_0().top_0().bottom_0().flex().flex_col().justify_center().child(rail)));
+                let mut row = div().flex().relative().min_h_0().flex_1().child(chat);
+                if compact && self.summary_visible() {
+                    if !docked_summary {
+                        row=row.child(div().id("summary.backdrop").absolute().inset_0().occlude()
+                            .bg(rgba(0x0000003d)).on_click(cx.listener(|v,_,_,cx|{
+                                v.summary=None;cx.notify();
+                            })));
+                    }
+                    let panel=self.summary_panel(workspace_width,cx);
+                    let motion=cx.theme().motion.duration_normal;
+                    row=if motion.is_zero(){row.child(panel)}else{
+                        row.child(panel.with_animation("summary.enter",Animation::new(motion)
+                            .with_easing(|t|1.-(1.-t).powi(3)),|el,t|el.right(px(-12.*(1.-t))).opacity(t)))
+                    };
+                }
+                content = content.child(row);
             }
         }
         let content = if settings_page {
             let padding = if width < px(800.) || window.viewport_size().height < px(620.) {px(4.)} else {px(28.)};
             div().size_full().flex().items_center().justify_center().p(padding)
                 .bg(cx.theme().muted.opacity(0.44))
-                .child(div().size_full().max_w(px(1120.)).max_h(px(820.)).flex()
+                .child(interaction_motion::settings(div().size_full().max_w(px(1120.)).max_h(px(820.)).flex()
                     .rounded(px(18.)).overflow_hidden().border_1().border_color(cx.theme().border)
-                    .shadow_lg().bg(cx.theme().background).child(content))
+                    .shadow_lg().bg(cx.theme().background).child(content),cx))
         } else {content};
         let root = div()
             .size_full()

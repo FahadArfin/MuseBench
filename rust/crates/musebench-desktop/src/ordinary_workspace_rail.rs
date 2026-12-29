@@ -1,5 +1,28 @@
 use super::*;
+
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::component::Icon;
+
+pub(super) fn section_label(name: &'static str, expanded: bool, cx: &App) -> Div {
+    div().w_full().text_size(px(12.))
+        .font_weight(if expanded { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
+        .text_color(if expanded { cx.theme().foreground } else { cx.theme().muted_foreground })
+        .child(name)
+}
+
+fn workspace_disclosure(id: &'static str, expanded: bool, cx: &App) -> Button {
+    Button::new(id).ghost().w_full().h(px(30.)).px_2().rounded(px(10.))
+        .child(section_label("Workspace", expanded, cx))
+        .toggled(expanded)
+        .accessibility_label(if expanded { "Collapse workspace" } else { "Expand workspace" })
+}
+
+// Reserve the marker column in both products. Selection changes must not
+// move the title or change the available width for its ellipsis.
+pub(super) fn chat_line(active: bool, age: Option<Duration>, cx: &App) -> Div {
+    div().w_full().min_w_0().flex().items_center().gap_2()
+        .child(interaction_motion::chat_marker(active, age, cx))
+}
 
 pub(super) fn row(icon: ShellIcon, name: impl Into<SharedString>) -> Div {
     div()
@@ -24,9 +47,9 @@ fn item(id: &'static str, icon: ShellIcon, title: &'static str) -> Button {
     Button::new(id)
         .ghost()
         .w_full()
-        .h(px(33.))
+        .h(px(34.))
         .px_2()
-        .rounded(px(7.))
+        .rounded(px(11.))
         .accessibility_label(title)
         .child(row(icon, title))
 }
@@ -50,7 +73,7 @@ fn tinted_mark(size: f32, tone: MarkTone) -> impl IntoElement {
         MarkTone::Inactive => (&INACTIVE, "#a4abb6"),
         MarkTone::InactiveLight => (&INACTIVE_LIGHT, "#576270"),
     };
-    const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="#0081fb"><path d="M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"/></svg>"##;
+    const SVG: &str = include_str!("../assets/meta.svg");
     let mark = cache.get_or_init(|| Arc::new(Image::from_bytes(
         ImageFormat::Svg, SVG.replace("#0081fb", tint).into_bytes(),
     )));
@@ -79,7 +102,7 @@ impl OrdinaryStartupView {
         if !self.navigate_local_section(target,w,cx) {return;}
         if !same {
             match previous {
-                Section::Code | Section::Home | Section::Projects => self.code_return=previous,
+                Section::Code | Section::Home => self.code_return=previous,
                 Section::Personal => self.muse_return=previous,
                 Section::Finance | Section::Sites | Section::Spaces | Section::Work => {
                     if self.personal_product { self.muse_return=previous; }
@@ -107,19 +130,20 @@ impl OrdinaryStartupView {
         let personal=self.personal_product;
         let accent=cx.theme().primary;
         let cell=if compact {26.} else {31.};
-        let track = if cx.theme().is_dark() { 0x242629 } else { 0xeceff3 };
-        let selection = if cx.theme().is_dark() { 0x303e50 } else { 0xd6e7ff };
+        let track = cx.theme().foreground.opacity(0.055);
+        let selection = accent.opacity(0.16);
         let mut switch=div().relative().flex().items_center().gap(px(2.)).p(px(3.))
-            .rounded(px(10.)).bg(rgb(track)).flex_none()
+            .rounded_full().bg(track).flex_none()
             .child(div().absolute().top(px(3.)).left(px(3.+(cell+2.)*self.motion.position))
-                .w(px(cell)).h(px(26.)).rounded(px(7.)).bg(rgb(selection)));
+                .w(px(cell)).h(px(26.)).rounded_full().bg(selection)
+                .border_1().border_color(accent.opacity(0.20)));
         for (id, label, ai) in [
             ("ordinary.product.muse","Muse AI",true),
             ("ordinary.product.code","Muse Code",false),
         ] {
             let active=personal==ai;
             let color=if active { accent } else {cx.theme().muted_foreground};
-            let tab = div().flex().items_center().justify_center().w(px(cell)).h(px(26.)).rounded(px(7.));
+            let tab = div().flex().items_center().justify_center().w(px(cell)).h(px(26.)).rounded_full();
             let icon = if ai {
                 let tone = match (active, cx.theme().is_dark()) {
                     (true, true) => MarkTone::Active,
@@ -131,10 +155,24 @@ impl OrdinaryStartupView {
             } else {
                 product_icon(false, 17., color)
             };
-            switch=switch.child(Button::new(id).ghost().p_0().w(px(cell)).h(px(26.)).rounded(px(7.))
+            switch=switch.child(Button::new(id).ghost().p_0().w(px(cell)).h(px(26.)).rounded(px(13.))
                 .accessibility_label(label).tooltip(if ai {"Muse AI · Chat, ideas and goals"} else {"Muse Code · Projects and coding"})
                 .toggled(active).child(tab.child(icon))
-                .on_activate(busy,cx.listener(move|v,_,w,cx|v.switch_product(ai,w,cx))));
+                .on_activate(busy,cx.listener(move|v,_,w,cx| {
+                    #[cfg(feature="standalone")]
+                    if ai {
+                        let previous = v.section;
+                        if v.personal_switch_blocked() || shortcuts::native_composition() || v.navigation.outcome_unknown() || v.saved.inputs.worker().is_some() || !v.navigate_local_section(Section::Personal,w,cx) {return;}
+                        if !v.personal_product && matches!(previous, Section::Code | Section::Home | Section::Sites | Section::Spaces) { v.code_return = previous; }
+                        v.personal_product = true;
+                        v.account_open = false;
+                        v.chat_focus = false;
+                        v.personal_home(w,cx);
+                        cx.notify();
+                        return;
+                    }
+                    v.switch_product(ai,w,cx)
+                })));
         }
         switch
     }
@@ -143,9 +181,12 @@ impl OrdinaryStartupView {
         let personal = self.personal_product;
         let accent = cx.theme().primary;
         div().flex().items_center().gap_2().min_w_0().py_1().px_2()
-                .child(product_icon(personal,if compact {23.} else {27.},accent))
-                .child(div().whitespace_nowrap().text_size(px(if compact {17.} else {20.}))
-                    .font_weight(FontWeight::BOLD).text_color(accent)
+                .child(div().flex_none().flex().items_center().justify_center()
+                    .size(px(if compact {28.} else {32.})).rounded(px(10.))
+                    .bg(accent.opacity(0.10))
+                    .child(product_icon(personal,if compact {18.} else {21.},accent)))
+                .child(div().whitespace_nowrap().text_size(px(if compact {16.} else {18.}))
+                    .font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().foreground)
                     .child(if personal {"Muse AI"} else {"Muse Code"}))
     }
 
@@ -154,20 +195,20 @@ impl OrdinaryStartupView {
         use musebench_core::personal::PersonalDestination as Destination;
         let current = self.personal_destination();
         let blocked = busy || self.personal_switch_blocked();
-        let home = item("ordinary.muse.home",ShellIcon::MessageSquarePlus,"New chat")
-            .selected(self.section==Section::Personal && current.is_none())
-            .on_activate(blocked, cx.listener(|v, _, w, cx| {
-                v.switch_product(true, w, cx);
-                v.cycle_home_draft(false, w, cx);
-            }));
-        let mut nav = div().flex().flex_col().w_full().gap(px(2.)).child(home);
+        let mut nav = div().flex().flex_col().w_full().gap(px(2.));
+        let controls = self.meta_controls(blocked,cx);
+        let integrated = self.meta_identity().is_some();
+        nav=nav.children(controls);
+        let expanded = self.workspace_expanded;
+        let mut extra=div().flex().flex_col().gap(px(2.));
         for (id,label,icon,dest) in [
-            ("ordinary.muse.bot","Muse AI",ShellIcon::Sparkles,Destination::Bot),
             ("ordinary.muse.chat","Meta AI Chat",ShellIcon::MessagesSquare,Destination::Chat),
+            ("ordinary.muse.bot","Muse AI",ShellIcon::Sparkles,Destination::Bot),
             ("ordinary.muse.ideas","Ideas",ShellIcon::Lightbulb,Destination::Ideas),
             ("ordinary.muse.goals","Goals",ShellIcon::Target,Destination::Goals),
         ] {
-            nav=nav.child(item(id,icon,label).selected(self.section==Section::Personal && current==Some(dest))
+            if integrated && dest==Destination::Chat {continue;}
+            extra=extra.child(item(id,icon,label).selected(self.section==Section::Personal && current==Some(dest) && !self.muse_spaces_active())
                 .on_activate(blocked,cx.listener(move|v,_,w,cx|{
                     if !v.personal_switch_blocked() && v.navigate_local_section(Section::Personal,w,cx) {
                         v.account_open=false;
@@ -175,21 +216,40 @@ impl OrdinaryStartupView {
                     }
                 })));
         }
-        nav=nav.child(div().mt_4().mb_1().px_2().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD)
-            .text_color(cx.theme().muted_foreground).child("Workspace"));
+        let mut extra=Some(extra);
+        if !integrated {nav=nav.children(extra.take());}
+        nav = nav.child(div().mt_2().child(
+            workspace_disclosure("ordinary.workspace.disclosure", expanded, cx)
+                .on_activate(false, cx.listener(|v,_,_,cx| {
+                    v.workspace_expanded = !v.workspace_expanded;
+                    cx.notify();
+                }))
+        ));
+        if !expanded { return nav; }
+        nav=nav.children(extra);
+        nav=nav.child(item("ordinary.studio",ShellIcon::ImagePlus,"Creative Studio").selected(self.section==Section::Work && self.studio.open)
+            .on_activate(blocked,cx.listener(|v,_,w,cx|{if v.navigate_local_section(Section::Work,w,cx){v.studio.open=true;v.account_open=false;cx.notify();}})));
         for (section,id,icon,label) in [
             (Section::Work,"ordinary.tools.work",ShellIcon::BriefcaseBusiness,"Work library"),
             (Section::Finance,"ordinary.tools.finance",ShellIcon::ChartNoAxesCombined,"Finance"),
-            (Section::Spaces,"ordinary.tools.spaces",ShellIcon::Layers,"Spaces"),
+
             (Section::Sites,"ordinary.tools.sites",ShellIcon::Globe,"Sites"),
         ] {
-            nav=nav.child(item(id,icon,label).selected(self.section==section)
+            nav=nav.child(item(id,icon,label).selected(self.section==section && !(section==Section::Work && self.studio.open))
                 .on_activate(blocked,cx.listener(move|v,_,w,cx|{
-                    if v.navigate_local_section(section,w,cx) {v.account_open=false;}
+                    if v.navigate_local_section(section,w,cx) {v.studio.open=false;v.account_open=false;}
                 })));
         }
+        nav=nav.child(self.muse_spaces_item(blocked,cx));
         nav.child(item("ordinary.sidebar.plugins",ShellIcon::Boxes,"Plugins")
             .on_activate(blocked,cx.listener(|v,_,w,cx|{ v.select_customize_tab("plugins",w,cx); })))
+    }
+
+    #[cfg(feature="standalone")]
+    fn muse_spaces_item(&self, blocked: bool, cx: &mut Context<Self>) -> Button {
+        item("ordinary.muse.spaces", ShellIcon::Layers, "Shared spaces")
+            .selected(self.muse_spaces_active())
+            .on_activate(blocked, cx.listener(|v,_,w,cx| v.open_muse_spaces(w,cx)))
     }
 
     pub(super) fn sidebar_visibility_button(&self, cx: &mut Context<Self>) -> Button {
@@ -204,6 +264,7 @@ impl OrdinaryStartupView {
             .icon(ShellIcon::PanelLeft)
             .accessibility_label(action)
             .tooltip(format!("{action} · Ctrl+B"))
+            .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
             .on_activate(
                 self.appearance.review.is_none() || self.busy(),
                 cx.listener(move |v, _, w, cx| {
@@ -226,18 +287,22 @@ impl OrdinaryStartupView {
     ) -> Div {
         #[cfg(feature="standalone")]
         if self.personal_product { return self.muse_navigation(busy,cx); }
-        let mut nav = div().w_full().flex().flex_col().gap(px(1.)).child(
+        let actions = div().w_full().flex().items_center().gap_1().child(div().min_w_0().flex_1().child(
             item(
                 "ordinary.sidebar.create",
                 ShellIcon::MessageSquarePlus,
                 "New chat",
             )
-            .selected(welcome)
+            .selected(welcome && !self.chat_library.is_open())
+            .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
             .on_activate(
                 busy || self.navigation.outcome_unknown(),
                 cx.listener(|v, _, w, cx| {
                     if v.navigation.reviewing_navigation() && !v.navigation.creation_open() { return; }
                     if v.navigate_local_section(Section::Code, w, cx) && v.navigation.leave_creation(w,cx) {
+                        v.chat_library.dismiss();
+                        if v.chat_library.is_open() { return; }
+                        v.chat_focus = false;
                         v.welcome_open = true;
                         v.navigation.request.read(cx).focus_handle(cx).focus(w,cx);
                         v.account_open = false;
@@ -245,10 +310,11 @@ impl OrdinaryStartupView {
                     }
                 }),
             ),
-        );
-        nav = nav.child(
-            item("ordinary.sidebar.search-chats", ShellIcon::Search, "Search chats")
+        )).child(
+            Button::new("ordinary.sidebar.search-chats").ghost().icon(ShellIcon::Search)
+                .w(px(34.)).h(px(34.)).rounded(px(17.)).accessibility_label("Search chats")
                 .tooltip("Search saved chats · Ctrl+K")
+                .when(self.steady_chat(), |b| b.text_color(cx.theme().foreground))
                 .selected(self.section == Section::Code && self.chat_library.is_open())
                 .on_activate(
                     busy || self.navigation.reviewing_navigation(),
@@ -266,6 +332,14 @@ impl OrdinaryStartupView {
                     }),
                 ),
         );
+        let expanded = self.code_workspace_expanded;
+        let mut nav = div().w_full().flex().flex_col().gap(px(2.)).child(actions)
+            .child(workspace_disclosure("ordinary.code.workspace", expanded, cx)
+                .on_activate(false,cx.listener(|v,_,_,cx| {
+                    v.code_workspace_expanded = !v.code_workspace_expanded;
+                    cx.notify();
+                })));
+        if !expanded { return nav; }
         for (section, id, title, icon) in [
             (
                 Section::Home,
@@ -273,12 +347,7 @@ impl OrdinaryStartupView {
                 "Home",
                 ShellIcon::House,
             ),
-            (
-                Section::Projects,
-                "ordinary.sidebar.projects",
-                "Projects",
-                ShellIcon::FolderOpen,
-            ),
+            #[cfg(not(feature="standalone"))]
             (Section::Spaces,"ordinary.tools.spaces","Spaces",ShellIcon::Layers),
             (Section::Sites,"ordinary.tools.sites","Sites",ShellIcon::Globe),
         ] {
@@ -296,6 +365,8 @@ impl OrdinaryStartupView {
             );
             nav = nav.child(frame.button(button, id, label, busy, active));
         }
+        #[cfg(feature="standalone")]
+        { nav=nav.child(self.muse_spaces_item(busy || self.personal_switch_blocked(),cx)); }
         nav.child(
             item("ordinary.sidebar.plugins", ShellIcon::Boxes, "Plugins").on_activate(
                 busy,

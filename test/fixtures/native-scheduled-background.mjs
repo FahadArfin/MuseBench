@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createController} from '../../src/controller/index.mjs';
 import {createCodeSchedules} from '../../src/controller/code-schedules.mjs';
 import {execFileSync} from 'node:child_process';
-import {resolve} from 'node:path';
+import {isAbsolute,resolve} from 'node:path';
 
 const [action,dataDir,projectsDir,selected] = process.argv.slice(2);
 const path = join(dataDir,'musebench.sqlite');
@@ -108,7 +108,11 @@ if(action==='seed') {
     assert.equal(schedule.attempts,1); assert.equal(schedule.outcomes,1);
     assert.equal(schedule.history.length,1); assert.equal(schedule.history[0].status,'completed');
     assert.ok(Date.parse(schedule.nextAt)>Date.parse(schedule.history[0].dueAt));
-    const desktopRoot=JSON.parse(execFileSync(resolve('node_modules/electron/dist/electron.exe'),
+    // Share the pinned Electron oracle with native-saved-schedules even when
+    // npm's install scripts are disabled in the standalone test checkout.
+    const electron=process.env.MUSEBENCH_TEST_ELECTRON_NODE ?? resolve('node_modules/electron/dist/electron.exe');
+    assert.ok(isAbsolute(electron),'MUSEBENCH_TEST_ELECTRON_NODE must be an absolute path');
+    const desktopRoot=JSON.parse(execFileSync(electron,
       [resolve('test/fixtures/native-saved-schedules.mjs'),'electron-root',expected.project.root],
       {encoding:'utf8',windowsHide:true,timeout:6000,env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}}));
     assert.equal(schedule.rootIdentity,desktopRoot);

@@ -2,11 +2,14 @@ use super::*;
 use history_viewport::{Bookmark, ReadingPosition};
 use musebench_platform::ordinary_profile::SavedQueue;
 
-// Only fold the exact pair written at task creation. Never fold an approval,
+#[path = "ordinary_research_export.rs"]
+mod research_export;
+
+// Only hide the exact pair written at task creation. Never hide an approval,
 // search hit, truncated notice or an attachment based on its role alone.
 fn setup_pair(first:&Message,second:&Message)->bool {
     [first,second].iter().all(|m|m.role=="system" && m.offset==0 && !m.capture_truncated
-        && m.omitted_size.is_none() && m.matched.is_none() && m.attachments.is_empty()
+        && m.omitted_size.is_none() && m.matched.is_none() && m.screenshot.is_none() && m.source.is_none() && m.attachments.is_empty()
         && !m.unverified_attachments && m.preview_links.is_empty() && m.turn_id.is_none()
         && m.text_length==m.text.encode_utf16().count()
         && m.display_text.as_ref().is_none_or(|display|display==&m.text))
@@ -61,6 +64,10 @@ fn saved_history_rejects_same_selection_from_replaced_profile() {
 #[path = "ordinary_saved_history_navigation_test.rs"]
 mod navigation_tests;
 
+#[cfg(all(test, windows, feature = "standalone", debug_assertions))]
+#[path = "ordinary_history_benchmark_private_test.rs"]
+pub(super) mod benchmark;
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Message {
@@ -89,7 +96,8 @@ pub(super) struct Message {
     #[serde(default)]
     attachments: Vec<Attachment>,
     #[serde(skip)]
-    screenshot: Option<screenshot::Preview>,
+    // Only the open preview needs the texture, target and zoom state.
+    screenshot: Option<Box<screenshot::Preview>>,
     #[serde(default)]
     unverified_attachments: bool,
     #[serde(skip)]
@@ -149,6 +157,11 @@ enum Page {
     Resume(history_viewport::Bookmark),
     Before(String),
     After(String),
+}
+
+fn disjoint_page(incoming: &[Message], retained: &[Message]) -> bool {
+    let ids: std::collections::HashSet<&str> = incoming.iter().map(|m| m.id.as_str()).collect();
+    ids.len() == incoming.len() && !retained.iter().any(|m| ids.contains(m.id.as_str()))
 }
 
 fn load_page(
@@ -250,16 +263,33 @@ pub(super) fn retained_window(messages:&[Message], discard_newer:bool, keep:Opti
     range
 }
 impl Message {
+    pub(super) fn summary_sources(&self) -> impl Iterator<Item = (&str, bool)> {
+        self.attachments.iter().filter(|_| !self.unverified_attachments && !self.omitted())
+            .map(|a| (a.name.as_str(), false))
+            .chain(self.preview_links.iter().filter(|_| !self.omitted()).map(|l| (l.title.as_str(), true)))
+    }
+
     // Hash only bounded presentation identity, not retained text. A dynamic
     // attachment, preview or screenshot is deliberately unprovable here.
     pub(super) fn row_layout_identity(&self) -> Option<[u8; 32]> {
+        self.row_layout_identity_in(&mut Vec::new())
+    }
+
+    pub(super) fn row_layout_identity_in(&self, bytes: &mut Vec<u8>) -> Option<[u8; 32]> {
         use sha2::{Digest, Sha256};
         if self.screenshot.is_some() || !self.attachments.is_empty() || !self.preview_links.is_empty() { return None; }
-        let state = serde_json::json!([self.id, self.revision, self.role, self.offset, self.text_length,
-            self.capture_truncated, self.omitted_size, self.matched, self.helpful, self.at, self.turn_id,
-            self.auto_preview_ready, self.source, self.unverified_attachments, self.text, self.display_text]);
-        let bytes = serde_json::to_vec(&state).ok()?;
-        Some(Sha256::digest(bytes).into())
+        // A borrowed tuple serializes as the same JSON array without allocating
+        // an intermediate Value and copying every retained string into it.
+        bytes.clear();
+        // Keep JSON map ordering for the rare oversized-message placeholder.
+        let omitted = self.omitted_size.map(serde_json::to_value).transpose().ok()?;
+        serde_json::to_writer(&mut *bytes, &(
+            &self.id, &self.revision, &self.role, self.offset, self.text_length,
+            self.capture_truncated, omitted, &self.matched, self.helpful, &self.at,
+            &self.turn_id, self.auto_preview_ready, self.source, self.unverified_attachments,
+            &self.text, &self.display_text,
+        )).ok()?;
+        Some(Sha256::digest(bytes.as_slice()).into())
     }
 
     pub(super) fn reading_position(&self) -> Option<ReadingPosition> {
@@ -327,14 +357,17 @@ impl Message {
     fn size(&self) -> usize {
         let fixed=std::mem::size_of::<Self>()+self.id.capacity()+self.role.capacity()+self.revision.capacity()
             + self.turn_id.as_ref().map_or(0, String::capacity) + self.at.as_ref().map_or(0, String::capacity);
+        let preview = self.screenshot.as_deref().map_or(0, std::mem::size_of_val);
+        let body = fixed + preview + self.text.capacity() + self.display_text.as_ref().map_or(0,String::capacity)
+            + self.matched.as_ref().map_or(0, |(_, text)| text.capacity());
+        if self.preview_links.capacity() == 0 && self.attachments.capacity() == 0 { return body; }
         let links=self.preview_links.capacity()*std::mem::size_of::<PreviewLink>()
             +self.preview_links.iter().map(|r|r.title.capacity()).sum::<usize>();
         let attachments=self.attachments.capacity()*std::mem::size_of::<Attachment>()
             +self.attachments.iter().map(|a|a.kind.capacity()+a.name.capacity()
                 +[&a.snapshot,&a.hash,&a.image_revision,&a.mime,&a.original_name,&a.note].iter().filter_map(|s|s.as_ref()).map(String::capacity).sum::<usize>()
                 +a.styles.as_ref().map_or(0,|v|v.to_string().len())).sum::<usize>();
-        fixed+self.text.capacity()+self.display_text.as_ref().map_or(0,String::capacity)+links+attachments
-            + self.matched.as_ref().map_or(0, |(_, text)| text.capacity())
+        body + links + attachments
     }
 }
 impl Attachment {
@@ -458,6 +491,7 @@ impl OrdinaryStartupView {
             return;
         };
         self.auto_preview.select(&self.selected);
+        let read_epoch = self.history_viewport.begin_read();
         let resuming = matches!(page, Page::Resume(_));
         let passive = matches!(page, Page::Latest | Page::Resume(_));
         let observe_tail = passive || matches!(page, Page::JumpLatest);
@@ -507,9 +541,13 @@ impl OrdinaryStartupView {
         cx.spawn_in(w,async move|this,cx|{
             let result=job.await;
             let _=this.update(cx,|this,cx|{
-                if !Arc::ptr_eq(&expected_profile, &this.saved.profile) { return; }
+                if !Arc::ptr_eq(&expected_profile, &this.saved.profile)
+                    || !this.history_viewport.current_read(read_epoch) { return; }
                 this.loading=false;
                 if saved_history_owner_current(&selection, &this.selected, &expected_profile, &this.saved.profile) {
+                    #[cfg(all(test, feature = "standalone", debug_assertions))]
+                    let result = result.filter(|_| !observe_tail || !super::local_cli::private_window::chat_enter::fail_history_read());
+                    if observe_tail { this.settle_inline_send(result.is_some()); }
                     if handoff.as_ref().is_some_and(|(request, page, position, id)|
                         !Arc::ptr_eq(&expected_profile, &this.saved.profile)
                             || !this.handoff_history_navigation_current(request, *page, *position, id)) {
@@ -519,7 +557,7 @@ impl OrdinaryStartupView {
                         this.status="The comparison changed. Select a current reply to open it.".into();
                     } else if reviewed.as_ref().is_some_and(|hit| this.reviewed_history_hit(cx).as_ref() != Some(hit)) {
                         this.status = "The search changed. Select a current result.".into();
-                    } else if let Some(page)=result.filter(|p|!(older||newer)||p.messages.iter().all(|m|this.messages.iter().all(|old|old.id!=m.id))){
+                    } else if let Some(page)=result.filter(|p|!(older||newer)||disjoint_page(&p.messages, &this.messages)){
                         // A scroll during a background read wins over its dispatch-time
                         // bookmark. Explicit navigation has its own target.
                         let mut restore = restore;
@@ -562,6 +600,7 @@ impl OrdinaryStartupView {
                             this.auto_preview.observe(page.messages.iter().rev().find(|m|m.role=="assistant"));
                         }
                         this.apply_saved_history(page,older,newer,restore);
+                        if observe_tail { this.refresh_visible_summary(cx); }
                         this.notices.history_loaded(this.selected.as_ref());
                         this.status=if resume_lost {
                             "The previous reading position changed or is unavailable. Showing the current saved messages."
@@ -592,8 +631,10 @@ impl OrdinaryStartupView {
         let follow=(older||newer)&&self.history_viewport.state.is_following_tail();
         if older {
             self.before = page.before;
-            page.messages.append(&mut self.messages);
-            self.messages = page.messages;
+            // Keep the existing window allocation while paging upward.
+            let added = page.messages.len();
+            self.messages.append(&mut page.messages);
+            self.messages.rotate_right(added);
         } else if newer {
             self.after = page.after;
             self.messages.append(&mut page.messages);
@@ -606,7 +647,7 @@ impl OrdinaryStartupView {
         self.trim_history_window(older,requested.as_ref().map(|a|a.id.as_str()));
         let anchor=requested.filter(|b|self.messages.iter().any(|m|m.id==b.id));
         let tail=self.after.is_none()&&anchor.is_none()&&(!older&&!newer||follow);
-        self.history_viewport.apply(&self.messages,anchor,tail,self.after.is_none());
+        self.history_viewport.apply_page(&self.messages,anchor,tail,self.after.is_none(),older||newer);
         self.remeasure_activity();
         if let Some(old) = previous {
             let closed_reader = self.response_actions.reader.take().is_some();
@@ -696,37 +737,22 @@ impl OrdinaryStartupView {
         .detach();
         cx.notify();
     }
-    pub(super) fn transcript_row(&self,index:usize,cx:&mut Context<Self>)->AnyElement {
-        let Some(message)=self.messages.get(index) else {return div().into_any_element();};
-        let normal=|| div().w_full().pb_2();
-        if index<2 && self.before.is_none() && !self.at_search_hit {
-            if let [first,second,..]=self.messages.as_slice() {
-                if setup_pair(first,second) && [first,second].iter().all(|m|
-                    !self.active_message_reader(m) && self.loaded_match_banner(m).is_none()) {
-                    if index==1 {return div().h(px(1.)).into_any_element();}
-                    if let Some(owner)=self.selected.clone() {
-                        let key=(owner,first.id.clone());
-                        let open=self.setup_open.as_ref()==Some(&key);
-                        let mut row=normal().flex().flex_col().items_start().gap_1()
-                            .child(Button::new("ordinary.chat.setup").ghost().compact()
-                                .icon(if open {ShellIcon::ChevronDown}else{ShellIcon::ChevronRight})
-                                .label("Chat setup")
-                                .accessibility_label(if open {"Hide chat setup"} else {"Show chat setup"})
-                                .on_activate(false,cx.listener(move|v,_,_,cx|{
-                                    if v.selected.as_ref()!=Some(&key.0) || v.messages.first().is_none_or(|m|m.id!=key.1) {return;}
-                                    v.setup_open=(!open).then(||key.clone());
-                                    v.history_viewport.state.remeasure_items(0..v.messages.len().min(2));
-                                    cx.notify();
-                                })));
-                        if open {
-                            row=row.child(self.render_saved_message(first,self.busy(),cx))
-                                .child(self.render_saved_message(second,self.busy(),cx));
-                        }
-                        return row.into_any_element();
-                    }
-                }
-            }
+    pub(super) fn has_starter_pair(&self) -> bool {
+        if self.before.is_some() || self.at_search_hit || self.selected.is_none() {
+            return false;
         }
+        let [first, second, ..] = self.messages.as_slice() else { return false };
+        setup_pair(first, second) && [first, second].iter().all(|m|
+            !self.active_message_reader(m) && self.loaded_match_banner(m).is_none())
+    }
+
+    pub(super) fn transcript_row(&self,index:usize,cx:&mut Context<Self>)->AnyElement {
+        let Some(message)=self.messages.get(index) else {return self.reply_row(index - self.messages.len(),cx);};
+        // Keep the virtual list aligned with saved indices and reading positions.
+        if index < 2 && self.has_starter_pair() {
+            return div().h(px(1.)).into_any_element();
+        }
+        let normal=|| div().w_full().pb_2();
         let mut row=normal().flex().flex_col();
         if index+1==self.messages.len() && self.activity_in_history() {
             row=row.children(self.transcript_activity(cx));
@@ -785,6 +811,64 @@ impl OrdinaryStartupView {
             .min_w_0()
             .gap_1()
             .child(content);
+        let mut research_actions = None;
+        // Only extract from the complete, original message, never a shortened
+        // display projection. These are references, not verified citations.
+        if message.role == "assistant" && message.offset == 0 && !message.capture_truncated
+            && message.text_length == message.text.encode_utf16().count()
+            && message.display_text.as_ref().is_none_or(|display| display == &message.text)
+        {
+            let key = (self.selected.clone(), message.id.clone(), message.revision.clone());
+            let expanded = self.history_tools.research_open.as_ref() == Some(&key);
+            let mut actions = div().flex().items_center().gap_1().flex_wrap();
+            if message.text.contains("https://") || message.text.contains("http://") {
+                actions = actions.child(Button::new(SharedString::from(format!("ordinary.history.{id}.sources.toggle")))
+                    .ghost().compact().label(if expanded { "Hide sources" } else { "Sources" })
+                    .on_activate(false, cx.listener(move |this, _, _, cx| {
+                        if this.selected == key.0 {
+                            this.history_tools.research_open = (!expanded).then(|| key.clone());
+                            cx.notify();
+                        }
+                    })));
+            }
+            if expanded {
+                let links = musebench_core::research::source_links(&message.text);
+                if !links.is_empty() {
+                    let export = musebench_core::research::source_link_export(&links);
+                    let source_id = message.id.clone();
+                    let revision = message.revision.clone();
+                    let owner = self.selected.clone();
+                    let mut sources = div().flex().flex_col().gap_1().child("Source links in this message - unverified");
+                    for link in &links { sources = sources.child(div().child(link.clone())); }
+                    sources = sources.child(Button::new(SharedString::from(format!("ordinary.history.{id}.sources.copy")))
+                        .label("Copy source links")
+                        .accessibility_label("Copy unverified source links from this message")
+                        .on_activate(busy, cx.listener(move |this, _, w, cx| {
+                            if w.is_visible() && w.is_window_active() && this.selected == owner
+                                && this.selected == this.saved.sidebar.active
+                                && this.messages.iter().any(|m| m.id == source_id && m.revision == revision)
+                            {
+                                cx.write_to_clipboard(ClipboardItem::new_string(export.clone()));
+                                this.status = "Source links copied; they have not been verified.".into();
+                                cx.notify();
+                            }
+                        })));
+                    group = group.child(div().id(SharedString::from(format!("ordinary.history.{id}.sources")))
+                        .max_h(px(176.)).overflow_y_scroll().child(sources));
+                } else {
+                    group = group.child("No complete source links found.");
+                }
+            }
+            let export_id = message.id.clone();
+            let export_revision = message.revision.clone();
+            let export_text = message.text.clone();
+            actions = actions.child(Button::new(SharedString::from(format!("ordinary.history.{id}.research.save"))).ghost().compact()
+                .icon(ShellIcon::Save).accessibility_label("Save response and links").tooltip("Save response and links as Word-compatible RTF")
+                .on_activate(busy || self.history_tools.exporting, cx.listener(move |this, _, w, cx| {
+                    research_export::save(this, export_id.clone(), export_revision.clone(), export_text.clone(), w, cx);
+                })));
+            research_actions = Some(actions);
+        }
         if let Some(selected) = self.selected.as_ref().filter(|s| Some(*s) == self.saved.sidebar.active.as_ref()) {
             for link in &message.preview_links {
                 let target = selected.clone();
@@ -838,7 +922,7 @@ impl OrdinaryStartupView {
         if message.capture_truncated {
             group = group.child("The original history capture was truncated.");
         }
-        group=self.render_response_actions(message,group,reader_actions,cx);
+        group=self.render_response_actions(message,group,reader_actions,research_actions,cx);
         for (i, a) in message.attachments.iter().enumerate() {
             group = group.child(a.label());
             if let Some(button) = self.saved_screenshot_button(message, i, busy, cx) {
@@ -946,4 +1030,27 @@ fn oversized_saved_history_placeholder_is_not_content() {
     })).unwrap();
     assert!(user.recall_text().is_none());
     assert!(user.recall_candidate_units().is_none());
+}
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn starter_pair_keeps_user_text_and_actionable_messages() {
+    let message = |text: &str| -> Message {
+        serde_json::from_value(serde_json::json!({
+            "id":"fixture", "role":"system", "text":text, "revision":"one",
+            "textLength":text.encode_utf16().count(), "offset":0
+        })).unwrap()
+    };
+    let first = message("Muse chat started. Send a request to connect with your selected approval access. Planning is optional; execution access is set in your connection settings.");
+    let mut plan = message("Review the request and local project. Describe the intended change, then approve this plan before accepting work.");
+    assert!(setup_pair(&first, &plan));
+    assert!(!setup_pair(&first, &message("Approval required")));
+    plan.matched = Some((0, "plan".into()));
+    assert!(!setup_pair(&first, &plan));
+    plan.matched = None;
+    plan.role = "user".into();
+    assert!(!setup_pair(&first, &plan));
+    plan.role = "system".into();
+    plan.unverified_attachments = true;
+    assert!(!setup_pair(&first, &plan));
 }

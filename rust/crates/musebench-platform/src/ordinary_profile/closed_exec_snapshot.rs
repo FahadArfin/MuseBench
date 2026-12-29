@@ -27,20 +27,99 @@ impl EditLease {
     }
 }
 
+// Keep the names observed before Git filtering with the directory handles
+// that are rechecked by verify(). A file missing from files_json may merely
+// be ignored, or live below a directory we did not enter.
+type DirectoryListings<H> = BTreeMap<String, (H, BTreeMap<String, bool>)>;
+
+fn confirmed_absent<H>(listings: &DirectoryListings<H>, path: &str) -> bool {
+    if path.contains(['\\', ':', '\0'])
+        || path.split('/').any(|s| matches!(s, "" | "." | "..") || excluded(s))
+    {
+        return false;
+    }
+    let mut parent = "";
+    for name in path.split('/') {
+        let Some((_, entries)) = listings.get(parent) else { return false };
+        match entries.get(name) {
+            None => {
+                // A differently cased entry could be the same Windows path.
+                return !entries.keys().any(|candidate| {
+                    if candidate.is_ascii() && name.is_ascii() {
+                        candidate.eq_ignore_ascii_case(name)
+                    } else {
+                        same_path(candidate, name)
+                    }
+                });
+            }
+            Some(false) => return false,
+            Some(true) => {
+                let len = parent.len() + usize::from(!parent.is_empty()) + name.len();
+                parent = &path[..len];
+            }
+        }
+    }
+    false
+}
+
 // The ordinary source object directory is an immutable SHA-256 store. Review
 // hashes the workspace without adding content. Admission and completion pin
 // verified existing objects or publish new ones atomically, without replacement.
 pub(super) struct TurnCapture {
     workspace: OrdinaryModelWorkspace,
-    listings: Vec<(File, BTreeMap<String, bool>)>,
+    listings: DirectoryListings<File>,
+    complete_walk: bool,
+    pub(super) unverified_sibling: bool,
     held: Vec<File>,
     objects: Option<File>,
     missing_objects: BTreeMap<String, usize>,
     git: git_inventory::Inventory,
     bytes: usize,
-    inline: usize,
+    inline: InlineBudget,
     pub(super) revision: String,
     pub(super) files_json: Value,
+    pub(super) skipped_untracked: bool,
+}
+
+#[derive(Clone, Copy)]
+enum CaptureScope<'a> {
+    All,
+    Recovery,
+    Finished,
+    Draft(&'a [String]),
+    Report(&'a std::collections::BTreeSet<&'a str>),
+}
+
+impl CaptureScope<'_> {
+    fn includes(self, path: &str, directory: bool) -> bool {
+        let under = |name: &str| directory && name.strip_prefix(path).is_some_and(|s| s.starts_with('/'));
+        match self {
+            Self::All | Self::Recovery | Self::Finished => true,
+            Self::Draft(paths) => super::super::super::draft_files::allowed_path(path)
+                && (paths.is_empty() || paths.iter().any(|p| p == path || under(p))),
+            // The report reader needs complete file bytes, including files
+            // outside the smaller, user-selected draft context budget.
+            Self::Report(paths) => if directory {
+                paths.iter().any(|p| under(p))
+            } else {
+                paths.contains(path)
+            },
+        }
+    }
+
+    fn visit(
+        self, git: &git_inventory::Inventory, path: &str, directory: bool,
+        unverified_sibling: &mut bool,
+    ) -> bool {
+        let selected = self.includes(path, directory);
+        // A mark still requires a strict checkout. Flag a known blocker from
+        // the names already listed along the selected path, without opening
+        // any sibling or expanding the scope of this read-only observation.
+        if !selected && matches!(self, Self::Report(_)) && !*unverified_sibling {
+            *unverified_sibling = !matches!(git.inclusion(path, directory), Ok(Some(_)));
+        }
+        selected
+    }
 }
 
 impl TurnCapture {
@@ -206,18 +285,53 @@ impl TurnCapture {
         deadline: Instant,
         context_paths: Option<&[String]>,
     ) -> Result<Self> {
-        Self::capture_scope(roots, location, deadline, context_paths, false)
+        Self::capture_scope(roots, location, deadline, context_paths.map_or(CaptureScope::All, CaptureScope::Draft))
+    }
+
+    // Only the post-turn report can omit an unverified new file. Approval,
+    // draft context, undo and editing continue to require strict capture.
+    pub(super) fn finished(
+        roots: &OrdinarySourceRoots, location: &str, deadline: Instant, before: &Value,
+    ) -> Result<Self> {
+        let existing = before.as_object().ok_or(Unsupported)?;
+        let after = Self::capture_scope(roots, location, deadline, CaptureScope::Finished)?;
+        // Do not turn a changed ignore rule into a deletion in the run ledger.
+        for path in existing.keys() {
+            if Instant::now() >= deadline || (after.files_json.get(path).is_none()
+                && !confirmed_absent(&after.listings, path))
+            {
+                return Err(Unsupported);
+            }
+        }
+        Ok(after)
+    }
+
+    pub(super) fn matches_after(&self, row: &Value) -> bool {
+        let Some(path) = row["path"].as_str() else { return false };
+        let Some(files) = self.files_json.as_object() else { return false };
+        match files.get(path) {
+            Some(current) => row["afterHash"].is_string() && current["hash"] == row["afterHash"],
+            None => self.complete_walk && row.get("afterHash").is_some_and(Value::is_null)
+                && confirmed_absent(&self.listings, path),
+        }
     }
 
     pub(super) fn recovered_navigation(
         roots: &OrdinarySourceRoots, location: &str, deadline: Instant,
     ) -> Result<Self> {
-        Self::capture_scope(roots, location, deadline, None, true)
+        Self::capture_scope(roots, location, deadline, CaptureScope::Recovery)
+    }
+
+    pub(super) fn report_files(
+        roots: &OrdinarySourceRoots, location: &str, deadline: Instant, paths: &std::collections::BTreeSet<&str>,
+    ) -> Result<Self> {
+        if paths.is_empty() || paths.len() > 100 { return Err(Unsupported); }
+        Self::capture_scope(roots, location, deadline, CaptureScope::Report(paths))
     }
 
     fn capture_scope(
         roots: &OrdinarySourceRoots, location: &str, deadline: Instant,
-        context_paths: Option<&[String]>, tracked_only: bool,
+        scope: CaptureScope<'_>,
     ) -> Result<Self> {
         let workspace = roots.hold_project_workspace(location)?;
         let root = held_root(roots, &workspace)?;
@@ -226,17 +340,20 @@ impl TurnCapture {
         let objects = optional_leaf(data, "source-objects", false)?;
         let mut source = Self {
             workspace,
-            listings: Vec::new(),
+            listings: BTreeMap::new(),
+            complete_walk: matches!(scope, CaptureScope::All | CaptureScope::Finished),
+            unverified_sibling: false,
             held: Vec::new(),
             objects,
             missing_objects: BTreeMap::new(),
             git,
             bytes: 0,
-            inline: 0,
+            inline: InlineBudget::default(),
             revision: String::new(),
             files_json: json!({}),
+            skipped_untracked: false,
         };
-        source.walk(root, "", 0, deadline, context_paths, tracked_only)?;
+        source.walk(root, "", 0, deadline, scope)?;
         let mut paths: Vec<_> = source
             .files_json
             .as_object()
@@ -260,15 +377,15 @@ impl TurnCapture {
         source.verify(roots, deadline)?;
         Ok(source)
     }
-    fn walk(&mut self, parent: File, prefix: &str, depth: usize, deadline: Instant, context_paths: Option<&[String]>, tracked_only: bool) -> Result<()> {
-        if depth > 16 || Instant::now() >= deadline || self.listings.len() + self.held.len() >= 1024
+    fn walk(&mut self, parent: File, prefix: &str, depth: usize, deadline: Instant, scope: CaptureScope<'_>) -> Result<()> {
+        if depth > 16 || Instant::now() >= deadline || self.listings.len() + depth + self.files_json.as_object().ok_or(Unsupported)?.len() >= SOURCE_ENTRIES
         {
             return Err(Unsupported);
         }
         self.git.check_directory(&parent, prefix, deadline)?;
         let entries = names(&parent, false, deadline)?;
-        for (name, is_dir) in &entries {
-            if Instant::now() >= deadline || self.listings.len() + self.held.len() >= 1024 {
+        for (name, is_dir) in self.inline.siblings(&entries) {
+            if Instant::now() >= deadline || self.listings.len() + depth + self.files_json.as_object().ok_or(Unsupported)?.len() >= SOURCE_ENTRIES {
                 return Err(Unsupported);
             }
             let path = if prefix.is_empty() {
@@ -276,17 +393,21 @@ impl TurnCapture {
             } else {
                 format!("{prefix}/{name}")
             };
-            if let Some(selected) = context_paths {
-                if !super::super::super::draft_files::allowed_path(&path)
-                    || !selected.is_empty() && !selected.iter().any(|p| p == &path || *is_dir && p.strip_prefix(&path).is_some_and(|s| s.starts_with('/')))
-                {
-                    continue;
-                }
-            }
-            if tracked_only && !self.git.tracked_for_recovery(&path, *is_dir)? {
+            if !scope.visit(&self.git, &path, *is_dir, &mut self.unverified_sibling) { continue; }
+            if matches!(scope, CaptureScope::Recovery) && !self.git.tracked_for_recovery(&path, *is_dir)? {
                 continue;
             }
-            if !self.git.include(&path, *is_dir)? {
+            if let CaptureScope::Finished = scope {
+                match self.git.inclusion(&path, *is_dir)? {
+                    Some(true) => {}
+                    Some(false) => continue,
+                    None => {
+                        // Do not open, save, or disclose the file or its name.
+                        self.skipped_untracked = true;
+                        continue;
+                    }
+                }
+            } else if !self.git.include(&path, *is_dir)? {
                 continue;
             }
             if path.len() > 1024 {
@@ -295,10 +416,10 @@ impl TurnCapture {
             if *is_dir {
                 let child = open_relative(&parent, name, false, false)?;
                 check_directory(&child)?;
-                self.walk(child, &path, depth + 1, deadline, context_paths, tracked_only)?;
+                self.walk(child, &path, depth + 1, deadline, scope)?;
                 continue;
             }
-            let (file, bytes) = if context_paths.is_some() {
+            let (file, bytes) = if matches!(scope, CaptureScope::Draft(_)) {
                 let file = optional_leaf(&parent, name, true)?.ok_or(Stale)?;
                 if file.metadata().map_err(|_| Stale)?.len() > 96_000 { continue; }
                 let bytes = bounded_bytes(&file, 96_000)?;
@@ -317,13 +438,7 @@ impl TurnCapture {
             let mut row = json!({"hash":hash,"binary":text.is_none(),"size":bytes.len()});
             if let Some(text) = text {
                 row["object"] = json!(hash);
-                if bytes.len() <= 128 * 1024 {
-                    self.inline += bytes.len();
-                    // Original inline selection uses locale-sorted traversal.
-                    // Refuse overflow until its exact collation is available.
-                    if self.inline > 1024 * 1024 {
-                        return Err(Unsupported);
-                    }
+                if self.inline.include(bytes.len())? {
                     row["text"] = json!(text);
                 }
                 let existing = match &self.objects {
@@ -341,7 +456,9 @@ impl TurnCapture {
             self.files_json[&path] = row;
             self.held.push(file);
         }
-        self.listings.push((parent, entries));
+        if self.listings.insert(prefix.to_owned(), (parent, entries)).is_some() {
+            return Err(Stale);
+        }
         Ok(())
     }
     pub(super) fn publish_objects(
@@ -383,11 +500,93 @@ impl TurnCapture {
     pub(super) fn verify(&self, roots: &OrdinarySourceRoots, deadline: Instant) -> Result<()> {
         roots.check_project_workspace(&self.workspace)?;
         self.git.verify(roots)?;
-        for (dir, entries) in &self.listings {
+        for (dir, entries) in self.listings.values() {
             if names(dir, false, deadline)? != *entries {
                 return Err(Stale);
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod snapshot_budget_tests {
+    use super::*;
+
+    #[test]
+    fn review_deletion_requires_absence_before_git_filtering() {
+        // These are the directory listings before Git filtering. Neither
+        // local.txt nor ignored/ has any entry in the captured content.
+        let mut listings: DirectoryListings<()> = BTreeMap::from([
+            (String::new(), ((), BTreeMap::from([
+                ("src".into(), true),
+                ("ignored".into(), true),
+                ("local.txt".into(), false),
+            ]))),
+            ("src".into(), ((), BTreeMap::from([("new.txt".into(), false)]))),
+        ]);
+        assert!(confirmed_absent(&listings, "old.txt"));
+        assert!(confirmed_absent(&listings, "src/old.txt"));
+        assert!(confirmed_absent(&listings, "removed/sub/file.txt"));
+        for path in [
+            "local.txt", "LOCAL.TXT", "src/new.txt", "src/NEW.txt", "ignored/previous.txt",
+            "ignored", "src", "local.txt/child", ".env", "vendor/library.rs", "../other",
+        ] {
+            assert!(!confirmed_absent(&listings, path), "{path}");
+        }
+        // Restoring a deleted file under an ignore rule must invalidate its
+        // old review mark even though there are still no captured bytes.
+        listings.get_mut("src").unwrap().1.insert("old.txt".into(), false);
+        assert!(!confirmed_absent(&listings, "src/old.txt"));
+    }
+
+    #[test]
+    fn review_deletion_requires_a_verified_parent_or_missing_ancestor() {
+        let mut listings = DirectoryListings::<()>::new();
+        assert!(!confirmed_absent(&listings, "src/a/file.rs"));
+        listings.insert(String::new(), ((), BTreeMap::from([("src".into(), true)])));
+        assert!(!confirmed_absent(&listings, "src/a/file.rs"));
+        listings.insert("src".into(), ((), BTreeMap::from([("a".into(), true)])));
+        assert!(!confirmed_absent(&listings, "src/a/file.rs"));
+        listings.insert("src/a".into(), ((), BTreeMap::new()));
+        assert!(confirmed_absent(&listings, "src/a/file.rs"));
+        assert!(!confirmed_absent(&listings, "src/a/.git/config"));
+    }
+
+    #[test]
+    fn review_scope_checks_exact_files_and_ancestor_boundaries() {
+        let paths=std::collections::BTreeSet::from(["src/a.rs","docs/en/usage.md"]);
+        let scope=CaptureScope::Report(&paths);
+        for dir in ["src", "docs", "docs/en"] { assert!(scope.includes(dir,true)); }
+        for file in paths.iter() { assert!(scope.includes(file,false)); }
+        for other in ["sr", "src/b.rs", "docs/e", "src/a.rs/extra", "docs/en-old"] {
+            assert!(!scope.includes(other,true) && !scope.includes(other,false));
+        }
+        assert!(!scope.includes("src",false) && !scope.includes("src/a.rs",true));
+    }
+
+    #[test]
+    fn source_snapshot_overflow_keeps_small_files_in_english_order() {
+        let mut budget = InlineBudget::default();
+        let names = BTreeMap::from([("Zoo".to_owned(),false),("Éclair".to_owned(),true),("alpha".to_owned(),false)]);
+        let ordered: Vec<_> = budget.siblings(&names).into_iter().map(|(n,_)|n.as_str()).collect();
+        assert_eq!(ordered,["alpha","Éclair","Zoo"]);
+        for _ in 0..7 {assert!(budget.include(128*1024).unwrap());}
+        assert!(!budget.include(128*1024+1).unwrap());
+        assert!(budget.include(128*1024-5).unwrap());
+        assert!(!budget.include(6).unwrap());
+        assert!(budget.include(5).unwrap());
+        assert!(!budget.include(1).unwrap());
+        assert!(budget.include(0).unwrap());
+    }
+
+    #[test]
+    fn source_snapshot_ambiguous_collation_never_guesses_at_overflow() {
+        let mut budget = InlineBudget::default();
+        let names=BTreeMap::from([("é".to_owned(),true),("e\u{301}".to_owned(),false)]);
+        assert_eq!(budget.siblings(&names).len(),2);
+        assert!(budget.ambiguous_order);
+        for _ in 0..8 {assert!(budget.include(128*1024).unwrap());}
+        assert!(budget.include(1).is_err());
     }
 }

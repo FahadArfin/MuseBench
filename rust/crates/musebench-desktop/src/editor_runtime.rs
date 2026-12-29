@@ -1145,7 +1145,7 @@ mod native {
         replies: AtomicU64,
     }
     fn increment(value: &AtomicU64) {
-        let _ = value.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+        let _ = value.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
             Some(n.saturating_add(1))
         });
     }

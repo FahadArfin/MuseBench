@@ -284,19 +284,92 @@ process.stdout.write(JSON.stringify({before,updated,raw:JSON.stringify(updated),
             "2026-01-02T00:00:00.000Z",
         )
         .unwrap();
-        let check = r#"import assert from'node:assert/strict';import{readSavedSites}from'./src/sites/index.mjs';
-import{readSiteFile}from'./src/sites/files.mjs';let input='';for await(const chunk of process.stdin)input+=chunk;
-const {library,bundle,id,version,original,text}=JSON.parse(input);const record=readSavedSites(library).get(id);
-assert.equal(library.activeId,id);assert.equal(record.item.draftHash,bundle.hash);assert.equal(record.item.updatedAt,'2026-01-02T00:00:00.000Z');
-assert.equal(record.versions[0].id,version);assert.equal(record.versions[0].hash,original);assert.deepEqual(record.custom,[false,'preserved']);
-assert.equal(readSiteFile(bundle,'assets/😀.css'),text);"#;
+        let check = r#"import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import * as sites from './src/sites/index.mjs';
+import { readSiteFile } from './src/sites/files.mjs';
+
+let input = '';
+process.stdin.setEncoding('utf8');
+for await (const chunk of process.stdin) input += chunk;
+const { before, beforeBundle, library, bundle, raw, id, version, original, text } = JSON.parse(input);
+const file = 'assets/😀.css';
+let record;
+if (typeof sites.readSavedSites === 'function') {
+    record = sites.readSavedSites(library).get(id);
+} else {
+    // The public Sites service parses the manifest inside createSitesService.
+    // Run its original saveFile handler, then reopen the native postimage.
+    const dataDir = await mkdtemp(path.join(await realpath(tmpdir()), 'musebench-sites-edit-'));
+    try {
+        const manifest = path.join(dataDir, 'library.json');
+        const bundles = path.join(dataDir, 'bundles');
+        const bundlePath = hash => path.join(bundles, `${id}-${hash}.json`);
+        await mkdir(bundles);
+        await writeFile(manifest, JSON.stringify({ ...before, activeId: id }));
+        await writeFile(bundlePath(original), JSON.stringify(beforeBundle));
+        const writer = await sites.createSitesService({ dataDir });
+        let saved;
+        try {
+            assert.equal(writer.getState().error, null);
+            saved = await writer.dispatch({ type: 'saveFile', path: file, text });
+            assert.equal(saved.error, null);
+        } finally {
+            await writer.close();
+        }
+        const written = JSON.parse(await readFile(manifest, 'utf8'));
+        assert.equal(written.sites[0].item.updatedAt, saved.site.updatedAt);
+        assert.equal(new Date(saved.site.updatedAt).toISOString(), saved.site.updatedAt);
+        // The original writer uses its clock, while Rust receives a fixed time.
+        written.sites[0].item.updatedAt = '2026-01-02T00:00:00.000Z';
+        assert.deepEqual(library, written);
+        assert.equal(await readFile(bundlePath(bundle.hash), 'utf8'), raw);
+
+        await writeFile(manifest, JSON.stringify(library));
+        await writeFile(bundlePath(bundle.hash), raw);
+        const reopened = await sites.createSitesService({ dataDir });
+        try {
+            const state = reopened.getState();
+            assert.equal(state.error, null);
+            assert.equal(state.activeId, id);
+            assert.deepEqual(state.site, written.sites[0].item);
+            assert.deepEqual(state.versions, written.sites[0].versions);
+            assert.equal((await reopened.readFile(file)).text, text);
+            assert.equal(JSON.stringify(await reopened.getBundle(id, bundle.hash)), raw);
+        } finally {
+            await reopened.close();
+        }
+        record = written.sites[0];
+    } finally {
+        await rm(dataDir, { recursive: true, force: true });
+    }
+}
+assert.equal(library.activeId, id);
+assert.equal(record.item.draftHash, bundle.hash);
+assert.equal(record.item.updatedAt, '2026-01-02T00:00:00.000Z');
+assert.equal(record.versions[0].id, version);
+assert.equal(record.versions[0].hash, original);
+assert.deepEqual(record.custom, [false, 'preserved']);
+assert.equal(readSiteFile(bundle, file), text);"#;
         let mut child = Command::new("node")
             .args(["--input-type=module", "-e", check])
             .current_dir(package)
             .stdin(Stdio::piped())
             .spawn()
             .unwrap();
-        let payload = json!({"library":serde_json::from_slice::<Value>(&bytes).unwrap(),"bundle":decoded,"id":id,"version":version_id,"original":original,"text":replacement});
+        let payload = json!({
+            "before": library,
+            "beforeBundle": sample["before"],
+            "library": serde_json::from_slice::<Value>(&bytes).unwrap(),
+            "bundle": decoded,
+            "raw": String::from_utf8(result.bytes).unwrap(),
+            "id": id,
+            "version": version_id,
+            "original": original,
+            "text": replacement,
+        });
         child
             .stdin
             .take()
@@ -690,7 +763,8 @@ const expected=starterSite(name,title,'');if(JSON.stringify(expected)!==bundle)t
     publish(&edit.hash, &edit.bytes);
     fs::write(dir.join("library.json"), second).unwrap();
     let inspect = r#"import assert from'node:assert/strict';import{createSitesService}from'./src/sites/index.mjs';
-const[dataDir,id,first,second,text]=process.argv.slice(1),s=await createSitesService({dataDir});try{
+import {realpath} from 'node:fs/promises';
+const[fixture,id,first,second,text]=process.argv.slice(1),s=await createSitesService({dataDir:await realpath(fixture)});try{
 const state=s.getState();assert.equal(state.error,null);assert.equal(state.activeId,id);assert.deepEqual(state.versions.map(v=>v.id),[second,first]);
 assert.equal((await s.readFile('index.html')).text,text);assert.equal(state.versions[0].hash,state.site.draftHash);
 assert.equal(state.versions[1].label,'First');assert.equal(state.versions[0].label,'Second');

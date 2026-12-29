@@ -1,4 +1,4 @@
-//! Bounded decision state for the three fixed Personal navigation controls.
+//! Bounded decision state for the fixed Personal navigation controls.
 //!
 //! This module does not inspect a document or perform input. Its caller must
 //! obtain observations from the selected WebView, check the official document
@@ -11,6 +11,7 @@ pub(super) enum Tool {
     Search,
     Feed,
     Library,
+    Spaces,
 }
 
 impl Tool {
@@ -18,6 +19,7 @@ impl Tool {
         match id {
             "search" => Some(Self::Search),
             "feed" => Some(Self::Feed),
+            "spaces" => Some(Self::Spaces),
             "library" => Some(Self::Library),
             _ => None,
         }
@@ -28,6 +30,7 @@ impl Tool {
             Self::Search => "search",
             Self::Feed => "feed",
             Self::Library => "library",
+            Self::Spaces => "spaces",
         }
     }
 
@@ -35,6 +38,8 @@ impl Tool {
     pub(super) fn selector(self) -> &'static str {
         match self {
             Self::Search => "[data-testid=\"hatch-nav-search\"]",
+            // Prefer a dedicated Spaces destination. Older docks group spaces in Library.
+            Self::Spaces => r#":is([data-testid="hatch-nav-spaces"],[role="button"][aria-label="Spaces"],button[aria-label="Spaces"],[data-hatch-dock]:not(:has([data-testid="hatch-nav-spaces"],[role="button"][aria-label="Spaces"],button[aria-label="Spaces"])) :is([role="button"],button)[aria-label="Library"])"#,
             Self::Feed => "[role=\"button\"][aria-label=\"Feed\"]",
             Self::Library => "[role=\"button\"][aria-label=\"Library\"]",
         }
@@ -202,6 +207,7 @@ mod tests {
     #[test]
     fn fixed_tools_and_already_active_are_bounded() {
         assert_eq!(Tool::from_id("search"), Some(Tool::Search));
+        assert_eq!(Tool::from_id(Tool::Spaces.id()), Some(Tool::Spaces));
         assert_eq!(Tool::from_id("settings"), None);
         assert_eq!(
             Tool::Search.selector(),

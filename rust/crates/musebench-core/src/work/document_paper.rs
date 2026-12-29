@@ -243,7 +243,8 @@ fn document_paper_graphics_preserve_pagination_dimensions_and_source() {
     let image = first.blocks[0].image.as_ref().unwrap();
     assert_eq!(image.asset_id, "asset-1");
     assert_eq!(image.width, 380.);
-    assert_eq!(image.height, 300.);
+    // Pagination reserves 12 points of trailing space inside the printable area.
+    assert_eq!(image.height, 300. - 12.);
     assert_eq!(first.blocks[0].text, "[Image: Original]");
     let second = page(&data, 1).unwrap();
     let chart = &second.blocks[0];
@@ -254,11 +255,14 @@ fn document_paper_graphics_preserve_pagination_dimensions_and_source() {
     assert!(svg.contains("<title>Gain: 8</title>"));
     assert_eq!(chart.source.as_deref(), Some("Source: Report — https://example.com/report"));
     let mut unicode = data;
-    unicode["blocks"][1]["chart"]["labels"][0] = format!("{}😀", "x".repeat(17)).into();
+    // Exceed the native axis slot so the visible label is abbreviated, while
+    // the accessible title still carries the complete Unicode text.
+    let prefix = "x".repeat(27);
+    unicode["blocks"][1]["chart"]["labels"][0] = format!("{prefix}😀😀").into();
     let displayed = page(&unicode, 1).unwrap();
     let svg = displayed.blocks[0].chart_svg.as_deref().unwrap();
-    assert!(svg.contains(&format!("{}…", "x".repeat(17))));
-    assert!(svg.contains(&format!("<title>{}😀: -4</title>", "x".repeat(17))));
+    assert!(svg.contains(&format!("{prefix}…")));
+    assert!(svg.contains(&format!("<title>{prefix}😀😀: -4</title>")));
     assert!(displayed.blocks[0].text.contains("Source: Report"));
 }
 

@@ -6,7 +6,7 @@ mod transfer {
     include!("closed_sidebar_transfer.rs");
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug, Hash)]
 pub enum SidebarSection {
     Projects,
     Chats(String),

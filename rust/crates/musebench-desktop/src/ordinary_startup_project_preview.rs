@@ -1,6 +1,7 @@
 //! Explicit saved-project preview. Page changes retire the old renderer and
 //! its inspection evidence before reusing the same frozen snapshot.
 use super::*;
+use gpui_kit::component::button::ButtonVariants as _;
 use crate::{
     ordinary_code_view::sites_preview::SitesPreviewUi,
     retained_site_preview::{PreviewSpec, project::Run},
@@ -72,9 +73,18 @@ pub(super) struct PreviewPane {
     ui: Option<SitesPreviewUi>,
     waiting_until: Option<Instant>,
     polling: bool,
+    #[cfg(feature = "standalone")]
+    pub(super) capturing_note: bool,
+    #[cfg(feature = "standalone")]
+    pub(super) capture_issue: Option<&'static str>,
 }
 
 impl PreviewPane {
+    #[cfg(feature = "standalone")]
+    pub(super) fn generation_for_notes(&self) -> u64 {
+        self.generation
+    }
+
     pub(super) fn resume_window_close_after_stop(&mut self) {
         if self.development.running() {
             self.development.close_window_after = true;
@@ -97,6 +107,11 @@ impl PreviewPane {
             return false;
         }
         self.retiring = true;
+        #[cfg(feature = "standalone")]
+        {
+            self.capturing_note = false;
+            self.capture_issue = None;
+        }
         self.generation = NEXT.fetch_add(1, Ordering::Relaxed);
         if let Some((_, run)) = self.pending.take() { run.revoke(); }
         if let Some(run) = self.run.take() { run.revoke(); }
@@ -131,7 +146,7 @@ impl PreviewPane {
     }
 
     fn consent_controls(&self, disabled: bool, cx: &mut Context<OrdinaryStartupView>) -> Div {
-        let mut section = div().w_full().flex().flex_col().gap_2();
+        let mut section = div().w_full().flex().flex_col().gap_1().text_sm();
         let Some((_, run)) = &self.pending else {
             return section;
         };
@@ -144,8 +159,7 @@ impl PreviewPane {
         let expired = Instant::now() >= review.until;
         let heading = format!("Review local JavaScript · {count} files · {inline} inline scripts");
         section=section.child(div().id("ordinary.project.preview.script-heading").text_sm().aria_label(heading.clone()).child(heading))
-          .child("Only run code from a project you trust. This page can change its own content. It can use the verified project resources in a private browser without app controls. Approval ends when the page changes.")
-          .child("The preview uses saved files. It does not start a development server or allow network fetches.");
+          .child("Run only trusted scripts. They can update this page using verified local files. No network, dev server or app controls. Approval ends on navigation.");
         for path in &review.scripts {
             section = section.child(div().text_sm().child(path.clone()));
         }
@@ -262,16 +276,31 @@ impl OrdinaryStartupView {
     }
 
     pub(super) fn project_preview_button(&self, busy: bool, cx: &mut Context<Self>) -> Div {
+        self.preview_entry(busy, false, cx)
+    }
+
+    pub(super) fn project_preview_shortcut(&self, busy: bool, cx: &mut Context<Self>) -> Div {
+        self.preview_entry(busy, true, cx)
+    }
+
+    fn preview_entry(&self, busy: bool, shortcut: bool, cx: &mut Context<Self>) -> Div {
         let Some(owner) = self.project_preview_target().cloned() else {
             return div();
         };
+        let button = if shortcut {
+            Button::new("ordinary.project.preview.shortcut").ghost().compact().rounded_full()
+                .icon(ShellIcon::Monitor).tooltip("Preview and annotate project HTML")
+                .accessibility_label("Preview and annotate project HTML")
+        } else {
+            Button::new("ordinary.project.preview").icon(ShellIcon::Monitor).label("Preview project")
+        };
         div().child(
-            Button::new("ordinary.project.preview")
-                .label("Preview project")
+            button
                 .on_activate(
-                    busy || self.temporary_chat.open() || self.navigation.reviewing_navigation(),
+                    busy || self.project_preview.active() || self.temporary_chat.open() || self.navigation.reviewing_navigation(),
                     cx.listener(move |view, _, window, cx| {
                         if view.busy()
+                            || view.project_preview.active()
                             || view.closing
                             || view.plan.open()
                             || view.navigation.reviewing_navigation()
@@ -334,7 +363,7 @@ impl OrdinaryStartupView {
         pane.scripts.clear();
         pane.page = 0;
         pane.loading = true;
-        pane.notice = "Checking the selected project and reading its current revision…".into();
+        pane.notice = "Checking project files…".into();
         let generation = pane.generation;
         let profile = self.saved.profile.clone();
         let request_owner = owner.clone();
@@ -365,7 +394,8 @@ impl OrdinaryStartupView {
                 pane.loading = false;
                 match result {
                     Ok((snapshot, pages,scripts)) if !pages.is_empty() || !scripts.is_empty() => {
-                        let page = pages.iter().position(|name| Some(name) == requested.as_ref()).unwrap_or(0);
+                        let page = pages.iter().position(|name| Some(name) == requested.as_ref())
+                            .or_else(|| pages.iter().position(|name| name == "index.html")).unwrap_or(0);
                         pane.pages = pages;
                         pane.snapshot = Some(snapshot);
                         pane.scripts=scripts;
@@ -568,10 +598,12 @@ impl OrdinaryStartupView {
             .flex()
             .items_center()
             .flex_wrap()
-            .gap_2()
+            .gap_1()
             .child(
                 Button::new("ordinary.project.preview.stop")
-                    .label(if pane.development.closing_preview() { "Closing preview…" } else if pane.retiring { "Retry close" } else { "Close preview" })
+                    .ghost().compact().rounded_full().icon(ShellIcon::ArrowLeft)
+                    .label(if pane.development.closing_preview() { "Closing…" } else if pane.retiring { "Retry close" } else { "Chat" })
+                    .tooltip("Close preview and return to chat")
                     .on_activate(
                         writing || pane.development.closing_preview(),
                         cx.listener(|view, _, w, cx| view.stop_project_preview(w, cx)),
@@ -579,7 +611,8 @@ impl OrdinaryStartupView {
             )
             .child(
                 Button::new("ordinary.project.preview.reload")
-                    .label("Reload files")
+                    .ghost().compact().rounded_full().icon(ShellIcon::RefreshCw)
+                    .tooltip("Reload saved files").accessibility_label("Reload files")
                     .on_activate(
                         busy,
                         cx.listener(|view, _, w, cx| view.reload_project_preview(w, cx)),
@@ -591,9 +624,10 @@ impl OrdinaryStartupView {
             let generation = pane.generation;
             let retained = self.session_browser_retained();
             tools = tools.child(Button::new("ordinary.project.preview.annotate")
-                .label("Annotate page")
+                .primary().rounded_full().icon(ShellIcon::PencilLine).label("Annotate")
+                .accessibility_label("Annotate page")
                 .tooltip(if retained { "Close the hidden chat browser first" } else { "Mark a snapshot and send comments to this chat" })
-                .on_activate(busy || retained || self.annotation_page(cx).is_none(),
+                .on_activate(busy || pane.capturing_note || retained || self.annotation_page(cx).is_none(),
                     cx.listener(move |s, _, w, cx| {
                         if s.project_preview.generation == generation && s.project_preview.page == page {
                             s.annotate_project_snapshot(w, cx);
@@ -604,7 +638,8 @@ impl OrdinaryStartupView {
             tools = tools
                 .child(
                     Button::new("ordinary.project.preview.previous")
-                        .label("Previous page")
+                        .ghost().compact().rounded_full().icon(ShellIcon::ChevronLeft)
+                        .tooltip("Previous page").accessibility_label("Previous page")
                         .on_activate(
                             busy || page == 0,
                             cx.listener(move |view, _, w, cx| {
@@ -615,7 +650,8 @@ impl OrdinaryStartupView {
                 .child(format!("{} of {count}", page + 1))
                 .child(
                     Button::new("ordinary.project.preview.next")
-                        .label("Next page")
+                        .ghost().compact().rounded_full().icon(ShellIcon::ChevronRight)
+                        .tooltip("Next page").accessibility_label("Next page")
                         .on_activate(
                             busy || page + 1 >= count,
                             cx.listener(move |view, _, w, cx| {
@@ -631,6 +667,7 @@ impl OrdinaryStartupView {
                 (f32::from(window.viewport_size().height) * 0.42).max(80.)
             ))
             .overflow_y_scroll()
+            .text_sm()
             .child(tools)
             .child(self.development_controls(busy, cx));
         let selected_page = if pane.development.active() {
@@ -639,29 +676,32 @@ impl OrdinaryStartupView {
         } else {
             pane.pages.get(page)
         };
+        let mut context = div().flex().items_center().flex_wrap().gap_2()
+            .text_sm().text_color(cx.theme().muted_foreground);
         if witness.is_some() {
             let ready = if pane.development.running() {
-                "Local Vite page displayed"
+                "Local Vite"
             } else if pane.run.as_ref().is_some_and(|run| run.interactive()) {
-                "Reviewed page and script files loaded"
+                "Local scripts enabled until reload"
             } else {
-                "Saved page and resources loaded"
+                "Local files only · Scripts off"
             };
-            header = header.child(
+            context = context.child(
                 div()
                     .id("ordinary.project.preview.ready")
                     .role(Role::Status)
                     .aria_label(ready)
                     .text_sm()
+                    .text_color(cx.theme().muted_foreground)
                     .child(ready),
             );
         }
         if let (Some(snapshot), Some(path)) = (&pane.snapshot, selected_page) {
             let revision = snapshot.revision.chars().take(12).collect::<String>();
             let label = format!("{path}  ·  Revision {revision}");
-            header = header.child(div().mt_2().text_sm().overflow_hidden().child(label));
+            context = context.child(div().text_sm().overflow_hidden().child(label));
             if let Some(active) = witness.clone() {
-                header = header.child(self.project_review_controls(
+                context = context.child(self.project_review_controls(
                     snapshot.clone(),
                     path.clone(),
                     active,
@@ -669,6 +709,7 @@ impl OrdinaryStartupView {
                 ));
             }
         }
+        header = header.child(context);
         if pane.development.active() {
             if let Some(snapshot) = pane.snapshot.as_ref().filter(|_| selected_page.is_none()) {
                 header = header.child(format!(
@@ -681,11 +722,11 @@ impl OrdinaryStartupView {
             }
         } else if pane.pending.is_some() {
             header = header.child(pane.consent_controls(busy, cx));
-        } else {
+        } else if witness.is_none() {
             let scope = if pane.run.as_ref().is_some_and(|run| run.interactive()) {
-                "Reviewed JavaScript is on for this page. Reloading requires another review."
+                "Local scripts enabled until reload"
             } else {
-                "Saved local files only. JavaScript is off."
+                "Local files only · Scripts off"
             };
             header = header.child(
                 div()
@@ -693,6 +734,11 @@ impl OrdinaryStartupView {
                     .text_color(cx.theme().muted_foreground)
                     .child(scope),
             );
+        }
+        #[cfg(feature = "standalone")]
+        if let Some(issue) = pane.capture_issue {
+            header = header.child(div().id("ordinary.project.preview.capture.issue")
+                .role(Role::Status).aria_label(issue).child(issue));
         }
         if !pane.notice.is_empty() {
             header = header.child(

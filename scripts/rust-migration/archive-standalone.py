@@ -47,7 +47,12 @@ def main(folder):
     for item in (index, build, package):
         require(item["sourceCommit"] == commit and item["executableFlavor"] == "standalone-workspace", "wrong build")
     require(build["sourceInputsStable"] and build["standaloneGraph"] == package["standaloneGraph"], "build changed")
-    require(build["standaloneGraph"]["appScriptInputs"] == 0, "unexpected app script")
+    graph = build["standaloneGraph"]
+    sidebar = graph.get("metaSidebar", {})
+    require(graph["appScriptInputs"] == 1
+            and sidebar.get("path") == "rust/crates/musebench-desktop/src/ordinary_meta_rail.js"
+            and sidebar.get("sha256") == "aab3943d0d425ff6084906ed450a6422a5c9b180e6c2a7df441d5f9cad5a2c99",
+            "unexpected app script")
     src = folder / "MuseBench-rust-source.zip"
     require(sha(src.read_bytes()) == head["archiveSha256"], "source changed")
     with zipfile.ZipFile(src) as z:

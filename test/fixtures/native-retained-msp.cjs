@@ -306,7 +306,11 @@ readline.createInterface({input:process.stdin}).on('line',s=>{
   assert.ok(!cut||['fork-turn-one','fork-turn-two'].includes(cut));
   nativeFork={...session,sessionId:'verified-fork-child',forkedFrom:{sessionId:parent,commandId:x.params.commandId,cutExplicit:!!cut,cutCursor:'native-cut'}};
   forkCut=cut==='fork-turn-one'?forkHistory.slice(0,2):forkHistory;
-  if(mode==='fork-late-create')return setTimeout(()=>send(forkView(nativeFork,forkCut)),1800);
+  if(mode==='fork-late-create'){
+   const deadline=Number(require('node:fs').readFileSync('fork-deadline-ms','utf8'));
+   assert.ok(Number.isSafeInteger(deadline)&&deadline>0);
+   return setTimeout(()=>send(forkView(nativeFork,forkCut)),Math.max(0,deadline+500-Date.now()));
+  }
   return send(forkView(nativeFork,forkCut));
  }
  case 'session/leave':{

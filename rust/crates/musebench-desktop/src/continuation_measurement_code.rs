@@ -763,7 +763,7 @@ impl CodeInputClock {
     /// Test time advances the same real monotonic origin; it cannot reset it.
     #[cfg(test)]
     pub(crate) fn advance_for_test(&self, delta_ms: u64) {
-        let _ = self.1.fetch_update(
+        let _ = self.1.try_update(
             std::sync::atomic::Ordering::SeqCst,
             std::sync::atomic::Ordering::SeqCst,
             |offset| Some(offset.saturating_add(delta_ms)),
@@ -1382,7 +1382,8 @@ impl CodeSelectMeasurement {
             || !bounded_identity(&attachment.owner.view.id, 200)
             || !bounded_identity(&attachment.owner.source_id, 200)
             || distinct.len() != 5
-            || attachment.targets.iter().any(|t| !bounded_identity(&t.project_id, 200)
+            || attachment.targets.iter().any(|t| t.project_id != current.project_id
+                || !bounded_identity(&t.project_id, 200)
                 || t.task_id.as_ref().is_none_or(|id| !bounded_identity(id, 200)))
             || !attachment.targets.iter().any(|t| same_target(&Some(t.clone()), &Some(current.clone())))
         {

@@ -146,7 +146,7 @@ impl Controls<'_> {
     ) -> Button {
         let text: String = text.into();
         let stamp = self.pane.stamp.clone();
-        Button::new(SharedString::from(format!("settings.customize.plugins.{key}")))
+        Button::new(SharedString::from(format!("settings.customize.plugins.{key}"))).rounded_full()
             .label(text)
             .on_activate(self.busy || blocked, cx.listener(move |v, _, w, cx| {
                 v.plugin_control(&stamp, action, w, cx);
@@ -199,12 +199,12 @@ impl Controls<'_> {
     fn capabilities(&self, review: &PluginCapabilityReview, cx: &mut Context<OrdinaryStartupView>) -> Div {
         let mut panel = div().flex().flex_col().gap_2().min_w_0()
             .child(heading("settings.customize.plugins.capabilities", "Saved tool and hook decisions"))
-            .child("These decisions come from local settings and MuseBench grants. Inspecting a plugin with the CLI does not approve it. Enabling access requires review of the exact executable or hook command.");
+            .child("Inspection grants no access. Review each executable or hook command before enabling it.");
         if review.withheld != 0 {
             panel = panel.child(format!("{} entries withheld for privacy or compatibility.", review.withheld));
         }
         if review.rows.is_empty() {
-            return panel.child("No saved capability decisions or grants are available to inspect.");
+            return panel.child("No saved permissions.");
         }
         if review.rows.len() > PAGE {
             panel = panel.child(self.pages(false, review.rows.len(), cx));
@@ -263,21 +263,29 @@ impl OrdinaryStartupView {
         if let Some(change) = &pane.change {
             return panel.child(controls.confirm(change, cx));
         }
+        if cfg!(feature = "standalone") && pane.inventory_change.is_none()
+            && state.owner.as_ref().is_some_and(|(target, owner)| target == &self.selected && owner.plugins.is_some()) {
+            panel = panel.child(self.plugin_manage_controls(busy, cx));
+        }
         if let Some(review) = &pane.review {
             panel = panel.child(controls.inventory(review, cx));
             if pane.inventory_change.is_some() { return panel; }
         }
         let Some((target, owner)) = &state.owner else { return panel };
         if target != &self.selected { return panel; }
-        if cfg!(feature = "standalone") && owner.plugins.is_some() {
-            panel = panel.child(self.plugin_manage_controls(busy, cx));
+
+        if state.inspection.is_some() {
+            panel = panel.child(div().flex().child(
+                controls.button("close", "Close inspection", false, Control::Close, cx)));
         }
-        panel = panel
-            .child(controls.button("close", "Close plugin inspection", false, Control::Close, cx))
-            .child(heading("settings.customize.plugins.installed", "Installed plugin records"))
-            .child("Inspect a plugin with Muse CLI to compare its permissions and review eligible commands. Each change needs a separate confirmation.");
-        panel = panel.child(controls.installed(self, owner, cx));
-        if let Some(review) = &pane.review {
+        if owner.plugins.as_ref().is_some_and(|rows| rows.is_empty()) {
+            panel = panel.child(div().text_sm().text_color(cx.theme().muted_foreground)
+                .child("No plugins installed. Review a local package to get started."));
+        } else {
+            panel = panel.child(heading("settings.customize.plugins.installed", "Installed plugins"))
+                .child(controls.installed(self, owner, cx));
+        }
+        if let Some(review) = pane.review.as_ref().filter(|r| r.withheld > 0 || !r.rows.is_empty()) {
             panel = panel.child(controls.capabilities(review, cx));
         }
         panel

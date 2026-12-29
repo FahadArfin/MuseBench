@@ -10,14 +10,15 @@ pub(in crate::ordinary_startup_view) struct Rail {
     last_top:Option<(usize,bool)>,
     hovered:Option<String>,
     dismiss:Option<Task<()>>,
-    scroll:ScrollHandle,
+    scroll:UniformListScrollHandle,
     revealed:Cell<Option<(usize,usize)>>,
     pins:Vec<String>,
+    comparing:Option<(Selection,String)>,
 }
 impl Rail {
     pub(in crate::ordinary_startup_view) fn new(cx:&mut Context<OrdinaryStartupView>)->Self {
         Self{focus:cx.focus_handle(),selected:None,last_top:None,hovered:None,dismiss:None,
-            scroll:ScrollHandle::new(),revealed:Cell::new(None),pins:Vec::new()}
+            scroll:UniformListScrollHandle::new(),revealed:Cell::new(None),pins:Vec::new(),comparing:None}
     }
     pub(in crate::ordinary_startup_view) fn reset(&mut self) {
         self.selected=None;
@@ -26,7 +27,8 @@ impl Rail {
         self.last_top=None;
         self.revealed.set(None);
         self.pins.clear();
-        self.scroll=ScrollHandle::new();
+        self.comparing=None;
+        self.scroll=UniformListScrollHandle::new();
     }
 }
 fn preview_text(text:&str,limit:usize)->Option<String> {
@@ -77,6 +79,16 @@ struct Target {
 
 fn identity(row:&Message)->(String,String) {
     (row.id.clone(),row.revision.clone())
+}
+
+struct RailFrame {
+    owner: Selection,
+    rows: Vec<usize>,
+    current: usize,
+    peek: Option<usize>,
+    comparing: Option<usize>,
+    blocked: bool,
+    summary: String,
 }
 
 impl OrdinaryStartupView {
@@ -202,7 +214,7 @@ impl OrdinaryStartupView {
                 self.prompt_rail.hovered=Some(id.to_owned());
                 cx.notify();
             }
-        } else if self.prompt_rail.hovered.as_deref()==Some(id) {
+        } else if self.prompt_rail.hovered.as_deref()==Some(id) && self.prompt_rail.comparing.is_none() {
             // Let the pointer cross the small gap between the tick and the card.
             self.prompt_rail.dismiss=Some(cx.spawn(async move|this,cx|{
                 cx.background_executor().timer(Duration::from_millis(140)).await;
@@ -229,9 +241,11 @@ impl OrdinaryStartupView {
         let current=self.prompt_index(&rows);
         let key=Some((current,rows.len()));
         if self.prompt_rail.revealed.replace(key)!=key {
-            self.prompt_rail.scroll.scroll_to_item(current);
+            self.prompt_rail.scroll.scroll_to_item(current, ScrollStrategy::Nearest);
         }
-        let hovered=self.prompt_rail.hovered.as_ref().and_then(|id| rows.iter().position(|&i|self.messages[i].id==*id));
+        let comparing=self.prompt_rail.comparing.as_ref().filter(|(o,_)|o==&owner)
+            .and_then(|(_,id)| rows.iter().position(|&i|self.messages[i].id==*id));
+        let hovered=comparing.or_else(||self.prompt_rail.hovered.as_ref().and_then(|id| rows.iter().position(|&i|self.messages[i].id==*id)));
         let focus=self.prompt_rail.focus.is_focused(w);
         let blocked=self.section!=Section::Code || self.workspace_read_pending() || self.gallery.open() || self.session_browser_open();
         let prompt=&self.messages[rows[current]];
@@ -240,82 +254,144 @@ impl OrdinaryStartupView {
         let answer=reply.map(|row|format!("Latest reply: {}. Shift+Enter jumps to the reply.",excerpt(row,180)))
             .unwrap_or_else(||"No text reply loaded.".into());
         let summary=format!("Prompt {} of {} loaded: {}. Enter jumps to the prompt. {answer}",current+1,rows.len(),excerpt(prompt,100));
-        let mut rail=div().id("ordinary.prompts.rail").role(Role::Group)
+        let height = (rows.len() as f32 * 11.).min(f32::from(w.viewport_size().height)*0.64).min(540.);
+        let rail=div().id("ordinary.prompts.rail").role(Role::Group)
             .aria_label("Conversation timeline").aria_value(summary.clone())
             .track_focus(&crate::accessibility::tab_target(&self.prompt_rail.focus, true))
             .focus_visible(|s|s.border_1().border_color(cx.theme().ring))
             .on_key_down(cx.listener(move |v,e,w,cx|v.move_prompt(&target,e,w,cx)))
             .flex().flex_col().items_start().min_h_0().w(px(34.)).flex_shrink_0()
-            .max_h(px((f32::from(w.viewport_size().height)*0.64).min(540.)))
-            .overflow_y_scroll().track_scroll(&self.prompt_rail.scroll);
-        let peek=hovered.or_else(||focus.then_some(current));
-        for (n,&index) in rows.iter().enumerate() {
-            let msg=&self.messages[index];
-            let distance=n.abs_diff(peek.unwrap_or(current));
-            let active=n==current;
-            let pinned=self.prompt_rail.pins.contains(&msg.id);
-            let width=match distance {0=>26.,1=>20.,2=>15.,3=>10.,_ if active||pinned=>13.,_=>6.};
-            let color=if distance==0 {cx.theme().foreground}
-                else if active||pinned {cx.theme().primary}
-                else {cx.theme().muted_foreground.opacity(if distance<=3 {0.78}else{0.42})};
-            let reply=reply_for(&self.messages,index).map(|i|&self.messages[i]);
-            let target=Target{owner:owner.clone(),prompt:identity(msg),reply:reply.map(identity)};
-            let hover=target.clone();
-            let prompt=excerpt(msg,90);
-            let mut tick=div().id(("ordinary.prompts.marker",index))
-                .accessibility_id(format!("ordinary.prompts.marker.{index}"))
-                .role(Role::Button).aria_label(format!("Prompt {} of {} · {prompt}",n+1,rows.len()))
-                .cursor_pointer().relative().flex_none().w_full().h(px(11.)).pl(px(3.))
-                .flex().items_center().on_hover(cx.listener(move|v,inside:&bool,_,cx|{
-                    v.hover_prompt(&hover.owner,&hover.prompt.0,*inside,cx);
+            .h(px(height));
+        // Only build buttons, previews and callback captures for on-screen
+        // markers. Keyboard navigation still indexes the complete prompt list.
+        let frame = RailFrame {
+            owner, rows, current, peek: hovered.or_else(||focus.then_some(current)),
+            comparing, blocked, summary,
+        };
+        let weak = cx.weak_entity();
+        let markers = uniform_list("ordinary.prompts.markers", frame.rows.len(), move |range, w, cx| {
+            weak.update(cx, |view, cx| {
+                range.map(|n| view.prompt_marker(n, &frame, w, cx)).collect::<Vec<_>>()
+            }).unwrap_or_default()
+        }).size_full().track_scroll(&self.prompt_rail.scroll);
+        Some(rail.child(markers).into_any_element())
+    }
+
+    fn prompt_marker(&self, n:usize, frame:&RailFrame, w:&Window, cx:&mut Context<Self>)->AnyElement {
+        let owner = &frame.owner;
+        let rows = &frame.rows;
+        let index = rows[n];
+        let (current, peek, comparing, blocked) = (frame.current, frame.peek, frame.comparing, frame.blocked);
+        let Some(msg) = self.messages.get(index).filter(|m| m.role=="user" && self.selected.as_ref()==Some(owner)) else {
+            return div().h(px(11.)).into_any_element();
+        };
+        let distance=n.abs_diff(peek.unwrap_or(current));
+        let active=n==current;
+        let pinned=self.prompt_rail.pins.contains(&msg.id);
+        let width=match distance {0=>26.,1=>20.,2=>15.,3=>10.,_ if active||pinned=>13.,_=>6.};
+        let color=if distance==0 {cx.theme().foreground}
+            else if active||pinned {cx.theme().primary}
+            else {cx.theme().muted_foreground.opacity(if distance<=3 {0.78}else{0.42})};
+        let reply = (peek == Some(n) && !blocked)
+            .then(||reply_for(&self.messages,index)).flatten().map(|i|&self.messages[i]);
+        let target=Target{owner:owner.clone(),prompt:identity(msg),reply:reply.map(identity)};
+        let hover=(owner.clone(),msg.id.clone());
+        let prompt=excerpt(msg,90);
+        let mut tick=div().id(("ordinary.prompts.marker",index))
+            .accessibility_id(format!("ordinary.prompts.marker.{index}"))
+            .role(Role::Button).aria_label(format!("Prompt {} of {} · {prompt}",n+1,rows.len()))
+            .cursor_pointer().relative().flex_none().w_full().h(px(11.)).pl(px(3.))
+            .flex().items_center().on_hover(cx.listener(move|v,inside:&bool,_,cx|{
+                v.hover_prompt(&hover.0,&hover.1,*inside,cx);
+            }))
+            .child(div().rounded_full().h(px(2.)).w(px(width)).bg(color));
+        if peek==Some(n) && !blocked {
+            let jump=target.clone();
+            let response=target.clone();
+            let pin=target.clone();
+            let enter=target.clone();
+            let pin_label=if pinned {"Unpin prompt"} else {"Pin prompt in this chat"};
+            let mut card=div().id("ordinary.prompts.selection").role(Role::Group)
+                .aria_label(frame.summary.clone()).absolute().left(px(33.)).top(px(-43.))
+                .w(px((f32::from(w.viewport_size().width)-120.).clamp(195.,324.)))
+                .occlude().flex().flex_col().gap_1().p_2().rounded(px(13.)).shadow_lg()
+                .bg(cx.theme().popover).border_1().border_color(cx.theme().border)
+                .on_hover(cx.listener(move|v,inside:&bool,_,cx|{
+                    v.hover_prompt(&enter.owner,&enter.prompt.0,*inside,cx);
                 }))
-                .child(div().rounded_full().h(px(2.)).w(px(width)).bg(color));
-            if peek==Some(n) && !blocked {
-                let jump=target.clone();
-                let response=target.clone();
-                let pin=target.clone();
-                let enter=target.clone();
-                let pin_label=if pinned {"Unpin prompt"} else {"Pin prompt in this chat"};
-                let mut card=div().id("ordinary.prompts.selection").role(Role::Group)
-                    .aria_label(summary.clone()).absolute().left(px(33.)).top(px(-43.))
-                    .w(px((f32::from(w.viewport_size().width)-120.).clamp(195.,324.)))
-                    .occlude().flex().flex_col().gap_1().p_2().rounded(px(13.)).shadow_lg()
-                    .bg(cx.theme().popover).border_1().border_color(cx.theme().border)
-                    .on_hover(cx.listener(move|v,inside:&bool,_,cx|{
-                        v.hover_prompt(&enter.owner,&enter.prompt.0,*inside,cx);
-                    }))
-                    .child(div().w_full().flex().items_center().gap_1()
-                        .child(div().id("ordinary.prompt.jump").role(Role::Button).cursor_pointer()
-                            .aria_label(format!("Go to prompt · {prompt}")).flex_1().min_w_0()
-                            .truncate().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(prompt)
-                            .on_control_click(false,cx.listener(move|v,_,w,cx|{
-                                cx.stop_propagation();v.jump_prompt(&jump,false,w,cx);
-                            })))
-                        .child(Button::new("ordinary.prompt.pin").ghost().compact().icon(ShellIcon::Pin)
-                            .selected(pinned).tooltip(pin_label).accessibility_label(pin_label)
-                            .on_activate(false,cx.listener(move|v,_,_,cx|{
-                                cx.stop_propagation();
-                                if v.selected.as_ref()!=Some(&pin.owner) || !v.messages.iter().any(|m|m.role=="user" && m.id==pin.prompt.0 && m.revision==pin.prompt.1){return;}
-                                let pins=&mut v.prompt_rail.pins;
-                                if let Some(i)=pins.iter().position(|id|id==&pin.prompt.0){pins.remove(i);}
-                                else {pins.push(pin.prompt.0.clone());}
-                                cx.notify();
-                            }))));
-                if let Some(reply)=reply {
-                    let body=excerpt(reply,155);
-                    card=card.child(div().id("ordinary.prompt.reply").role(Role::Button)
-                        .aria_label(format!("Go to reply · {body}")).cursor_pointer()
-                        .w_full().min_w_0().text_size(px(13.)).line_height(px(19.))
-                        .text_color(cx.theme().muted_foreground).child(body)
+                .child(div().w_full().flex().items_center().gap_1()
+                    .child(div().id("ordinary.prompt.jump").role(Role::Button).cursor_pointer()
+                        .aria_label(format!("Go to prompt · {prompt}")).flex_1().min_w_0()
+                        .truncate().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(prompt)
                         .on_control_click(false,cx.listener(move|v,_,w,cx|{
-                            cx.stop_propagation();v.jump_prompt(&response,true,w,cx);
-                        })));
-                }
-                tick=tick.child(deferred(card));
+                            cx.stop_propagation();v.jump_prompt(&jump,false,w,cx);
+                        })))
+                    .child(Button::new("ordinary.prompt.pin").ghost().compact().icon(ShellIcon::Pin)
+                        .selected(pinned).tooltip(pin_label).accessibility_label(pin_label)
+                        .on_activate(false,cx.listener(move|v,_,_,cx|{
+                            cx.stop_propagation();
+                            if v.selected.as_ref()!=Some(&pin.owner) || !v.messages.iter().any(|m|m.role=="user" && m.id==pin.prompt.0 && m.revision==pin.prompt.1){return;}
+                            let pins=&mut v.prompt_rail.pins;
+                            if let Some(i)=pins.iter().position(|id|id==&pin.prompt.0){pins.remove(i);}
+                            else {pins.push(pin.prompt.0.clone());}
+                            cx.notify();
+                        }))));
+            if let Some(reply)=reply {
+                let body=excerpt(reply,155);
+                card=card.child(div().id("ordinary.prompt.reply").role(Role::Button)
+                    .aria_label(format!("Go to reply · {body}")).cursor_pointer()
+                    .w_full().min_w_0().text_size(px(13.)).line_height(px(19.))
+                    .text_color(cx.theme().muted_foreground).child(body)
+                    .on_control_click(false,cx.listener(move|v,_,w,cx|{
+                        cx.stop_propagation();v.jump_prompt(&response,true,w,cx);
+                    })));
             }
-            rail=rail.child(tick.on_control_click(blocked,cx.listener(move|v,_,w,cx|v.jump_prompt(&target,false,w,cx))));
+            // Compare only retained text from this conversation. The current reply is
+            // tied to the latest loaded prompt, never to an unrelated assistant row.
+            let latest=rows.last().copied().and_then(|i|reply_for(&self.messages,i));
+            if n+1<rows.len() && reply.is_some() && latest.is_some() {
+                let compare_target=target.clone();
+                let is_comparing=comparing==Some(n);
+                card=card.child(Button::new("ordinary.prompt.compare").ghost()
+                    .label(if is_comparing {"Close comparison"} else {"Compare with latest reply"})
+                    .on_activate(blocked,cx.listener(move|v,_,_,cx|{
+                        cx.stop_propagation();
+                        if v.selected.as_ref()!=Some(&compare_target.owner)
+                            || !v.messages.iter().any(|m|m.role=="user" && identity(m)==compare_target.prompt) {return;}
+                        v.prompt_rail.comparing=if is_comparing {None} else {Some((compare_target.owner.clone(),compare_target.prompt.0.clone()))};
+                        cx.notify();
+                    })));
+                if is_comparing {
+                    let earlier=reply.unwrap();
+                    let current=&self.messages[latest.unwrap()];
+                    card=card.child(div().id("ordinary.prompt.comparison").role(Role::Group)
+                        .aria_label("Reply comparison, loaded excerpts")
+                        .max_h(px(250.)).overflow_y_scroll().flex().flex_col().gap_2()
+                        .child(div().text_size(px(11.)).text_color(cx.theme().muted_foreground)
+                            .child("Loaded excerpts · open a reply to read it in context"))
+                        .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child("Earlier reply"))
+                        .child(div().text_size(px(13.)).child(excerpt(earlier,1200)))
+                        .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child("Latest reply"))
+                        .child(div().text_size(px(13.)).child(excerpt(current,1200))));
+                }
+            }
+            let branch=target.clone();
+            card=card.child(Button::new("ordinary.prompt.branch").ghost().label("Branch to new draft")
+                .on_activate(blocked || self.navigation.reviewing_navigation() || !self.navigation.request.read(cx).value().is_empty(),
+                cx.listener(move|v,_,w,cx|{
+                    cx.stop_propagation();
+                    if v.selected.as_ref()!=Some(&branch.owner)||v.busy()||v.navigation.reviewing_navigation()||!v.navigation.request.read(cx).value().is_empty(){return;}
+                    let Some(prompt)=v.messages.iter().find(|m|m.role=="user"&&identity(m)==branch.prompt).map(|m|displayed(m).to_owned()) else{return};
+                    if !v.navigate_local_section(Section::Code,w,cx){return;}
+                    v.destinations.welcome.reset_choice();
+                    v.welcome_open=true;v.chat_focus=false;
+                    v.navigation.request.update(cx,|f,cx|f.set_value(prompt,w,cx));
+                    v.navigation.request.read(cx).focus_handle(cx).focus(w,cx);
+                    cx.notify();
+                })));
+            tick=tick.child(deferred(card));
         }
-        Some(rail.into_any_element())
+        tick.on_control_click(blocked,cx.listener(move|v,_,w,cx|v.jump_prompt(&target,false,w,cx))).into_any_element()
     }
 }
 

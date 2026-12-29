@@ -102,6 +102,22 @@ fn allowed(v: &OrdinaryStartupView, w: &Window) -> bool {
 }
 
 impl OrdinaryStartupView {
+    pub(in crate::ordinary_startup_view) fn studio_image_target(&self)->Option<(String,u64)>{
+        let (id,revision,doc)=self.work.selected.as_ref()?;
+        if self.work.image_job.is_some()||self.work.has_unsaved()||!matches!(doc.kind.as_str(),"image"|"design"){return None;}
+        Some((id.clone(),*revision))
+    }
+    pub(in crate::ordinary_startup_view) fn studio_review_image(&mut self,expected:&(String,u64),text:String,w:&mut Window,cx:&mut Context<Self>){
+        if self.studio_image_target().as_ref()!=Some(expected)||!allowed(self,w)||text.trim().is_empty(){return;}
+        self.open_work_image_job(None,w,cx);
+        if let Some(panel)=self.work.image_job.as_mut(){
+            panel.prompt.update(cx,|f,cx|f.set_value(text,w,cx));
+            let actual=panel.prompt.read(cx).value();
+            panel.prompt_dirty=!actual.is_empty();
+            panel.prompt_digest=drafts::Fingerprint::prompt(actual.as_ref());
+            self.studio.open=false;cx.notify();
+        }
+    }
     pub(super) fn open_work_image_job(
         &mut self, reference: Option<Reference>, w: &mut Window, cx: &mut Context<Self>,
     ) {

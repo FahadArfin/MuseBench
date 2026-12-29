@@ -319,6 +319,11 @@ fn project_text_copy_creates_only_a_fresh_purpose_bound_text_file() {
         let held=files.retain(owner,purpose,path,true).unwrap();
         grants.issue(owner,purpose,held,30_000).unwrap().id
     };
+    let cancelled=issue(&mut grants,path.clone());
+    let mut pending=files.consume_file(&mut grants,owner,&cancelled,purpose).unwrap();
+    pending.write_all(b"partial").unwrap();
+    drop(pending);
+    assert!(!path.try_exists().unwrap());
     let id=issue(&mut grants,path.clone());
     let mut file=files.consume_file(&mut grants,owner,&id,purpose).unwrap();
     file.write_all(b"draft\n").unwrap();
@@ -327,7 +332,8 @@ fn project_text_copy_creates_only_a_fresh_purpose_bound_text_file() {
     let mut actual=Vec::new();
     file.read_to_end(&mut actual).unwrap();
     assert_eq!(actual,b"draft\n");
-    drop(file);
+    commit_terminal_output(file).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(),b"draft\n");
     assert!(files.consume_file(&mut grants,owner,&id,purpose).is_err());
     assert!(files.retain(owner,purpose,path.clone(),true).is_err());
     let conflict=dir.join("conflict.txt");
@@ -873,6 +879,33 @@ impl ProjectDirectory {
         let scope=Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../artifacts/p3-ordinary-profile-tests").canonicalize().map_err(|_|PlatformError::Denied)?;
         let target=path.canonicalize().map_err(|_|PlatformError::Denied)?;
         if !target.starts_with(&scope) || target==scope {return Err(PlatformError::Denied);}
+        Self::open_fixture_directory(path)
+    }
+
+    #[cfg(all(test, feature = "standalone-image"))]
+    pub(crate) fn for_import_fixture(path: &Path) -> Result<Self, PlatformError> {
+        let Some(base) = std::env::var_os("MUSEBENCH_PROJECT_IMPORT_FIXTURE_BASE") else {
+            return Self::for_checkpoint_fixture(path);
+        };
+        let base = PathBuf::from(base);
+        let name = path.file_name().and_then(|s| s.to_str()).ok_or(PlatformError::Denied)?;
+        let nonce = name.strip_prefix("import-source-")
+            .or_else(|| name.strip_prefix("text-edit-source-"))
+            .ok_or(PlatformError::Denied)?;
+        if !base.is_absolute() || path.parent() != Some(base.as_path())
+            || nonce.len() != 32 || !nonce.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Err(PlatformError::Denied);
+        }
+        let scope = base.canonicalize().map_err(|_| PlatformError::Denied)?;
+        if path.canonicalize().map_err(|_| PlatformError::Denied)? != scope.join(name) {
+            return Err(PlatformError::Denied);
+        }
+        Self::open_fixture_directory(path)
+    }
+
+    #[cfg(test)]
+    fn open_fixture_directory(path: &Path) -> Result<Self, PlatformError> {
         let file=open_directory(path)?;let identity=validate_file(&file,FilePurpose::ProjectOpen)?;
         let directory=Self{path:path.to_path_buf(),file,parents:pin_parents(path)?,identity};directory.revalidate()?;Ok(directory)
     }

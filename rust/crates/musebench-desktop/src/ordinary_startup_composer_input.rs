@@ -58,13 +58,14 @@ impl InputKeys {
         let focus = input.read(cx).focus_handle(cx);
         let window_id = window.window_handle().window_id();
         let observed = state.clone();
-        let watch = cx.observe_in(input, window, move |_, field, w, cx| {
+        let watch = cx.observe_in(input, window, move |v, field, w, cx| {
             let marked = field.update(cx, |i, cx| i.marked_text_range(w, cx).is_some());
             let input = field.read(cx);
             let focused = input.focus_handle(cx).is_focused(w);
             let caret = input.selected_range();
             let multiple = input.has_multiple_selections();
             let at_end = !multiple && caret.is_empty() && caret.end == input.text().len();
+            if marked || !at_end {v.dismiss_prompt_hint(&field);}
             let previous = observed.marked.replace(marked);
             let selection = (caret.start, caret.end, multiple);
             let changed_selection = observed.selection.replace(selection) != selection;
@@ -115,7 +116,7 @@ impl InputKeys {
                 || field.read(cx).presentation().is_readonly() && key.key != "escape" {
                 false
             } else {
-                target.update(cx, |v, cx| shortcut(v, &field, key, w, cx)).unwrap_or(false)
+                target.update(cx, |v, cx| v.prompt_hint_key(&field,key,w,cx)||shortcut(v, &field, key, w, cx)).unwrap_or(false)
             };
             if handled {
                 if enter { keys.enter.set(return_down()); }

@@ -1,5 +1,4 @@
 use super::*;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
 
 #[derive(Deserialize)]
 pub(super) struct Folder {
@@ -48,11 +47,8 @@ impl Page {
 pub(super) struct Directory {
     pub(super) welcome: welcome::Choice,
     page: Option<Page>,
-    query: Entity<InputState>,
-    _watch: Subscription,
     generation: u64,
     pending: bool,
-    search: Option<Task<()>>,
     notice: String,
 }
 impl Directory {
@@ -60,27 +56,9 @@ impl Directory {
         self.page.as_ref()?.recent.iter().position(|row| row.project==project)
     }
 
-    pub(super) fn new(w: &mut Window, cx: &mut Context<OrdinaryStartupView>) -> Self {
-        let query = cx.new(|cx| InputState::new(w, cx)
-            .placeholder("Find a project").validate(|s, _| s.encode_utf16().count() <= 200));
-        let watch = cx.subscribe_in(&query, w, |v, _, event, _, cx| {
-            if !matches!(event, InputEvent::Change) || v.section != Section::Projects { return; }
-            v.destinations.generation = v.destinations.generation.wrapping_add(1);
-            let serial = v.destinations.generation;
-            v.destinations.page = None;
-            v.destinations.pending = true;
-            v.destinations.search = Some(cx.spawn(async move |view, cx| {
-                cx.background_executor().timer(Duration::from_millis(180)).await;
-                let _ = view.update(cx, |v, cx| {
-                    if v.section == Section::Projects && serial == v.destinations.generation {
-                        v.read_code_directory(0, None, cx);
-                    }
-                });
-            }));
-            cx.notify();
-        });
-        Self { welcome: Default::default(), query, _watch: watch, generation: 0, pending: false, page: None,
-            search: None, notice: String::new() }
+    pub(super) fn new() -> Self {
+        Self { welcome: Default::default(), generation: 0, pending: false, page: None,
+            notice: String::new() }
     }
 }
 impl OrdinaryStartupView {
@@ -88,7 +66,7 @@ impl OrdinaryStartupView {
         let section = self.section;
         let label = match section {
             Section::Home => "Back to Code",
-            Section::Projects | Section::Overview | Section::Imports => "Code home",
+            Section::Overview | Section::Imports => "Code home",
             _ => "Home",
         };
         Button::new("ordinary.home.toggle").ghost().icon(ShellIcon::House)
@@ -100,19 +78,16 @@ impl OrdinaryStartupView {
     }
     pub(super) fn read_code_directory(&mut self, start: usize, expected: Option<String>, cx: &mut Context<Self>) {
         let target = self.section;
-        if !matches!(target, Section::Projects | Section::Home) { return; }
+        if !matches!(target, Section::Home) { return; }
         let directory = &mut self.destinations;
         directory.generation = directory.generation.wrapping_add(1);
         let serial = directory.generation;
         directory.pending = true;
         directory.notice.clear();
         directory.page = None;
-        let query = if target == Section::Projects {
-            directory.query.read(cx).value().to_string()
-        } else { String::new() };
         let profile = self.saved.profile.clone();
         let job = cx.background_executor().spawn(async move {
-            Page::read(profile, &query, start, expected.as_deref())
+            Page::read(profile, "", start, expected.as_deref())
         });
         cx.spawn(async move |view, cx| {
             let page = job.await;
@@ -134,15 +109,10 @@ impl OrdinaryStartupView {
             component::{button::ButtonVariants, Icon},
         };
 
-        let home = self.section == Section::Home;
         let busy = self.busy();
         let source = &self.destinations;
-        let heading = if home { "Welcome to Muse Code" } else { "Projects" };
-        let subtitle = if home {
-            "Pick up where you left off, or start something new."
-        } else {
-            "Your folders, chats, and work in one place."
-        };
+        let heading = "Welcome to Muse Code";
+        let subtitle = "Pick up where you left off, or start something new.";
 
         let new_chat = Button::new("ordinary.home.new-chat")
             .icon(Icon::new(IconName::MessageSquarePlus)).label("New chat")
@@ -158,18 +128,18 @@ impl OrdinaryStartupView {
                     v.navigation.show_new_project(w, cx);
                 }
             }));
-        let (primary, secondary) = if home && self.selected.is_some() {
+        let (primary, secondary) = if self.selected.is_some() {
             (new_chat.primary(), create.ghost())
         } else {
             (create.primary(), new_chat.ghost())
         };
         let mut actions = div().w_full().flex().flex_wrap().items_center().gap_2()
             .child(primary).child(secondary);
-        if home && source.page.is_none() {
+        if source.page.is_none() {
             actions = actions.child(Button::new("ordinary.home.projects").ghost()
                 .icon(Icon::new(IconName::FolderOpen)).label("All projects")
                 .on_activate(busy, cx.listener(|v, _, w, cx| {
-                    v.navigate_local_section(Section::Projects, w, cx);
+                    v.show_sidebar_projects(w, cx);
                 })));
         }
         actions = actions
@@ -193,7 +163,7 @@ impl OrdinaryStartupView {
             .child(div().flex().items_center().gap_3()
                 .child(div().size(px(42.)).flex_none().rounded_xl().bg(cx.theme().background)
                     .border_1().border_color(cx.theme().border).flex().items_center().justify_center()
-                    .child(Icon::new(if home { IconName::House } else { IconName::FolderOpen })
+                    .child(Icon::new(IconName::House)
                         .size(px(22.)).text_color(cx.theme().primary)))
                 .child(div().flex_1().min_w_0().flex().flex_col().gap_1()
                     .child(div().id("ordinary.home.heading").role(Role::Heading)
@@ -204,13 +174,6 @@ impl OrdinaryStartupView {
             .flex().flex_col().gap_6()
             .child(header);
 
-        if !home {
-            body = body.child(div().w_full().max_w(px(420.)).flex().flex_col().gap_2()
-                .child(div().text_sm().font_weight(FontWeight::MEDIUM)
-                    .text_color(cx.theme().foreground).child("Search projects"))
-                .child(Input::new(&source.query).aria_label("Find a project")));
-        }
-
         let Some(page) = source.page.as_ref() else {
             let msg = if source.pending { "Loading projects…" } else if source.notice.is_empty() {
                 "Projects are unavailable. Refresh to try again."
@@ -218,13 +181,13 @@ impl OrdinaryStartupView {
             body = body.child(div().id("ordinary.home.loading").role(Role::Status)
                 .aria_label(msg.clone()).text_sm().text_color(cx.theme().muted_foreground)
                 .py_4().child(msg));
-            return div().id(if home { "ordinary.home" } else { "ordinary.all-projects" })
+            return div().id("ordinary.home")
                 .role(Role::Group).aria_label(heading).min_h_0().flex_1().overflow_y_scroll()
                 .child(div().w_full().flex().justify_center().px_4().py_8().child(body));
         };
 
-        if home {
-            let mut recents = div().flex().flex_col().gap_3()
+        {
+            let recents = div().flex().flex_col().gap_3()
                 .child(div().id("ordinary.home.recent").role(Role::Heading)
                     .text_base().font_weight(FontWeight::SEMIBOLD)
                     .text_color(cx.theme().foreground).child("Recent chats"));
@@ -269,34 +232,31 @@ impl OrdinaryStartupView {
         let mut section_heading = div().flex().flex_wrap().items_center().justify_between().gap_2()
             .child(div().id("ordinary.home.folders").role(Role::Heading)
                 .text_base().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().foreground).child(label));
-        if home {
+        {
             section_heading = section_heading.child(Button::new("ordinary.home.projects")
                 .link().label("All projects").icon(Icon::new(IconName::ArrowUpRight))
                 .on_activate(busy, cx.listener(|v, _, w, cx| {
-                    v.navigate_local_section(Section::Projects, w, cx);
+                    v.show_sidebar_projects(w, cx);
                 })));
         }
         body = body.child(section_heading);
         if page.total == 0 {
-            let searching = !home && !source.query.read(cx).value().trim().is_empty();
             let empty = div().w_full().rounded_xl().border_1().border_color(cx.theme().border)
                 .flex().flex_col().items_center().gap_3().py_8().px_4()
                 .child(div().size(px(54.)).rounded_xl().bg(cx.theme().muted)
                     .flex().items_center().justify_center()
                     .child(Icon::new(IconName::FolderOpen).size(px(26.))
                         .text_color(cx.theme().muted_foreground)))
-                .child(div().text_base().child(if searching { "No matching projects" } else { "Start with a project" }))
+                .child(div().text_base().child("Start with a project"))
                 .child(div().text_sm().text_color(cx.theme().muted_foreground)
-                    .child(if searching { "Try a different project name." } else {
-                        "Create a project to give your work a home in Muse Code."
-                    }));
-            return div().id(if home { "ordinary.home" } else { "ordinary.all-projects" })
+                    .child("Create a project to give your work a home in Muse Code."));
+            return div().id("ordinary.home")
                 .role(Role::Group).aria_label(heading).min_h_0().flex_1().overflow_y_scroll()
                 .child(div().w_full().flex().justify_center().px_4().py_8().child(body.child(empty)));
         }
 
         let mut grid = div().w_full().flex().flex_wrap().gap_3();
-        for project in page.projects.iter().take(if home { 6 } else { Page::SIZE }) {
+        for project in page.projects.iter().take(6) {
             let id = project.id.clone();
             let name = project.name.strip_suffix(" · tutorial").unwrap_or(&project.name).to_owned();
             let count = project.count;
@@ -323,22 +283,7 @@ impl OrdinaryStartupView {
                 })));
         }
         body = body.child(grid);
-        if !home && (page.start > 0 || page.projects.len() < page.total) {
-            let end = page.start + page.projects.len();
-            let mut pager = div().flex().flex_wrap().items_center().gap_2()
-                .child(div().text_xs().text_color(cx.theme().muted_foreground)
-                    .child(format!("{}–{end} of {}", page.start + 1, page.total)));
-            for (id, label, at, disabled) in [
-                ("ordinary.home.earlier", "Previous projects", page.start.saturating_sub(Page::SIZE), page.start == 0),
-                ("ordinary.home.later", "Next projects", end, end == page.total),
-            ] {
-                let revision = page.revision.clone();
-                pager = pager.child(Button::new(id).outline().label(label).on_activate(busy || disabled,
-                    cx.listener(move |v, _, _, cx| v.read_code_directory(at, Some(revision.clone()), cx))));
-            }
-            body = body.child(pager);
-        }
-        div().id(if home { "ordinary.home" } else { "ordinary.all-projects" })
+        div().id("ordinary.home")
             .role(Role::Group).aria_label(heading).min_h_0().flex_1().overflow_y_scroll()
             .child(div().w_full().flex().justify_center().px_4().py_8().child(body))
     }

@@ -671,14 +671,13 @@ mod tests {
     struct Fixture(PathBuf);
     impl Fixture {
         fn new() -> Self {
+            // Concurrent tests can observe the same Windows clock tick.
             let root = std::env::temp_dir().join(format!(
-                "musebench-service-{}-{}",
+                "musebench-service-{}-{:016x}",
                 std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
+                getrandom::u64().unwrap()
             ));
+            fs::create_dir(&root).unwrap();
             fs::create_dir_all(root.join("profiles/run")).unwrap();
             fs::create_dir(root.join("project")).unwrap();
             fs::write(root.join("project/note.txt"), "Owned service fixture").unwrap();

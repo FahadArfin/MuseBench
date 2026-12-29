@@ -12,6 +12,23 @@ pub enum NativeAccountState {
     Unauthenticated, NotLoggedIn, None, Unknown,
 }
 impl NativeAccountState {
+    // 1.5.5-R11585.1 embedded experimental MSP AccountState/AccountStateKind.
+    // The credential projection is the sole proof. Ignore labels and avatars.
+    fn projected(version: &str, account: &Value) -> Result<Self, ProcessError> {
+        if version != musebench_core::msp_handshake::SAVED_CHAT_VERSION {
+            return Ok(Self::read(&account["state"]));
+        }
+        let required = account["credentialRequired"].as_bool().ok_or(ProcessError::Rejected)?;
+        let state = account["state"].as_str().ok_or(ProcessError::Rejected)?;
+        Ok(match (state, required) {
+            ("accountLogin", true) => Self::AccountLogin,
+            ("apiKey", _) => Self::ApiKey,
+            ("envKey", _) => Self::EnvironmentApiKey,
+            ("loggedOut", true) => Self::NotLoggedIn,
+            _ => Self::Unknown,
+        })
+    }
+
     fn read(value: &Value) -> Self {
         match value.as_str() {
             Some("accountLogin") => Self::AccountLogin,
@@ -101,7 +118,7 @@ fn exchange(io: &mut CatalogIo<'_>, refresh: bool) -> Result<(Handshake, NativeA
     }
     send(io, outbound(3)?)?;
     let account = reply(io, 2)?.map_err(|_| ProcessError::Rejected)?;
-    let state = NativeAccountState::read(&account["state"]);
+    let state = NativeAccountState::projected(host_version, &account)?;
     let mut usage = NativeAllowance::default();
     let mut usage_unavailable = false;
     if refresh && state == NativeAccountState::AccountLogin {
@@ -117,6 +134,14 @@ fn exchange(io: &mut CatalogIo<'_>, refresh: bool) -> Result<(Handshake, NativeA
                         Err(()) => usage_unavailable = true,
                     }
                 }
+                // On the 1.5.5 wire usage.tier is an internal ID. Only the
+                // explicit refresh response carries a customer-facing name.
+                if host_version == musebench_core::msp_handshake::SAVED_CHAT_VERSION {
+                    usage.tier = value["tierName"].as_str()
+                        .filter(|v| !v.trim().is_empty() && v.encode_utf16().count() <= 80
+                            && !v.chars().any(char::is_control))
+                        .map(str::to_owned);
+                }
             }
         }
     }
@@ -128,7 +153,7 @@ pub(in crate::process) fn read_account(
     image: &VerifiedMuseExecutable, selection: &str, profile: &CliEnvironment,
     refresh: bool, deadline: Instant, current: impl Fn() -> bool,
 ) -> Result<NativeAccountReceipt, ProcessError> {
-    let app = image.checked_application_path(selection).map_err(|_| ProcessError::Rejected)?;
+    let app = image.checked_settings_account_path(selection).map_err(|_| ProcessError::Rejected)?;
     let valid = || image.is_current_for(selection) && current();
     let deadline = deadline.min(Instant::now() + Duration::from_secs(12));
     let ((mut peer, receipt), _) = run_probe(image, app, profile, profile.home(), deadline, &valid, Probe::Account, |io| exchange(io, refresh))?;

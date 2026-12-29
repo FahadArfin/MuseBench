@@ -1,5 +1,6 @@
 use super::*;
 use gpui_kit::component::Selectable;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::assets::IconName as ShellIcon;
 use musebench_platform::ordinary_profile::{SavedAppearance, SavedCustomize, SavedReplyFeedback};
 use std::sync::{
@@ -13,6 +14,8 @@ pub(super) mod reading;
 mod comparison;
 #[path = "ordinary_startup_message_copy.rs"]
 mod message_copy;
+#[path = "ordinary_reply_schema.rs"]
+mod schema;
 pub(super) use message_copy::recall_prompt;
 
 #[derive(Clone)]
@@ -51,6 +54,7 @@ pub(super) enum Action {
     Copy,
     Quote,
     DraftSkill,
+    ValidateSchema,
     Read,
     Like(bool),
 }
@@ -67,8 +71,20 @@ impl Drop for Request {
         self.cancel.store(true, Ordering::Release);
     }
 }
+// Keep identifiers only. Replacing the receipt cancels its one-shot timer.
+struct CopyReceipt {
+    owner: Selection,
+    generation: String,
+    message: String,
+    revision: String,
+    quote: bool,
+    _expiry: Task<()>,
+}
+
 #[derive(Default)]
 pub(super) struct ResponseActions {
+    copied: Option<CopyReceipt>,
+    expanded: Option<(Option<Selection>, String, String)>,
     request: Option<Request>,
     comparison:Option<comparison::Comparison>,
     comparison_job:Option<Arc<AtomicBool>>,
@@ -150,7 +166,54 @@ fn saved_fork_points_offer_only_a_retained_assistant_cut() {
     }
 }
 
+impl CopyReceipt {
+    fn matches(&self, owner: Option<&Selection>, generation: &str, message: &str, revision: &str, key: &str) -> bool {
+        key == if self.quote { "quote" } else { "copy" }
+            && owner == Some(&self.owner)
+            && generation == self.generation
+            && message == self.message
+            && revision == self.revision
+    }
+}
+
+#[::core::prelude::v1::test]
+fn interaction_motion_copy_feedback_belongs_to_one_action_and_saved_message() {
+    let receipt = CopyReceipt {
+        owner: Selection { project_id: "p".into(), task_id: Some("one".into()) },
+        generation: "g".into(),
+        message: "m".into(),
+        revision: "r".into(),
+        quote: true,
+        _expiry: Task::ready(()),
+    };
+    let here = Some(&receipt.owner);
+    assert!(receipt.matches(here, "g", "m", "r", "quote"));
+    assert!(!receipt.matches(here, "g", "m", "r", "copy"));
+    assert!(!receipt.matches(None, "g", "m", "r", "quote"));
+    assert!(!receipt.matches(here, "g2", "m", "r", "quote"));
+    assert!(!receipt.matches(here, "g", "m2", "r", "quote"));
+    assert!(!receipt.matches(here, "g", "m", "r2", "quote"));
+}
+
 impl ResponseActions {
+    fn confirm_copy(&mut self, quote: bool, w: &mut Window, cx: &mut Context<OrdinaryStartupView>) {
+        let Some(request) = self.request.as_ref() else { return; };
+        self.copied = Some(CopyReceipt {
+            owner: request.owner.clone(),
+            generation: request.generation.clone(),
+            message: request.message.clone(),
+            revision: request.revision.clone(),
+            quote,
+            _expiry: cx.spawn_in(w, async move |view, cx| {
+                cx.background_executor().timer(Duration::from_millis(1250)).await;
+                let _ = view.update_in(cx, |v, _, cx| {
+                    v.response_actions.copied = None;
+                    cx.notify();
+                });
+            }),
+        });
+    }
+
     pub(super) fn pending(&self) -> bool {
         self.request.as_ref().is_some_and(|r| !r.reading)
     }
@@ -159,6 +222,12 @@ impl OrdinaryStartupView {
     pub(super) fn check_response_owner(&mut self) {
         self.discard_stale_message_reader();
         self.reconcile_reply_comparison();
+        if self.response_actions.copied.as_ref().is_some_and(|receipt|
+            self.selected.as_ref() != Some(&receipt.owner)
+                || self.saved.generation != receipt.generation
+        ) {
+            self.response_actions.copied = None;
+        }
         if self.response_actions.request.as_ref().is_some_and(|r| {
             self.section != Section::Code
                 || self.opening || self.closing || self.has_full_view()
@@ -222,6 +291,12 @@ impl OrdinaryStartupView {
         if self.response_actions.pending() || self.history_tools.exporting {
             return;
         }
+        let schema_text = if matches!(action, Action::ValidateSchema) {
+            match cx.read_from_clipboard().and_then(|c| c.text()) {
+                Some(text) if text.len() <= schema::MAX_BYTES => Some(text),
+                _ => { self.status = "Copy a JSON schema of at most 256 KiB to the clipboard first.".into(); cx.notify(); return; }
+            }
+        } else { None };
         let user = msg.role == "user";
         let token = Arc::new(AtomicBool::new(false));
         let cancel = token.clone();
@@ -265,7 +340,9 @@ impl OrdinaryStartupView {
                         ).ok().flatten()
                     }.filter(|s| !s.is_empty())
                         .ok_or("This message changed or its complete text is unavailable.")?;
-                    if matches!(action, Action::DraftSkill) {
+                    if let Some(schema_text) = schema_text {
+                        Ok(ResultValue::Validation(schema::validate(&schema_text, &text)))
+                    } else if matches!(action, Action::DraftSkill) {
                         validate_skill_reply(&text)?;
                         let owner = SavedCustomize::open(profile, &project, Some(&task), deadline)
                             .map_err(|_| "Couldn’t verify this project for skill editing.")?;
@@ -312,11 +389,13 @@ impl OrdinaryStartupView {
                             }
                             .into();
                         }
+                        Ok(ResultValue::Validation(message)) => { v.status = message; }
                         Ok(ResultValue::Skill(text, owner)) => {
                             v.open_reply_skill(text, *owner, w, cx);
                         }
                         Ok(ResultValue::Text(text)) if matches!(action, Action::Copy | Action::Quote) => {
                             cx.write_to_clipboard(ClipboardItem::new_string(text));
+                            v.response_actions.confirm_copy(matches!(action, Action::Quote), w, cx);
                             v.status = if matches!(action, Action::Quote) {
                                 "Message copied as a Markdown quote."
                             } else if user {
@@ -391,10 +470,11 @@ impl OrdinaryStartupView {
         message: &Message,
         mut group: Stateful<Div>,
         reader_actions: Option<Div>,
+        research_actions: Option<Div>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         if message.omitted() || !matches!(message.role.as_str(), "assistant" | "user") {
-            return group.children(reader_actions);
+            return group.children(reader_actions).children(research_actions);
         }
         let user = message.role == "user";
         let current = self.response_actions.request.as_ref().filter(|r| {
@@ -413,6 +493,11 @@ impl OrdinaryStartupView {
                 "quote",
                 "Copy as quote",
                 (!message.incomplete_response()).then_some(Action::Quote),
+            ),
+            (
+                "validate-schema",
+                "Validate JSON against clipboard schema",
+                (!message.incomplete_response()).then_some(Action::ValidateSchema),
             ),
             (
                 "read",
@@ -451,12 +536,50 @@ impl OrdinaryStartupView {
             .items_center()
             .gap(px(2.));
         if user { row = row.justify_end(); }
+        let identity = (self.selected.clone(), message.id.clone(), message.response_revision().to_owned());
+        let expanded = self.response_actions.expanded.as_ref() == Some(&identity);
+        let target = ReplyTarget {
+            message: message.id.clone(),
+            revision: message.response_revision().to_owned(),
+            turn: message.turn_id.clone(),
+        };
+        if !user && target.turn.is_some() {
+            let review = target.clone();
+            row = row.child(
+                Button::new(SharedString::from(format!(
+                    "ordinary.saved.reply.{}.changes",
+                    target.message
+                )))
+                .ghost().compact().rounded_full().px_3()
+                .bg(cx.theme().primary.opacity(0.13))
+                .icon(ShellIcon::FileDiff).label("Review changes")
+                .tooltip("Review changes from this reply").accessibility_label("Review changes from this reply")
+                .on_activate(
+                    self.chat_selection_busy() || self.closing,
+                    cx.listener(move |v, _, w, cx| v.read_reply_changes(review.clone(), w, cx)),
+                ),
+            );
+        }
+        // Keep the primary actions and disclosure in place as the tools open.
+        let mut tools = div().flex().flex_wrap().items_center().gap(px(2.))
+            .min_w_0().w_full().rounded_xl().px_2().py_1().bg(cx.theme().muted.opacity(0.55));
         for (key, label, action) in actions {
             if user && !matches!(key, "copy" | "quote") { continue; }
+            let secondary = !user && matches!(key, "quote" | "validate-schema" | "draft-skill");
+            if secondary && !expanded {
+                continue;
+            }
+            if key == "helpful" && action.is_none() { continue; }
+            let copied = self.response_actions.copied.as_ref().is_some_and(|receipt| {
+                receipt.matches(self.selected.as_ref(), &self.saved.generation,
+                    &message.id, message.response_revision(), key)
+            });
             let icon = match key {
+                _ if copied => ShellIcon::Check,
                 "copy" => ShellIcon::Copy,
                 "quote" => ShellIcon::Quote,
                 "read" => ShellIcon::Volume2,
+                "validate-schema" => ShellIcon::FileDiff,
                 "draft-skill" => ShellIcon::PencilLine,
                 _ => ShellIcon::ThumbsUp,
             };
@@ -464,11 +587,10 @@ impl OrdinaryStartupView {
             let revision = message.response_revision().to_owned();
             let owner = self.selected.clone();
             let generation = self.saved.generation.clone();
-            row = row.child(
-                Button::new(SharedString::from(format!(
-                    "ordinary.saved.reply.{id}.{key}"
-                )))
-                .ghost().compact().icon(icon).tooltip(label).accessibility_label(label)
+            let button = Button::new(SharedString::from(format!("ordinary.saved.reply.{id}.{key}")))
+                .ghost().compact().rounded_full().icon(icon)
+                .tooltip(if copied { "Copied" } else { label }).accessibility_label(label)
+                .when(copied, |button| button.text_color(cx.theme().primary))
                 .selected(matches!(action, Some(Action::Like(true))) || key == "read" && reading)
                 .on_activate(
                     pending || action.is_none() || self.closing
@@ -479,80 +601,89 @@ impl OrdinaryStartupView {
                             v.response_action(&id, &revision, action, w, cx);
                         }
                     }),
-                ),
-            );
+                );
+            let control = interaction_motion::confirm(button, copied, cx);
+            if secondary {
+                tools = tools.child(control);
+            } else {
+                row = row.child(control);
+            }
         }
-        row = row.children(reader_actions);
-        if user { return group.child(row); }
-        row=row.children(self.reply_comparison_button(message,cx).map(|button| button.ghost().compact()));
-        let target = ReplyTarget {
-            message: message.id.clone(),
-            revision: message.response_revision().to_owned(),
-            turn: message.turn_id.clone(),
-        };
-        let fork = target.clone();
-        let connected = self.local_cli.connected_muse();
-        let (reason, retry) = if connected {
-            (None, false)
-        } else {
-            self.saved_fork_reason(&fork.message, cx)
-        };
-        let owner = self.selected.clone();
-        let serial = self.notices.history_serial();
-        let fork_button = Button::new(SharedString::from(format!(
-                "ordinary.saved.reply.{}.fork",
-                target.message
-            )))
-            .ghost().compact();
-        let fork_button = if let Some(reason) = reason {
-            fork_button.icon(if retry {ShellIcon::RefreshCw} else {ShellIcon::GitFork})
-                .tooltip(reason).accessibility_label(reason)
-        } else {
-            fork_button.icon(ShellIcon::GitFork).tooltip("Fork from here").accessibility_label("Fork from here")
-        };
-        row = row.child(
-            fork_button
-            .on_activate(
-                if connected {
-                    self.background_writes_active() || self.chat_selection_busy()
-                } else {
-                    self.busy() || (reason.is_some() && !retry)
-                } || self.closing,
-                cx.listener(move |v, _, w, cx| {
-                    if v.selected != owner || v.notices.history_serial() != serial
-                        || v.local_cli.connected_muse() != connected || v.closing
-                    {
-                        return;
-                    }
-                    if retry {
-                        *v.response_actions.fork_points.get_mut() = None;
-                        cx.notify();
-                        return;
-                    }
-                    if reason.is_some() { return; }
-                    v.response_actions.request = None;
-                    if v.local_cli.connected_muse() {
-                        v.open_native_fork_from_reply(fork.clone(), w, cx);
-                    } else {
-                        v.load_related_chats_from_reply(fork.clone(), w, cx);
-                    }
-                }),
-            ),
-        );
-        if target.turn.is_some() {
-            row = row.child(
-                Button::new(SharedString::from(format!(
-                    "ordinary.saved.reply.{}.changes",
+        if user { return group.child(row.children(reader_actions)); }
+        if expanded {
+            tools = tools.children(reader_actions).children(research_actions)
+                .children(self.reply_comparison_button(message,cx).map(|button| button.ghost().compact()));
+            let fork = target.clone();
+            let connected = self.local_cli.connected_muse();
+            let (reason, retry) = if connected {
+                (None, false)
+            } else {
+                self.saved_fork_reason(&fork.message, cx)
+            };
+            let owner = self.selected.clone();
+            let serial = self.notices.history_serial();
+            let fork_button = Button::new(SharedString::from(format!(
+                    "ordinary.saved.reply.{}.fork",
                     target.message
                 )))
-                .ghost().compact().icon(ShellIcon::FileDiff)
-                .tooltip("Review changes from this reply").accessibility_label("Review changes from this reply")
+                .ghost().compact();
+            let fork_button = if let Some(reason) = reason {
+                fork_button.icon(if retry {ShellIcon::RefreshCw} else {ShellIcon::GitFork})
+                    .tooltip(reason).accessibility_label(reason)
+            } else {
+                fork_button.icon(ShellIcon::GitFork).tooltip("Fork from here").accessibility_label("Fork from here")
+            };
+            tools = tools.child(
+                fork_button
                 .on_activate(
-                    self.chat_selection_busy() || self.closing,
-                    cx.listener(move |v, _, w, cx| v.read_reply_changes(target.clone(), w, cx)),
+                    if connected {
+                        self.background_writes_active() || self.chat_selection_busy()
+                    } else {
+                        self.busy() || (reason.is_some() && !retry)
+                    } || self.closing,
+                    cx.listener(move |v, _, w, cx| {
+                        if v.selected != owner || v.notices.history_serial() != serial
+                            || v.local_cli.connected_muse() != connected || v.closing
+                        {
+                            return;
+                        }
+                        if retry {
+                            *v.response_actions.fork_points.get_mut() = None;
+                            cx.notify();
+                            return;
+                        }
+                        if reason.is_some() { return; }
+                        v.response_actions.request = None;
+                        if v.local_cli.connected_muse() {
+                            v.open_native_fork_from_reply(fork.clone(), w, cx);
+                        } else {
+                            v.load_related_chats_from_reply(fork.clone(), w, cx);
+                        }
+                    }),
                 ),
             );
         }
+        let more = if expanded { "Fewer reply actions" } else { "More reply actions" };
+        row = row.child(Button::new(SharedString::from(format!("ordinary.saved.reply.{}.more", message.id)))
+            .ghost().compact().rounded_full().icon(ShellIcon::Ellipsis).selected(expanded)
+            .tooltip(more).accessibility_label(more)
+            .on_activate(self.closing, cx.listener(move |v, _, _, cx| {
+                if v.selected == identity.0 && !v.closing {
+                    let Some(index) = v.messages.iter().position(|m| {
+                        m.id == identity.1 && m.response_revision() == identity.2
+                    }) else { return };
+                    if let Some((_, id, revision)) = &v.response_actions.expanded {
+                        if let Some(previous) = v.messages.iter().position(|m| {
+                            &m.id == id && m.response_revision() == revision.as_str()
+                        }).filter(|i| *i != index) {
+                            v.history_viewport.state.remeasure_items(previous..previous + 1);
+                        }
+                    }
+                    v.response_actions.expanded = (!expanded).then(|| identity.clone());
+                    v.history_viewport.state.remeasure_items(index..index + 1);
+                    cx.notify();
+                }
+            })));
         if let Some(time) = message
             .at
             .as_deref()
@@ -574,11 +705,13 @@ impl OrdinaryStartupView {
             );
         }
         group = group.child(row);
+        if expanded { group = group.child(tools); }
         group
     }
 }
 enum ResultValue {
     Text(String),
+    Validation(String),
     Skill(String, Box<SavedCustomize>),
     Like(bool, Option<Arc<SavedAppearance>>),
 }

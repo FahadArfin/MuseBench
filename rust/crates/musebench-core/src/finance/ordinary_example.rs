@@ -202,7 +202,13 @@ mod tests {
     use std::{path::Path, process::Command};
     #[test]
     fn fictional_workspace_matches_original_views_and_its_budget_dies_on_exit() {
-        let out=Command::new("node").current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).args(["--input-type=module","-e",r#"
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let reference: Value = serde_json::from_slice(
+            &std::fs::read(root.join("test/fixtures/finance-de210cc7.json")).unwrap(),
+        ).unwrap();
+        // Also verify the frozen result against the original reader when staged.
+        if root.join("src/compat/ordinary-finance-example.mjs").exists() {
+            let out=Command::new("node").current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).args(["--input-type=module","-e",r#"
           import {ordinaryFinanceExample} from './src/compat/ordinary-finance-example.mjs';
           import {financeSample,financeSummary,financeQuestion,formatMoney,moneyMinor} from './src/shared/finance-model.mjs';
           const today='2026-12-01',month='2026-11',data=financeSample(today),summary=financeSummary(data,{month,currency:'USD',today});
@@ -215,12 +221,9 @@ mod tests {
           const budgets=names.map(category=>{const spent=edited.categories.find(c=>c.category===category)?.amountMinor??0,target=data.budgets['USD:'+category];return{category,spent:formatMoney(spent,'USD'),target:target===undefined?null:formatMoney(target,'USD'),over:target!==undefined&&spent>target?formatMoney(spent-target,'USD'):null}});
           console.log(JSON.stringify({snapshot,rows,budgets,originalTarget,answers:['spending','recurring','duplicates','balances'].map(q=>financeQuestion(q,summary))}));
         "#]).output().unwrap();
-        assert!(
-            out.status.success(),
-            "{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        let reference: Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            assert_eq!(serde_json::from_slice::<Value>(&out.stdout).unwrap(), reference);
+        }
         let mut sample = FinanceExampleWorkspace::new("2026-12-01").unwrap();
         assert_eq!(sample.portable_snapshot(), reference["snapshot"]);
         sample.select_month("2026-11").unwrap();

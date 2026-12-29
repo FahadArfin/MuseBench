@@ -287,6 +287,16 @@ impl OrdinaryWorker {
     pub fn initialize_new_workspace(profile:Arc<OrdinaryProfile>)->Result<(),ProcessError>{
         Self::bootstrap_roots(profile)?.initialize_new_controller().map_err(|_|ProcessError::Rejected)
     }
+    /// Keep the exact verified directory handles through initial publication
+    /// and readback. A new controller cannot require migration fallback.
+    #[cfg(all(windows, feature = "standalone-image"))]
+    pub fn initialize_and_read_sidebar(profile: Arc<OrdinaryProfile>, budget: Duration) -> Result<Option<Value>, ProcessError> {
+        let roots = Self::bootstrap_roots(profile)?;
+        roots.initialize_new_controller().map_err(|_| ProcessError::Rejected)?;
+        crate::storage::verify_migration_profile_ready(&roots)
+            .map_err(|_| ProcessError::MigrationRecoveryRequired)?;
+        roots.open_sidebar_with_check_recovery(Instant::now() + budget)
+    }
     /// Only ordinary startup may initialize a controller for a migrated, previously
     /// empty destination. Repeated sidebar reads remain read-only.
     pub fn open_bootstrap_sidebar(profile:Arc<OrdinaryProfile>,deadline:Instant)->Result<Option<Value>,ProcessError>{

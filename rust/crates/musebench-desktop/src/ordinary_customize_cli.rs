@@ -89,16 +89,16 @@ impl OrdinaryStartupView {
             .gap_1()
             .child(
                 Button::new("settings.customize.skills.inspect")
-                    .label("Choose Muse CLI and inspect skills")
+                    .rounded_full().label("Check installed skills with Muse CLI")
                     .on_activate(
                         busy || self.customize.skills_editor.request.is_some()
                             || reviewing && !self.customize.skills_editor.unknown,
                         cx.listener(|this, _, w, cx| this.read_custom_skills(w, cx)),
                     ),
             )
-            .child("Reads the official CLI catalog with workspace trust off.");
+            ;
         if cfg!(feature = "standalone") {
-            panel = panel.child(self.skill_setup_controls(busy, cx));
+            panel = div().flex().flex_col().gap_3().child(self.skill_setup_controls(busy, cx)).child(div().flex().child(panel));
         }
         let Some(result) = &self.customize.skills else {
             return panel;

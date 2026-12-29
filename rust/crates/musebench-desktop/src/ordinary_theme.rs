@@ -38,19 +38,19 @@ fn reduced_motion_requested(application: bool, system_animations: Option<bool>) 
     application || system_animations == Some(false)
 }
 
-// Keep the shell and native controls on the same palette as src/ui/styles.css.
+// Shared graphite surfaces for the shell, dialogs and native controls.
 // GPUI's accent is a hover surface, while MuseBench uses accent for focus and links.
 fn apply_workspace_colors(theme: &mut Theme, mode: ThemeMode) {
     let dark = mode == ThemeMode::Dark;
     let tone = |night, day| Hsla::from(rgb(if dark { night } else { day }));
-    let canvas = tone(0x181818, 0xfaf9f7);
-    let sidebar = tone(0x1c1c1c, 0xf0efec);
-    let surface = tone(0x242424, 0xffffff);
-    let hover = tone(0x303030, 0xe5e4e0);
-    let border = tone(0x303030, 0xdeddd8);
-    let text = tone(0xececec, 0x282828);
-    let secondary = tone(0x999999, 0x6e6d69);
-    let accent = tone(0x75b3ff, 0x075bcd);
+    let canvas = tone(0x151619, 0xfafbfc);
+    let sidebar = tone(0x1b1d21, 0xf0f2f5);
+    let surface = tone(0x23262b, 0xffffff);
+    let hover = tone(0x30343b, 0xe5e9ef);
+    let border = tone(0x363a42, 0xd9dee6);
+    let text = tone(0xf1f3f6, 0x20242c);
+    let secondary = tone(0xa9b0bc, 0x5a6371);
+    let accent = tone(0x82baff, 0x075bcd);
     let c = &mut theme.colors;
     c.background = canvas;
     c.foreground = text;
@@ -72,7 +72,7 @@ fn apply_workspace_colors(theme: &mut Theme, mode: ThemeMode) {
     c.accent_foreground = text;
     c.primary = accent;
     c.primary_foreground = canvas;
-    c.button_primary = rgb(0x0866eb).into();
+    c.button_primary = rgb(0x0962de).into();
     c.button_primary_foreground = rgb(0xffffff).into();
     c.button_primary_hover = rgb(0x075bd1).into();
     c.button_primary_active = rgb(0x064fb5).into();
@@ -114,7 +114,12 @@ pub(crate) fn apply_appearance_preferences(
             Some("large") => 16.,
             _ => 15.,
         });
+        theme.radius = px(9.);
+        theme.radius_lg = px(18.);
         theme.motion = MotionTokens::default();
+        theme.motion.duration_fast = Duration::from_millis(115);
+        theme.motion.duration_normal = Duration::from_millis(170);
+        theme.motion.duration_slow = Duration::from_millis(260);
         if reduced_motion {
             theme.motion.duration_fast = Duration::ZERO;
             theme.motion.duration_normal = Duration::ZERO;

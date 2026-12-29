@@ -9,6 +9,10 @@ pub(super) struct WorkspaceMotion {
     page: Option<Instant>,
     toggle: Option<(Instant, f32)>,
     queued: bool,
+    chat: Option<Selection>,
+    marker_start: Option<Instant>,
+    pub(super) marker_age: Option<Duration>,
+    pub(super) animate_activity: bool,
     pub(super) intro: f32,
     pub(super) position: f32,
     pub(super) opacity: f32,
@@ -23,6 +27,17 @@ fn ease(t: f32) -> f32 {
 }
 
 impl WorkspaceMotion {
+    fn sample_marker(&mut self, now: Instant, selected: Option<&Selection>, enabled: bool) {
+        if self.chat.as_ref() != selected {
+            self.chat = selected.cloned();
+            self.marker_start = selected.and_then(|s| s.task_id.as_ref()).map(|_| now);
+        }
+        self.marker_age = self.marker_start
+            .map(|start| now.saturating_duration_since(start))
+            .filter(|&age| enabled && age < Duration::from_millis(160));
+        if self.marker_age.is_none() { self.marker_start = None; }
+    }
+
     fn sample(&mut self, now: Instant, section: Section, muse: bool, enabled: bool) -> bool {
         let target = if muse { 0. } else { 1. };
         let previous = self.last.replace((section, muse));
@@ -43,8 +58,8 @@ impl WorkspaceMotion {
         }
         self.intro = self.launch.map_or(1., |start| progress(now,start,0.68));
         if self.intro >= 1. { self.launch = None; }
-        let fade = self.page.map_or(1., |start| progress(now,start,0.15));
-        self.opacity = 0.80 + 0.20 * ease(fade);
+        let fade = self.page.map_or(1., |start| progress(now,start,0.14));
+        self.opacity = 0.93 + 0.07 * ease(fade);
         if fade >= 1. { self.page=None; }
         self.position = if let Some((start, from)) = self.toggle {
             let t = progress(now,start,0.19);
@@ -57,16 +72,19 @@ impl WorkspaceMotion {
 
 impl OrdinaryStartupView {
     pub(super) fn animate_workspace(&mut self, window:&mut Window, cx:&mut Context<Self>) {
-        let enabled = !cx.theme().motion.duration_normal.is_zero() && !self.closing
+        let enabled = !cx.reduce_motion() && !cx.theme().motion.duration_normal.is_zero() && !self.closing
             && self.saved.inputs.worker().is_none() && window.is_visible();
+        self.motion.animate_activity = enabled && window.is_window_active() && !cx.reduce_motion();
         if self.motion.last.is_none() && !window.is_visible() {
             self.motion.opacity=1.;
             self.motion.intro=1.;
             self.motion.position=if self.personal_product {0.} else {1.};
             return;
         }
-        let active=self.motion.sample(Instant::now(),self.section,self.personal_product,enabled);
-        if active && !self.motion.queued {
+        let now = Instant::now();
+        let active=self.motion.sample(now,self.section,self.personal_product,enabled);
+        self.motion.sample_marker(now, self.selected.as_ref(), self.motion.animate_activity && self.section == Section::Code);
+        if (active || self.motion.marker_age.is_some()) && !self.motion.queued {
             self.motion.queued=true;
             let weak=cx.entity().downgrade();
             window.on_next_frame(move |_,cx| {
@@ -137,4 +155,23 @@ fn workspace_motion_interrupts_and_settles() {
     assert_eq!((motion.position,motion.opacity,motion.intro),(0.,1.,1.));
     assert!(!motion.sample(mid,Section::Personal,true,true));
     assert_eq!(mark_point(0.),mark_point(1.));
+}
+
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn workspace_motion_marker_only_restarts_for_a_new_chat() {
+    let mut motion = WorkspaceMotion::default();
+    let now = Instant::now();
+    let mut selection = Selection { project_id: "p".into(), task_id: Some("chat".into()) };
+    motion.sample_marker(now, Some(&selection), true);
+    assert_eq!(motion.marker_age, Some(Duration::ZERO));
+    motion.sample_marker(now + Duration::from_secs(1), Some(&selection), true);
+    assert!(motion.marker_age.is_none());
+    selection.task_id = Some("other".into());
+    motion.sample_marker(now + Duration::from_secs(2), Some(&selection), true);
+    assert_eq!(motion.marker_age, Some(Duration::ZERO));
+    for enabled in [false, true] {
+        motion.sample_marker(now + Duration::from_millis(2010), Some(&selection), enabled);
+        assert!(motion.marker_age.is_none());
+    }
 }

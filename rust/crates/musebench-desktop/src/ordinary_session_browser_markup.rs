@@ -204,16 +204,17 @@ impl Editor {
 
 impl OrdinaryStartupView {
     fn browser_area_tools(&self, editor: &Editor, token: &Arc<AtomicBool>, cx: &mut Context<Self>) -> Div {
-        let mut bar = div().flex().flex_wrap().gap_1();
+        let mut bar = div().flex().flex_wrap().items_center().gap_1().rounded(px(14.)).p_1().bg(cx.theme().muted);
         let locked = editor.saving || editor.anchor.is_some();
         for (id, label, tool) in [
-            ("ordinary.browser.notes.draw", "Draw area", Tool::Draw),
-            ("ordinary.browser.notes.move", "Move area", Tool::Move),
-            ("ordinary.browser.notes.resize", "Resize area", Tool::Resize),
+            ("ordinary.browser.notes.draw", "Draw", Tool::Draw),
+            ("ordinary.browser.notes.move", "Move", Tool::Move),
+            ("ordinary.browser.notes.resize", "Resize", Tool::Resize),
         ] {
             let active = token.clone();
-            bar = bar.child(Button::new(id).label(label)
-                .on_activate(locked || editor.markup.tool == tool, cx.listener(move |s, _, w, cx| {
+            bar = bar.child(Button::new(id).ghost().compact().rounded_full().label(label)
+                .selected(editor.markup.tool == tool)
+                .on_activate(locked, cx.listener(move |s, _, w, cx| {
                     s.edit_browser_note(&active, |e, cx| {
                         e.markup.tool = tool;
                         e.markup.focus.focus(w, cx);
@@ -221,7 +222,8 @@ impl OrdinaryStartupView {
                 })));
         }
         let center = token.clone();
-        bar.child(Button::new("ordinary.browser.notes.center").label("Mark center")
+        bar.child(Button::new("ordinary.browser.notes.center").ghost().compact().rounded_full().label("Center")
+            .accessibility_label("Mark center")
             .on_activate(locked, cx.listener(move |s, _, w, cx| {
                 s.edit_browser_note(&center, |e, cx| {
                     e.element = None;
@@ -234,11 +236,14 @@ impl OrdinaryStartupView {
 
     fn browser_style_requests(&self, editor: &Editor, token: &Arc<AtomicBool>, cx: &mut Context<Self>) -> Div {
         let selected = editor.markup.requests(cx);
-        let label = if editor.markup.expanded { "Hide requested styles".to_owned() }
-            else { format!("Requested styles ({})", selected.as_ref().map_or(0, |r| r.len())) };
+        let count = selected.as_ref().map_or(0, |r| r.len());
+        let label = if editor.markup.expanded { "Hide styles".to_owned() }
+            else if count == 0 { "Request styles".to_owned() }
+            else { format!("Styles · {count}") };
         let toggle = token.clone();
         let mut panel = div().flex().flex_col().gap_1()
-            .child(Button::new("ordinary.browser.notes.styles").label(label)
+            .child(Button::new("ordinary.browser.notes.styles").ghost().compact().rounded_full()
+                .icon(ShellIcon::SlidersHorizontal).label(label)
                 .on_activate(editor.saving, cx.listener(move |s, _, _, cx| {
                     s.edit_browser_note(&toggle, |e, _| e.markup.expanded = !e.markup.expanded, cx);
                 })));
@@ -264,26 +269,33 @@ impl OrdinaryStartupView {
     }
 
     fn browser_staged_notes(&self, editor: &Editor, token: &Arc<AtomicBool>, cx: &mut Context<Self>) -> Div {
+        if editor.rows.is_empty() && editor.markup.undo.is_empty() && editor.markup.redo.is_empty() {
+            return div();
+        }
         let locked = editor.saving || editor.anchor.is_some() || editor.editing.is_some() || editor.has_input(cx);
         let revision = editor.markup.revision;
         let button = |id: &'static str, i: usize, name: &'static str, action: RowAction, disabled: bool| {
             let token = token.clone();
-            Button::new((id, i)).label(name).on_activate(locked || disabled, cx.listener(move |s, _, w, cx| {
+            Button::new((id, i)).ghost().compact().rounded_full().label(name).on_activate(locked || disabled, cx.listener(move |s, _, w, cx| {
                 s.edit_browser_note(&token, |e, cx| e.operate(action, revision, w, cx), cx);
             }))
         };
-        let mut panel = div().flex().flex_col().gap_2()
-            .child(format!("Staged notes ({}/20)", editor.rows.len()))
-            .child(div().flex().flex_wrap().gap_1()
+        let mut panel = div().flex().flex_col().gap_2().flex_shrink_0()
+            .child(div().flex().items_center().flex_wrap().gap_1()
+                .child(div().flex_1().child(format!("Notes · {}", editor.rows.len())))
                 .child(button("ordinary.browser.notes.undo", 0, "Undo", RowAction::Undo, editor.markup.undo.is_empty()))
                 .child(button("ordinary.browser.notes.redo", 0, "Redo", RowAction::Redo, editor.markup.redo.is_empty()))
                 .child(button("ordinary.browser.notes.clear", 0, "Clear all notes", RowAction::Clear, editor.rows.is_empty())));
         if locked && !editor.rows.is_empty() && !editor.saving {
-            panel = panel.child("Stage or cancel the current note before changing the list.");
+            panel = panel.child("Finish your comment to edit the list.");
         }
         for (i, row) in editor.rows.iter().enumerate() {
-            let mut item = div().flex().flex_col().gap_1()
-                .child(format!("{}. {} · {}", i + 1, row.area.describe(), row.note));
+            let mut item = div().flex().flex_col().gap_1().p_2().rounded(px(12.)).bg(cx.theme().muted)
+                .child(div().flex().items_center().gap_2()
+                    .child(div().size(px(24.)).flex_shrink_0().rounded_full().flex().items_center().justify_center()
+                        .bg(cx.theme().primary).text_color(cx.theme().primary_foreground).child((i + 1).to_string()))
+                    .child(div().flex_1().min_w_0().child(row.note.clone())))
+                .child(div().text_xs().text_color(cx.theme().muted_foreground).child(row.area.describe()));
             if let Some(element) = row.element.and_then(|index| editor.bound(index, row.area)) {
                 item = item.child(element.details(i + 1));
             }

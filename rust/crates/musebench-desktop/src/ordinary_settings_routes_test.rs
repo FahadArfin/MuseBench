@@ -2,20 +2,11 @@ use super::*;
 
 #[::core::prelude::v1::test]
 fn native_settings_categories_match_original_names_and_restore_catalog_origin() {
-    let original = std::process::Command::new("node")
-        .current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
-        .args(["--input-type=module", "-e", r#"import {SETTINGS_CATEGORIES,findSettings} from './src/ui/settings-catalog.mjs';
-        import {NATIVE_SETTINGS,NATIVE_CUSTOMIZE} from './src/shared/native-control.mjs';
-        const queries=['','\uFEFF','THEME font','approval access','mcp','microphone','charterxyz','cusTOmize tools','export \t history','mcp\u0085tools'];
-        console.log(JSON.stringify({settings:Object.fromEntries(SETTINGS_CATEGORIES.map(r=>[r.id,r])),
-          searches:queries.map(q=>[q,findSettings(q).map(r=>r.id)]),controls:NATIVE_SETTINGS,catalog:NATIVE_CUSTOMIZE}));"#])
-        .output().unwrap();
-    assert!(
-        original.status.success(),
-        "{}",
-        String::from_utf8_lossy(&original.stderr)
-    );
-    let oracle: serde_json::Value = serde_json::from_slice(&original.stdout).unwrap();
+    // Snapshot from ec5dd1a6284b9e8ed2ce01437685eb49c8ecef62, the final
+    // pre-migration settings-catalog.mjs and native-control.mjs. The native
+    // workspace can run this parity check without the archived Electron tree.
+    let oracle: serde_json::Value =
+        serde_json::from_str(include_str!("ordinary_settings_catalog_test.json")).unwrap();
     for category in CATEGORIES {
         let (id, label) = (category.id, category.label);
         assert_eq!(oracle["settings"][id]["label"], label);

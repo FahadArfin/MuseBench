@@ -481,8 +481,8 @@ impl OrdinaryStartupView {
         };
         let mut panel = div().flex().flex_col().gap_2().min_w_0();
         let Some(scope) = &pane.scope else {
-            return panel.child(button("settings.customize.discovery.open", "Inspect tool sources",
-                current.is_none(), Action::Inspect, cx));
+            return panel.child(div().flex().child(button("settings.customize.discovery.open", "Tool sources",
+                current.is_none(), Action::Inspect, cx).ghost().rounded_full()));
         };
         let close = button("settings.customize.discovery.close", "Close tool sources", false, Action::Close, cx);
         if current.as_ref() != Some(scope) {

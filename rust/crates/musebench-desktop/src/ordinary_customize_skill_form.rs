@@ -196,21 +196,21 @@ impl OrdinaryStartupView {
         if state.unknown {
             return panel.child("Read the current skill inventory to resolve the last change.");
         }
-        panel = panel.child(Button::new("settings.customize.skill.import").label("Add skill folder")
+        panel = panel.child(div().flex().flex_wrap().gap_2().child(Button::new("settings.customize.skill.import").primary().rounded_full().icon(ShellIcon::Plus).label("Add skill folder")
             .on_activate(busy, cx.listener(|v, _, w, cx| v.choose_skill_folder(w, cx))))
-            .child("Choose a local folder with SKILL.md and supporting files. Up to 200 files, 400 total entries and 128 MiB. SKILL.md must be UTF-8, up to 30,000 characters, with only a lowercase name and a one-line description in the header.")
-            .child(Button::new("settings.customize.skill.new").label("Create a skill")
+            .child(Button::new("settings.customize.skill.new").rounded_full().label("Create skill")
             .on_activate(busy, cx.listener(|v, _, w, cx| {
                 if !v.busy() && v.skill_owner_active() {
                     v.start_skill_form(None, w, cx);
                 }
-            })))
-            .child("MuseBench skill pack · review a local copy before installation");
+            }))))
+            .child(div().text_sm().text_color(cx.theme().muted_foreground).child("Choose a folder containing SKILL.md. Review files before installing."))
+            .child(div().pt_2().font_weight(FontWeight::SEMIBOLD).child("Included with MuseBench"));
         let mut pack = div().flex().flex_wrap().gap_2();
         for (id,title) in [("musebench-ui-parity","UI parity review"),("musebench-runtime-check","Fix a runtime check"),
             ("musebench-release-check","Release verification")] {
             pack = pack.child(Button::new(SharedString::from(format!("settings.customize.pack.{id}")))
-                .label(title).on_activate(busy, cx.listener(move |v, _, _, cx| v.review_new_skill(Some(id), cx))));
+                .rounded_full().label(title).on_activate(busy, cx.listener(move |v, _, _, cx| v.review_new_skill(Some(id), cx))));
         }
         panel.child(pack)
     }

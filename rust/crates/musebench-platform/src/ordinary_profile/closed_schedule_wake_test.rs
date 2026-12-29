@@ -1,11 +1,8 @@
 // Use the same disposable original-controller oracle as the private window journey.
 // The tests below need neither a window nor a provider. Keep their profiles outside
 // the checkout when Cargo uses an external target directory.
-fn schedule_target() -> PathBuf {
-    let exe = std::env::current_exe().unwrap();
-    assert_eq!(exe.parent().unwrap().file_name().unwrap(), "deps");
-    exe.ancestors().nth(3).unwrap().to_owned()
-}
+include!("../../tests/fixtures/cargo_target.rs");
+use self::cargo_test_target as schedule_target;
 
 fn schedule_fixture() -> Fixture {
     let target = schedule_target();

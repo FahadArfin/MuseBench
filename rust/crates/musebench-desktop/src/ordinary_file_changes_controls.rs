@@ -472,6 +472,7 @@ impl OrdinaryStartupView {
         if b.guide.is_some() {
             panel = panel.child(guide_controls(b, Some(i), busy, cx));
         }
+        let compact = b.key.capture && self.summary_diff_visible() && !self.chat_tools_expanded;
         let rank = b.index.ranks[i];
         let before = b.matched.partition_point(|&j| b.index.ranks[j] < rank);
         let after = b.matched.partition_point(|&j| b.index.ranks[j] <= rank);
@@ -483,35 +484,45 @@ impl OrdinaryStartupView {
             ("previous-file", "Previous file", previous), ("next-file", "Next file", next),
             ("unreviewed", "First unreviewed", unreviewed),
         ] {
+            if compact && (id != "unreviewed" || target.is_none()) { continue; }
             tools = tools.child(change_button(b, id, label.into(), ChangeAction::Open(target.unwrap_or(i)),
-                busy || target.is_none(), cx));
+                busy || target.is_none(), cx).when(compact,|button| button.ghost().compact().rounded_full()));
         }
         let unavailable = b.key.capture && (self.busy() || !matches!(self.reports.page.as_ref(),
             Some(Page::File { item, .. }) if item.path == entry.path && item.review_token.is_some()));
-        tools = tools.child(change_button(b, "reviewed", if reviewed { "Mark unreviewed" } else { "Mark reviewed" }.into(),
-            ChangeAction::Review(i), busy || unavailable
-                || b.guide.as_ref().is_some_and(|g| g.stale && g.steps.contains(&i)), cx))
-            .child(change_button(b, "copy-path", "Copy path".into(), ChangeAction::Copy(i, None), busy, cx));
+        if !compact {
+            tools = tools.child(change_button(b, "reviewed", if reviewed { "Mark unreviewed" } else { "Mark reviewed" }.into(),
+                ChangeAction::Review(i), busy || unavailable
+                    || b.guide.as_ref().is_some_and(|g| g.stale && g.steps.contains(&i)), cx));
+        }
+        let action = |id: &str, label: &str, action, cx: &mut Context<Self>| {
+            change_button(b,id,label.into(),action,busy,cx).when(compact,|button|button.ghost().compact().rounded_full())
+        };
+        tools = tools.child(action("copy-path", "Copy path", ChangeAction::Copy(i, None), cx));
         if !body.is_empty() && !entry.binary {
-            tools = tools.child(change_button(b, "copy-page", if b.show_whitespace && b.diff_rows.is_some() { "Copy page without markers" } else { "Copy displayed page" }.into(),
-                ChangeAction::Copy(i, Some(body.to_owned())), busy, cx));
+            let label = if compact {"Copy page"} else if b.show_whitespace && b.diff_rows.is_some() { "Copy page without markers" } else { "Copy displayed page" };
+            tools = tools.child(action("copy-page",label,ChangeAction::Copy(i, Some(body.to_owned())), cx));
         }
         if let Some(rows) = b.diff_rows {
-            panel = panel.child(hunk_controls(b, i, busy, cx));
-            panel = panel.child(format!("{rows} comparison rows · {}",
-                if b.full_context { "All lines" } else { "Three lines of context" }));
+            if !compact || b.hunks.starts.len()>1 {
+                panel = panel.child(hunk_controls(b, i, busy, cx));
+            }
+            if !compact {
+                panel = panel.child(format!("{rows} comparison rows · {}",
+                    if b.full_context { "All lines" } else { "Three lines of context" }));
+            }
             if entry.approximate {
                 panel = panel.child("The changed section is shown as a replacement. Line counts are estimates.");
             }
-            if b.show_whitespace {
+            if b.show_whitespace && !compact {
                 panel = panel.child("Changed rows show spaces (·), tabs (→) and other whitespace (◇) on a tinted background, including spacing around line-ending labels. No edits are hidden.");
             }
-            tools = tools.child(change_button(b, "whitespace",
-                if b.show_whitespace { "Hide whitespace markers" } else { "Show whitespace markers" }.into(),
-                ChangeAction::ToggleWhitespace(i), busy, cx));
-            tools = tools.child(change_button(b, "context",
-                if b.full_context { "Collapse unchanged lines" } else { "Show all lines" }.into(),
-                ChangeAction::ShowContext(i), busy, cx));
+            let spaces = if compact {"Whitespace"} else if b.show_whitespace {"Hide whitespace markers"} else {"Show whitespace markers"};
+            tools = tools.child(action("whitespace",spaces,ChangeAction::ToggleWhitespace(i),cx)
+                .selected(compact && b.show_whitespace));
+            let context = if compact {"Full context"} else if b.full_context {"Collapse unchanged lines"} else {"Show all lines"};
+            tools = tools.child(action("context",context,ChangeAction::ShowContext(i),cx)
+                .selected(compact && b.full_context));
         }
         if pages > 2 {
             tools = tools.child(div().w(px(96.)).child(Input::new(&b.page_input)
@@ -532,11 +543,12 @@ impl OrdinaryStartupView {
                     ChangeAction::Open(other_index), busy || self.busy(), cx));
             }
         }
-        panel = panel.child(format!("{} · {} of {} reviewed in this filter", entry.label(reviewed),
-            b.totals.reviewed, b.matched.len()));
-        tools = tools.child(change_button(b, "versions",
-            if b.versions.is_some() { "Hide file history" } else { "File history" }.into(),
-            ChangeAction::Versions(i), busy, cx));
+        if !compact {
+            panel = panel.child(format!("{} · {} of {} reviewed in this filter", entry.label(reviewed),
+                b.totals.reviewed, b.matched.len()));
+        }
+        tools = tools.child(action("versions", if b.versions.is_some() { "Hide file history" } else { "File history" },
+            ChangeAction::Versions(i), cx));
         panel.child(tools).child(file_version_choices(b, i, busy, cx))
     }
 }

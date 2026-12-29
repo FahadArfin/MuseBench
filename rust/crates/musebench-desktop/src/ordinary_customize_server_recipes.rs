@@ -29,7 +29,7 @@ const RECIPES: &[Recipe] = &[
 ];
 
 impl Recipe {
-    fn resolve(entry: &Entry) -> Option<&'static Self> {
+    pub(super) fn resolve(entry: &Entry) -> Option<&'static Self> {
         if entry.compatibility != "recipe"
             || catalog().iter().filter(|row| row.id == entry.id).count() != 1 {
             return None;
@@ -60,7 +60,7 @@ pub(super) fn sign_in_note(draft: &ServerDraft) -> &'static str {
     };
     match RECIPES.iter().find(|recipe| recipe.url == url) {
         Some(recipe) if !recipe.oauth => "Public documentation endpoint. No provider sign-in is required.",
-        Some(_) => "Provider OAuth is required. Use the official Muse CLI after approval. This screen does not sign you in or verify tool access.",
+        Some(_) => "After approval, sign in with Muse CLI using OAuth. Tool access is unverified.",
         None => "Check the publisher’s sign-in requirements. Use the official Muse CLI for supported OAuth sign-in after approval.",
     }
 }
@@ -77,11 +77,11 @@ impl OrdinaryStartupView {
         let stamp = self.customize.servers.stamp.clone();
         let blocked = busy || self.customize.confirm || self.customize.servers.form.is_some()
             || selection != self.saved.sidebar.active;
-        Some(div().flex().flex_col().gap_1()
+        Some(div().flex().flex_col().items_start().gap_2()
             .child(format!("HTTPS server · {}", recipe.url))
             .child(sign_in_note(&draft))
             .child(Button::new(SharedString::from(format!("settings.customize.recipe.{}", entry.id)))
-                .label(format!("Review {} server setup", recipe.title))
+                .primary().rounded_full().label("Review setup")
                 .on_activate(blocked, cx.listener(move |view, _, w, cx| {
                     let state = &view.customize;
                     if view.busy() || view.closing || view.opening || view.section != Section::Appearance

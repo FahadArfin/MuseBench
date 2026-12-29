@@ -10,6 +10,34 @@ pub(super) mod account;
 #[path = "ordinary_billing_statement.rs"]
 pub(super) mod statement;
 
+use super::setting_group as billing_group;
+
+fn actions() -> Div {
+    div().min_w_0().flex().items_center().flex_wrap().gap_2()
+}
+
+fn detail(cx: &App) -> Div {
+    div().text_sm().text_color(cx.theme().muted_foreground)
+}
+
+fn metric(label: &'static str, value: String, cx: &App) -> Div {
+    div().flex().flex_col().gap_1().min_w(px(115.)).flex_1()
+        .child(detail(cx).child(label))
+        .child(div().text_size(px(18.)).font_weight(FontWeight::SEMIBOLD).child(value))
+}
+
+fn metric_pair(left: Div, right: Div) -> Div {
+    actions().flex_1().min_w(px(245.)).gap_3().child(left).child(right)
+}
+
+fn elapsed(seconds: u64) -> String {
+    match seconds {
+        0..=59 => format!("{seconds}s"),
+        60..=3599 => format!("{}m {:02}s", seconds / 60, seconds % 60),
+        _ => format!("{}h {:02}m", seconds / 3600, seconds / 60 % 60),
+    }
+}
+
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 enum BillingTab {
     #[default]
@@ -161,6 +189,32 @@ impl OrdinaryStartupView {
         };
         cx.notify();
     }
+    pub(in crate::ordinary_startup_view) fn open_chat_account(
+        &mut self, sign_in: bool, window: &mut Window, cx: &mut Context<Self>,
+    ) {
+        let from_chat = self.section == Section::Code;
+        if !self.select_settings_category("billing", window, cx) { return; }
+        self.select_billing_tab(BillingTab::Overview, window, cx);
+        if sign_in {
+            self.begin_code_sign_in(from_chat, cx);
+        }
+        // The draft check just verified this installation. Reacquire it under
+        // the settings window's own lifetime, without starting a login or
+        // changing the selected billing method.
+        if sign_in && self.settings_routes.account.payer_cli().is_none() {
+            self.discover_billing_cli(window, cx);
+        }
+    }
+
+    #[cfg(all(test, feature = "standalone", debug_assertions))]
+    pub(in crate::ordinary_startup_view) fn fixture_sign_in_ready(&self) -> bool {
+        self.selected_settings_category() == Some("billing")
+            && self.settings_routes.payer.onboarding.is_some()
+            && self.settings_routes.payer.review.is_some()
+            && self.settings_routes.account.payer_cli().is_some()
+            && !self.settings_routes.account.running()
+    }
+
     pub(super) fn open_billing_overview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.invalidate_cli_account_snapshots();
         if self.settings_routes.analytics.tab != BillingTab::Overview { return; }
@@ -187,6 +241,11 @@ impl OrdinaryStartupView {
             cx.notify();
         }
     }
+    #[cfg(all(test, feature = "standalone", debug_assertions))]
+    pub(in crate::ordinary_startup_view) fn fixture_usage_tab(&mut self, plans: bool, w: &mut Window, cx: &mut Context<Self>) {
+        self.select_billing_tab(if plans { BillingTab::Plans } else { BillingTab::Analytics }, w, cx);
+    }
+
     pub(super) fn analytics_panel(&self, busy: bool, cx: &mut Context<Self>) -> Div {
         let state = &self.settings_routes.analytics;
         let days = if state.days == 30 { 30 } else { 7 };
@@ -197,62 +256,99 @@ impl OrdinaryStartupView {
                        day: u8,
                        period: u8,
                        cx: &mut Context<Self>| {
-            Button::new(id).label(label).on_activate(
+            let selected = matches!(id, "ordinary.usage.7d" | "ordinary.usage.30d") && days == day;
+            let button = Button::new(id).rounded_full().label(label);
+            let button = if selected { button.primary().toggled(true) } else { button.ghost() };
+            button.on_activate(
                 busy || disabled,
                 cx.listener(move |view, _, w, cx| view.read_analytics(day, period, w, cx)),
             )
         };
-        let mut tabs = div().flex().gap_2();
+        let mut tabs = actions().gap_1().p_1().bg(cx.theme().muted).rounded(px(15.));
         for (tab, label) in [(BillingTab::Overview, "Overview"), (BillingTab::Plans, "Plans"), (BillingTab::Analytics, "Analytics")] {
             tabs = tabs.child(Button::new(SharedString::from(format!("ordinary.usage.tab.{label}")))
-                .label(label).selected(tab == state.tab)
+                .label(label).ghost().rounded(px(11.)).px_3().selected(tab == state.tab).toggled(tab == state.tab)
+                .bg(if tab == state.tab { cx.theme().primary.opacity(0.15) } else { cx.theme().muted })
+                .text_color(if tab == state.tab { cx.theme().primary } else { cx.theme().muted_foreground })
                 .on_activate(busy, cx.listener(move |view, _, window, cx| {
                     view.select_billing_tab(tab, window, cx);
                 })));
         }
-        let mut panel = div().flex().flex_col().gap_2().child(tabs);
+        let mut panel = div().min_w_0().flex().flex_col().gap_3().child(actions().child(tabs));
         match state.tab {
             BillingTab::Overview => {
-                panel = panel.child(self.payer_panel(busy, cx)).child(self.billing_account_panel(busy || self.settings_routes.payer.writing, cx));
+                let code = billing_group(ShellIcon::CodeXml, "Muse Code", cx)
+                    .child(self.payer_panel(busy, cx))
+                    .child(self.billing_account_panel(busy || self.settings_routes.payer.writing, cx));
+                panel = panel.child(code);
+                let mut voice = billing_group(ShellIcon::Mic, "Voice", cx);
+                if self.hosted_voice_selected() {
+                    voice = voice.child(detail(cx).child("Hosted voice is separate from Muse Code."));
+                } else {
+                    voice = match self.saved.profile.voice_budget_status() {
+                        Ok(v) => {
+                            let cap = v.cap_dollars;
+                            let amount = if v.committed_dollars == 0. { "$0.00".to_owned() }
+                                else { format!("${:.4}", v.committed_dollars) };
+                            let mut group = voice.child(actions().gap_3()
+                                .child(metric_pair(metric("Estimated usage", amount, cx),
+                                    metric("Profile cap", if cap == 0 { "Paused".into() } else { format!("${cap}") }, cx)))
+                                .child(metric_pair(metric("Calls", elapsed(v.call_seconds as u64), cx),
+                                    metric("Dictation", elapsed(v.dictation_seconds as u64), cx))));
+                            if cap > 0 {
+                                let fraction = (v.committed_dollars / f64::from(cap)).clamp(0., 1.) as f32;
+                                group = group.child(div().w_full().h(px(5.)).rounded_full().bg(cx.theme().border)
+                                    .child(div().h_full().rounded_full().w(relative(fraction)).bg(cx.theme().primary)));
+                                if v.warning { group = group.child("At least 80% of the voice budget is in use."); }
+                            }
+                            group.child(detail(cx).child("Lifetime estimate including reservations. Billed separately from Muse Code."))
+                        }
+                        Err(error) => voice.child(error),
+                    };
+                }
+                panel = panel.child(voice);
                 #[cfg(feature = "standalone")]
                 {
-                    use crate::webview::billing::Destination;
-                    panel = panel.child(Button::new("ordinary.billing.overview.manage")
-                        .label("Manage plan").on_activate(busy,cx.listener(|v,_,_,cx|v.open_billing_checkout(Destination::Subscriptions,cx))))
-                        .child(self.billing_statement_panel(busy,cx))
-                        .child(Button::new("ordinary.billing.overview.payments")
-                        .label("Meta billing").on_activate(busy,cx.listener(|v,_,_,cx|v.open_billing_checkout(Destination::ApiBilling,cx))));
+                    panel = panel.child(self.billing_statement_panel(busy,cx));
                     if !state.checkout_notice.is_empty() { panel = panel.child(state.checkout_notice.clone()); }
                 }
                 return panel;
             }
             BillingTab::Plans => {
-                panel = panel.child("Choose your Muse Code plan");
+                panel = panel.child(detail(cx).child("Compare Muse Code allowances"));
                 for (index, (name, allowance, description)) in PLANS.into_iter().enumerate() {
-                    panel = panel.child(div().flex().flex_col()
-                        .child(Button::new(("ordinary.usage.plan", index)).label(name)
-                            .selected(index == state.selected_plan)
-                            .on_activate(busy, cx.listener(move |view, _, _, cx| {
-                                view.settings_routes.analytics.selected_plan = index;
-                                cx.notify();
-                            })))
-                        .child(div().id(("ordinary.usage.plan.allowance", index)).role(Role::Label)
-                            .aria_value(allowance.to_owned()).child(allowance))
-                        .child(description));
+                    let selected = index == state.selected_plan;
+                    let marker = div().size(px(16.)).rounded_full().border_1()
+                        .border_color(if selected { cx.theme().primary } else { cx.theme().muted_foreground })
+                        .flex().items_center().justify_center()
+                        .when(selected, |m| m.child(div().size(px(8.)).rounded_full().bg(cx.theme().primary)));
+                    let text = div().flex_1().min_w_0().flex().flex_col().gap_1()
+                        .child(actions().justify_between()
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+                            .child(div().id(("ordinary.usage.plan.allowance", index)).role(Role::Label)
+                                .aria_value(allowance.to_owned()).text_sm().text_color(cx.theme().primary).child(allowance)))
+                        .child(detail(cx).child(description));
+                    panel = panel.child(Button::new(("ordinary.usage.plan", index))
+                        .ghost().w_full().h(px(82.)).px_4().rounded(px(15.)).border_1()
+                        .border_color(if selected { cx.theme().primary } else { cx.theme().border })
+                        .bg(if selected { cx.theme().primary.opacity(0.08) } else { cx.theme().sidebar })
+                        .selected(selected).toggled(selected)
+                        .accessibility_label(format!("{name}, {allowance}. {description}"))
+                        .child(div().w_full().flex().gap_3().items_center().child(marker).child(text))
+                        .on_activate(busy, cx.listener(move |view, _, _, cx| {
+                            view.settings_routes.analytics.selected_plan = index;
+                            cx.notify();
+                        })));
                 }
-                panel = panel.child("Prices and availability vary by region. Meta confirms your selection and price at checkout.");
+                panel = panel.child(detail(cx).child("Confirm your plan and regional price at Meta checkout."));
+                let mut links = actions();
                 #[cfg(feature = "standalone")]
                 {
                     use crate::webview::billing::Destination;
-                    for (id, label, destination) in [
-                        ("ordinary.billing.subscribe", "Continue to Meta checkout", Destination::Subscriptions),
-                        ("ordinary.billing.manage", "Manage subscription", Destination::Subscriptions),
-                        ("ordinary.billing.payments", "Open API payments", Destination::ApiBilling),
-                    ] {
-                        panel = panel.child(Button::new(id).label(label).on_activate(busy, cx.listener(move |v, _, _, cx| {
-                            v.open_billing_checkout(destination, cx);
+                    links = links.child(Button::new("ordinary.billing.subscribe").primary().rounded_full()
+                        .label("Continue to Meta").on_activate(busy, cx.listener(|v, _, _, cx| {
+                            v.open_billing_checkout(Destination::Subscriptions, cx);
                         })));
-                    }
                     if !state.checkout_notice.is_empty() { panel = panel.child(state.checkout_notice.clone()); }
                 }
                 let fallback = if state.last_api_checkout { "https://dev.meta.ai/billing/" } else { "https://accountscenter.meta.com/" };
@@ -260,16 +356,15 @@ impl OrdinaryStartupView {
                     ("ordinary.usage.plan.details", "Plan details", "https://dev.meta.ai/docs/muse-code/subscriptions"),
                     ("ordinary.usage.plan.browser", "Open in browser", fallback),
                 ] {
-                    panel = panel.child(Button::new(id).label(label).on_activate(busy,
+                    links = links.child(Button::new(id).ghost().rounded_full().label(label).on_activate(busy,
                         cx.listener(move |_, _, _, cx| cx.open_url(url))));
                 }
-                return panel;
+                return panel.child(links);
             }
             BillingTab::Analytics => {}
         }
         panel = panel
-            .child("Activity history")
-            .child("Counts reflect activity recorded on this device. Dates are in UTC.")
+            .child(detail(cx).child("Activity on this device · UTC"))
             .child(
                 div()
                     .flex()
@@ -279,7 +374,7 @@ impl OrdinaryStartupView {
                     .child(control("ordinary.usage.30d", "30d", false, 30, 0, cx))
                     .child(control(
                         "ordinary.usage.previous",
-                        "Previous analytics period",
+                        "Previous",
                         offset >= 52,
                         days,
                         offset.saturating_add(1),
@@ -287,7 +382,7 @@ impl OrdinaryStartupView {
                     ))
                     .child(control(
                         "ordinary.usage.next",
-                        "Next analytics period",
+                        "Next",
                         offset == 0,
                         days,
                         offset.saturating_sub(1),
@@ -295,7 +390,7 @@ impl OrdinaryStartupView {
                     ))
                     .child(control(
                         "ordinary.usage.refresh",
-                        "Refresh analytics",
+                        "Refresh",
                         state.loading,
                         days,
                         offset,
@@ -355,18 +450,22 @@ impl OrdinaryStartupView {
             }));
         let c = &data.totals;
         let summary = counts(c.messages, c.tools, c.agents, c.skills);
-        panel = panel
-            .child(format!("{} – {} (UTC)", &data.start[..10], &data.end[..10]))
-            .child(chart)
-            .child(
-                div()
-                    .id("ordinary.usage.totals")
-                    .role(Role::Label)
-                    .aria_value(summary.clone())
-                    .child(summary),
-            );
-        if c.messages + c.tools + c.agents + c.skills == 0 {
-            panel = panel.child("No recorded activity in this period.");
+        let empty = c.messages + c.tools + c.agents + c.skills == 0;
+        let mut overview = billing_group(ShellIcon::LayoutDashboard, "Activity", cx)
+            .child(detail(cx).child(format!("{} – {} (UTC)", &data.start[..10], &data.end[..10])));
+        if empty {
+            overview = overview.child("No activity recorded for this period.");
+        } else {
+            overview = overview.child(chart);
+        }
+        panel = panel.child(overview.child(div().id("ordinary.usage.totals")
+            .role(Role::Group).aria_label(summary).flex().flex_wrap().gap_3()
+            .child(metric_pair(metric("Messages", c.messages.to_string(), cx),
+                metric("Tool calls", c.tools.to_string(), cx)))
+            .child(metric_pair(metric("Agent activities", c.agents.to_string(), cx),
+                metric("Skill reads", c.skills.to_string(), cx)))));
+        if empty && data.top_chats.is_empty() && data.tools.is_empty() && data.skills.is_empty() {
+            return panel.child(detail(cx).child(data.coverage));
         }
         panel = panel.child(
             Button::new("ordinary.usage.daily")
@@ -394,7 +493,7 @@ impl OrdinaryStartupView {
                 ));
             }
         }
-        panel = panel.child("Top chats");
+        panel = panel.child(div().font_weight(FontWeight::SEMIBOLD).child("Top chats"));
         if data.top_chats.is_empty() {
             panel = panel.child("No chats recorded.");
         }

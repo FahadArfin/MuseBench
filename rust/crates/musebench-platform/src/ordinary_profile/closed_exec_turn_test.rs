@@ -216,10 +216,14 @@ fn normal_saved_turn_runs_an_owned_inert_windows_job_and_persists_success_and_ac
             );
             let requested = AtomicBool::new(false);
             let mut events = Vec::new();
+            let mut admitted_id = None;
             let mut streamed = String::new();
             let mut temporary_reader = None;
             let result =
                 ready.run(review, &requested, |e| {
+                    if let SavedTurnProgress::Admitted(id) = e {
+                        admitted_id = Some(id.to_owned());
+                    }
                     if let SavedTurnProgress::Output(suffix) = e {
                         assert_eq!(events.last().map(String::as_str), Some("Accepted"));
                         streamed.push_str(suffix);
@@ -246,7 +250,8 @@ fn normal_saved_turn_runs_an_owned_inert_windows_job_and_persists_success_and_ac
                 })
                 .unwrap_or_else(|err| panic!("normal saved turn: {err:?}; progress {events:?}"));
             if let Some(reader) = temporary_reader { reader.join().unwrap(); }
-            assert_eq!(events, ["Checking", "Started", "Accepted"]);
+            assert_eq!(events, ["Checking", "Admitted", "Started", "Accepted"]);
+            assert_eq!(admitted_id.as_deref(), Some(result.prompt_id.as_str()));
             assert_eq!(streamed, if cancel { "" } else { "Pinned inert answer Ω." });
             assert_eq!(
                 result.result,

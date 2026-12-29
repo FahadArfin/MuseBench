@@ -16,14 +16,15 @@ const DISCARD: &str = "Recording discarded. No audio was sent.";
 const KEY: &str = "Check your separate API key in Settings › Voice.";
 const RATE: u32 = 16_000;
 
-fn wav(pcm: &[u8]) -> Zeroizing<Vec<u8>> {
+fn wav(pcm: &[u8]) -> Zeroizing<Vec<u8>> { pcm_wav(pcm,RATE) }
+pub(super) fn pcm_wav(pcm:&[u8],rate:u32) -> Zeroizing<Vec<u8>> {
     let len = pcm.len() as u32;
     let mut out = Zeroizing::new(Vec::with_capacity(44 + pcm.len()));
     out.extend_from_slice(b"RIFF");
     out.extend_from_slice(&(36 + len).to_le_bytes());
     out.extend_from_slice(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
-    out.extend_from_slice(&RATE.to_le_bytes());
-    out.extend_from_slice(&(RATE * 2).to_le_bytes());
+    out.extend_from_slice(&rate.to_le_bytes());
+    out.extend_from_slice(&(rate * 2).to_le_bytes());
     out.extend_from_slice(b"\x02\0\x10\0data");
     out.extend_from_slice(&len.to_le_bytes());
     out.extend_from_slice(pcm);
@@ -129,7 +130,7 @@ impl OrdinaryProfile {
         let live = || voice_foreground(hwnd, cancel);
         let roots = OrdinarySourceRoots::prepare(self.clone())
             .map_err(|_| "Couldn’t open the local profile.")?;
-        let connection = self.voice_secret()?;
+        let connection = self.active_voice_secret()?;
         let mut nonce = [0; 16];
         getrandom::fill(&mut nonce).map_err(|_| "Couldn’t start a recording session.")?;
         let id = format!("voice-{:032x}", u128::from_be_bytes(nonce));
@@ -137,9 +138,12 @@ impl OrdinaryProfile {
         if !live() {
             return Err(DISCARD);
         }
+        let seconds = ((audio.len().saturating_sub(44) as u64).div_ceil(u64::from(RATE) * 2)).max(1);
+        let reservation = super::voice_budget::Reservation::for_voice(self, &connection, super::voice_budget::Kind::Dictation, seconds)?;
         phase.store(3, Ordering::Release);
-        let (_, turns) =
-            api::submit_voice(&roots, self, &connection, &id, &audio, live).map_err(|code| {
+        let submitted = api::submit_voice(&roots, self, &connection, &id, &audio, live);
+        reservation.settle(seconds)?;
+        let (_, turns) = submitted.map_err(|code| {
                 match code {
                     "AUTH_UNAVAILABLE" | "AUTH_REJECTED" => KEY,
                     "RATE_LIMIT" => "Muse Voice is rate limited. Try again later.",

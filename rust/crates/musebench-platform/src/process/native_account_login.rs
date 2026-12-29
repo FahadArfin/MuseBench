@@ -1,5 +1,10 @@
 use super::*;
 
+// Constructible only by this module's explicit Settings login flow. Never
+// imply device authorization from saved chat discovery or account status.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct SettingsLogin(());
+
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct NativeAccountLoginProgress {
     pub login_url: Option<String>,
@@ -133,20 +138,25 @@ pub(in crate::process) fn login(
     progress: impl FnMut(NativeAccountLoginProgress),
 ) -> Result<(), ProcessError> {
     let app = image
-        .checked_application_path(selection)
+        .checked_settings_account_path(selection)
         .map_err(|_| ProcessError::Rejected)?;
+    let probe = if image.saved_chat_only() {
+        Probe::SettingsLogin(SettingsLogin(()))
+    } else {
+        Probe::Login
+    };
     // Initial admission expires, but this already-authorized bounded operation
     // retains the exact image and selection through its final account proof.
     let valid = || image.owns_selection(selection) && current();
     let deadline = deadline.min(Instant::now() + Duration::from_secs(180));
     run_probe(
-        image.held_image(),
+        image,
         app,
         profile,
         profile.home(),
         deadline,
         valid,
-        Probe::Login,
+        probe,
         |io| exchange(io, progress),
     )?;
     image

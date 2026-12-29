@@ -12,9 +12,12 @@ use std::{
     process::Command,
     sync::Arc,
 };
+#[path = "fixtures/cargo_target.rs"]
+mod cargo_target;
+
 #[test]
 fn original_saved_presenter_navigation_private_notes_and_lazy_assets() {
-    let target = fs::canonicalize(std::env::var_os("CARGO_TARGET_DIR").unwrap()).unwrap();
+    let target = fs::canonicalize(cargo_target::cargo_test_target()).unwrap();
     let text = target.to_str().unwrap();
     let target = Path::new(text.strip_prefix(r"\\?\").unwrap_or(text));
     let mut token = [0; 16];
@@ -42,6 +45,7 @@ fn original_saved_presenter_navigation_private_notes_and_lazy_assets() {
     OrdinaryWorker::initialize_new_workspace(profile.clone()).unwrap();
     let original = |mode| {
         let out = Command::new("node")
+            .env("CARGO_TARGET_DIR", target)
             .arg(
                 PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                     .join("../../../test/fixtures/native-work-presenter.mjs"),

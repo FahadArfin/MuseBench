@@ -2,12 +2,16 @@
 use super::*;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
+#[path = "ordinary_diff_private_test.rs"]
+pub(super) mod diff_proof;
+
 const REQUEST: &str = "Outline a small release plan and identify the first task.";
 const SIDE: &str = "Check the welcome screen.\nList any keyboard navigation issues.";
 const PROJECT: &str = "Visual workspace";
 
 #[derive(Clone, Copy, Debug)]
 enum Stage {
+    Studio,
     Muse,
     MuseDraft,
     Home,
@@ -32,12 +36,13 @@ enum Stage {
     NarrowHome,
     Account,
     Search,
-    Projects,
     Work,
     Spaces,
     Sites,
     Finance,
+    SearchResults,
     SeededChat,
+    ReviewSummary,
     Profile,
     Settings,
 }
@@ -56,6 +61,7 @@ fn ready(v: &OrdinaryStartupView, w: &Window, cx: &App, stage: Stage) -> bool {
         }
         Stage::DraftHome => v.section == Section::Code && v.selected.is_none()
             && !v.navigation.reviewing_navigation() && draft.as_ref() == REQUEST,
+        Stage::Studio=>v.studio.open,
         Stage::Home => v.section == Section::Code && v.selected.is_none()
             && !v.navigation.reviewing_navigation() && draft.is_empty(),
         Stage::ProjectForm => v.section == Section::Code && v.selected.is_none()
@@ -89,9 +95,9 @@ fn ready(v: &OrdinaryStartupView, w: &Window, cx: &App, stage: Stage) -> bool {
         Stage::Created => v.section == Section::Code
             && v.selected.as_ref().is_some_and(|s| s.task_id.is_some())
             && !v.navigation.reviewing_navigation() && draft.is_empty(),
+        Stage::SearchResults => v.section == Section::Code && v.chat_library.has_results(),
         Stage::Search => v.section == Section::Code && v.chat_library.is_open(),
         Stage::Account => v.section == Section::Code && v.account_open,
-        Stage::Projects => v.section == Section::Projects && w.viewport_size().width >= px(1000.),
         Stage::NarrowHome => v.section == Section::Code && v.welcome_open
             && !v.navigation.reviewing_navigation() && draft.is_empty()
             && w.viewport_size().width <= px(820.),
@@ -105,6 +111,7 @@ fn ready(v: &OrdinaryStartupView, w: &Window, cx: &App, stage: Stage) -> bool {
             && w.viewport_size().width >= px(1000.),
         Stage::Finance => v.section == Section::Finance && !v.finance.is_busy()
             && w.viewport_size().width >= px(1000.),
+        Stage::ReviewSummary => v.fixture_summary_ready(),
         Stage::SeededChat => v.section == Section::Code
             && v.selected.as_ref().is_some_and(|s| s.task_id.is_some())
             && !v.navigation.reviewing_navigation(),
@@ -231,6 +238,14 @@ pub(crate) fn run_connected_hub() {
 }
 
 pub(crate) fn run() {
+    render_workspace(false)
+}
+
+pub(crate) fn run_voice() {
+    render_workspace(true)
+}
+
+fn render_workspace(live_voice: bool) {
     let cwd = std::env::current_dir().unwrap();
     let path = cwd.join("visual-profile");
     assert!(!path.exists());
@@ -253,8 +268,14 @@ pub(crate) fn run() {
         .unwrap()
     };
     let WorkspaceStart::Saved(mut saved) = prepare(intent.profile_request().mode());
-    let seeded = std::env::var_os("MUSEBENCH_VISUAL_CHAT").is_some();
-    if seeded {
+    let seeded = live_voice || std::env::var_os("MUSEBENCH_VISUAL_CHAT").is_some();
+    let diff = !live_voice && std::env::var_os("MUSEBENCH_VISUAL_DIFF").is_some();
+    if diff {
+        drop(saved);
+        diff_proof::seed(&profile, &path);
+        let WorkspaceStart::Saved(reopened) = prepare(OrdinaryProfileMode::Existing);
+        saved = reopened;
+    } else if seeded {
         use musebench_platform::ordinary_profile::{
             OrdinarySavedComposer, OrdinarySavedNavigation as Nav,
         };
@@ -306,10 +327,119 @@ pub(crate) fn run() {
             };
             gpui_kit::open_window(options, cx, move |w, cx| {
                 cx.new(|cx| {
-                    let view = OrdinaryStartupView::new(saved, w, cx);
+                    let mut view = OrdinaryStartupView::new(saved, w, cx);
+                    // Never open a provider browser in a private window.
+                    view.personal_browser.default_chat_pending = false;
                     cx.spawn_in(w, async move |this, cx| {
+                        if !live_voice && std::env::var_os("MUSEBENCH_VISUAL_EXTENSIONS").is_some() {
+                            wait_when(&this, cx, Stage::Muse).await;
+                            this.update_in(cx, |v,w,cx| assert!(v.settings_overview(w,cx))).unwrap();
+                            wait_when(&this,cx,Stage::Settings).await;
+                            this.update_in(cx, |v,w,cx| assert!(v.select_settings_category("plugins",w,cx))).unwrap();
+                            capture_when(&this,cx,"settings.jpg",Stage::Category("plugins")).await;
+                            for (id, name) in [
+                                ("plugins","plugins.jpg"), ("skills","skills.jpg"), ("connectors","connectors.jpg"),
+                                ("hooks","hooks.jpg"), ("mcp","mcp.jpg"),
+                            ] {
+                                this.update_in(cx, |v,w,cx| assert!(v.select_customize_tab(id,w,cx))).unwrap();
+                                capture_when(&this,cx,name,Stage::Customize(id)).await;
+                                if id == "hooks" {
+                                    this.update_in(cx, |v,_,cx| v.fixture_catalog_item("hook:git-changes",cx)).unwrap();
+                                    capture_when(&this,cx,"template.jpg",Stage::Customize(id)).await;
+                                }
+                            }
+                            this.update_in(cx, |v,_,cx| v.fixture_catalog_item("mcp:linear",cx)).unwrap();
+                            capture_when(&this,cx,"setup.jpg",Stage::Customize("mcp")).await;
+                            for (tab, name) in [("plugins","install.jpg"), ("skills","import.jpg")] {
+                                this.update_in(cx, |v,w,cx| {
+                                    assert!(v.select_customize_tab(tab,w,cx));
+                                    v.show_catalog_manager(tab,cx);
+                                }).unwrap();
+                                capture_when(&this,cx,name,Stage::Customize(tab)).await;
+                            }
+                            this.update_in(cx, |v,w,cx| {
+                                w.resize(size(px(800.),px(760.)));
+                                assert!(v.select_customize_tab("plugins",w,cx));
+                            }).unwrap();
+                            capture_when(&this,cx,"compact.jpg",Stage::Customize("plugins")).await;
+                            this.update_in(cx, |v,_,cx| v.fixture_catalog_item("plugin:anthropics:code-review",cx)).unwrap();
+                            capture_when(&this,cx,"guide.jpg",Stage::Customize("plugins")).await;
+                            this.update_in(cx, |_,w,_| w.remove_window()).unwrap();
+                            return;
+                        }
+                        if !live_voice && std::env::var_os("MUSEBENCH_VISUAL_SETTINGS").is_some() {
+                            wait_when(&this, cx, Stage::Muse).await;
+                            this.update_in(cx, |v, w, cx| assert!(v.settings_overview(w, cx))).unwrap();
+                            capture_when(&this, cx, "overview.jpg", Stage::Settings).await;
+                            for (id, name) in [
+                                ("general", "general.jpg"), ("notifications", "notifications.jpg"),
+                                ("account", "account.jpg"), ("code", "code.jpg"),
+                                ("voice", "voice.jpg"), ("connections", "connections.jpg"),
+                                ("shortcuts", "shortcuts.jpg"), ("desktop", "desktop.jpg"),
+                                ("mobile", "mobile.jpg"), ("memory", "memory.jpg"),
+                                ("billing", "billing.jpg"),
+                            ] {
+                                this.update_in(cx, |v, w, cx| assert!(v.select_settings_category(id, w, cx))).unwrap();
+                                capture_when(&this, cx, name, Stage::Category(id)).await;
+                            }
+                            this.update_in(cx, |_, w, cx| {
+                                w.resize(size(px(800.), px(760.)));
+                                let prefs = serde_json::Map::from_iter([("theme".into(), serde_json::json!("light"))]);
+                                crate::settings_destination::apply_appearance_preferences(&prefs, w, cx);
+                                cx.notify();
+                            }).unwrap();
+                            capture_when(&this, cx, "compact.jpg", Stage::Category("billing")).await;
+                            this.update_in(cx, |v, w, cx| {
+                                v.appearance.apply(w,cx);
+                                w.resize(size(px(1200.), px(850.)));
+                            }).unwrap();
+                            for (plans, name) in [(true, "plans.jpg"), (false, "analytics.jpg")] {
+                                this.update_in(cx, |v, w, cx| v.fixture_usage_tab(plans, w, cx)).unwrap();
+                                capture_when(&this, cx, name, Stage::Category("billing")).await;
+                            }
+                            this.update_in(cx, |_, w, _| w.remove_window()).unwrap();
+                            return;
+                        }
+                        if live_voice {
+                            wait_when(&this, cx, Stage::SeededChat).await;
+                            OrdinaryStartupView::exercise_voice_composer(&this, cx).await;
+                            this.update_in(cx, |_, w, _| w.remove_window()).unwrap();
+                            return;
+                        }
+                        if seeded && std::env::var_os("MUSEBENCH_VISUAL_WAVEFORM").is_some() {
+                            wait_when(&this, cx, Stage::SeededChat).await;
+                            this.update_in(cx, |v,w,cx| v.fixture_voice_setup(0,w,cx)).unwrap();
+                            capture_when(&this,cx,"idle.jpg",Stage::SeededChat).await;
+                            for (pressed, name) in [(false,"hover.jpg"), (true,"pressed.jpg")] {
+                                this.update_in(cx, |_,w,cx| OrdinaryStartupView::preview_waveform_pointer(pressed,w,cx)).unwrap();
+                                capture_when(&this,cx,name,Stage::SeededChat).await;
+                            }
+                            // Close before mouse-up so this visual check cannot start a call.
+                            this.update_in(cx, |_,w,_| w.remove_window()).unwrap();
+                            return;
+                        }
+                        if diff {
+                            diff_proof::exercise(&this, cx).await;
+                            this.update_in(cx, |_, w, _| w.remove_window()).unwrap();
+                            return;
+                        }
                         if seeded {
                             capture_when(&this, cx, "chat.jpg", Stage::SeededChat).await;
+                            if std::env::var_os("MUSEBENCH_VISUAL_SEARCH").is_some() {
+                                this.update_in(cx, |v, w, cx| {
+                                    v.search_project_chats(w, cx);
+                                    v.search_project_chats(w, cx);
+                                }).unwrap();
+                                capture_when(&this, cx, "results.jpg", Stage::SearchResults).await;
+                                this.update_in(cx, |v, _, cx| { v.chat_library.dismiss(); cx.notify(); }).unwrap();
+                            }
+                            if std::env::var_os("MUSEBENCH_VISUAL_VOICE").is_some(){
+                                for (stage,name) in ["composer-empty.jpg","dictate-setup.jpg","call-setup.jpg","access.jpg","reasoning.jpg"].into_iter().enumerate(){
+                                    this.update_in(cx,|v,w,cx|v.fixture_voice_setup(stage,w,cx)).unwrap();
+                                    capture_when(&this,cx,name,Stage::SeededChat).await;
+                                }
+                                this.update_in(cx,|v,w,cx|v.fixture_voice_setup(5,w,cx)).unwrap();
+                            }
                             // In-memory design samples only. Never persist example tool results.
                             this.update_in(cx,|v,_,cx|{
                                 assert_eq!(v.messages.len(),2);
@@ -328,6 +458,17 @@ pub(crate) fn run() {
                             capture_when(&this,cx,"sample-conversation.jpg",Stage::SeededChat).await;
                             this.update_in(cx,|v,_,cx|{v.fixture_activity();v.remeasure_activity();cx.notify();}).unwrap();
                             capture_when(&this,cx,"sample-activity.jpg",Stage::SeededChat).await;
+                            if std::env::var_os("MUSEBENCH_VISUAL_VOICE").is_some(){
+                                this.update_in(cx,|v,w,cx|{
+                                    assert!(v.workspace_shortcut(&Keystroke::parse("ctrl-.").unwrap(),w,cx));
+                                    assert!(v.summary_visible());
+                                }).unwrap();
+                                capture_when(&this,cx,"summary.jpg",Stage::SeededChat).await;
+                                this.update_in(cx,|v,w,cx|{
+                                    assert!(v.workspace_shortcut(&Keystroke::parse("ctrl-shift-s").unwrap(),w,cx));
+                                    assert!(!v.summary_visible());
+                                }).unwrap();
+                            }
                             this.update_in(cx,|v,_,cx|{
                                 v.tool_activity=Default::default();
                                 for turn in 1..32 {
@@ -484,6 +625,20 @@ pub(crate) fn run() {
                                 v.switch_product(false, w, cx);
                                 assert!(v.section == Section::Code);
                             }).unwrap();
+                            if std::env::var_os("MUSEBENCH_VISUAL_ROOM").is_some(){
+                                for (office,name) in [(true,"office.jpg"),(false,"list.jpg")]{
+                                    this.update_in(cx,|v,_,cx|{v.sample_office=Some(office);cx.notify();}).unwrap();
+                                    capture_when(&this,cx,name,Stage::Home).await;
+                                }
+                                for (mode,name) in ["images.jpg","video.jpg","objects.jpg"].into_iter().enumerate(){
+                                    this.update_in(cx,|v,_,cx|{v.sample_office=None;v.personal_product=true;v.section=Section::Work;v.studio.open=true;v.studio.mode=mode;cx.notify();}).unwrap();
+                                    capture_when(&this,cx,name,Stage::Studio).await;
+                                }
+                                this.update_in(cx,|v,_,cx|{v.studio.mode=0;v.studio.object=Some(0);cx.notify();}).unwrap();
+                                capture_when(&this,cx,"placement.jpg",Stage::Studio).await;
+                                this.update_in(cx,|_,w,_|w.remove_window()).unwrap();
+                                return;
+                            }
                             capture_when(&this, cx, "home.jpg", Stage::Home).await;
                             this.update_in(cx, |v, w, cx| {
                                 assert_eq!(v.motion.position,1.);
@@ -524,6 +679,15 @@ pub(crate) fn run() {
                                 assert_eq!(v.navigation.request.read(cx).value().as_ref(), REQUEST);
                                 v.navigate_saved(navigation::Action::CreateProject(
                                     PROJECT.into(), String::new(), String::new()), w, cx);
+                            }).unwrap();
+                            // A project opens its empty hub. Creating it must neither send
+                            // the Home draft nor silently create the first conversation.
+                            capture_when(&this, cx, "empty-project.jpg", Stage::EmptyProject).await;
+                            this.update_in(cx, |v, w, cx| {
+                                assert_eq!(v.navigation.request.read(cx).value().as_ref(), REQUEST);
+                                let project = v.selected.as_ref().unwrap().project_id.clone();
+                                v.navigate_saved(navigation::Action::CreateChat(
+                                    project, REQUEST.to_owned(), true), w, cx);
                             }).unwrap();
                             capture_when(&this, cx, "created.jpg", Stage::Created).await;
                             this.update_in(cx, |v, _, cx| {
@@ -569,7 +733,6 @@ pub(crate) fn run() {
                             // cloud actions, provider calls or sharing controls are activated.
                             for (section, name, stage) in [
                                 (Section::Home, "code-home.jpg", Stage::CodeDirectory),
-                                (Section::Projects, "projects.jpg", Stage::Projects),
                                 (Section::Imports, "imports.jpg", Stage::Imports),
                                 (Section::Work, "work.jpg", Stage::Work),
                                 (Section::Spaces, "spaces.jpg", Stage::Spaces),
@@ -647,6 +810,40 @@ pub(crate) fn run() {
             })
             .unwrap();
         });
+    if live_voice {
+        assert!(profile.voice_keywords().is_err());
+        assert!(cwd.join("voice-verified.json").is_file());
+        return;
+    }
+    if std::env::var_os("MUSEBENCH_VISUAL_EXTENSIONS").is_some() {
+        for name in ["settings","plugins","skills","connectors","hooks","mcp","setup","compact","install","import","guide","template"] {
+            assert!(cwd.join(format!("{name}.jpg")).metadata().unwrap().len() > 10000);
+        }
+        return;
+    }
+    if std::env::var_os("MUSEBENCH_VISUAL_SETTINGS").is_some() {
+        for name in ["overview","general","notifications","account","code","voice","connections","shortcuts","desktop","mobile","memory","billing","plans","analytics","compact"] {
+            assert!(cwd.join(format!("{name}.jpg")).metadata().unwrap().len() > 10000);
+        }
+        return;
+    }
+    if seeded && std::env::var_os("MUSEBENCH_VISUAL_WAVEFORM").is_some() {
+        for name in ["idle.jpg","hover.jpg","pressed.jpg"] {
+            assert!(cwd.join(name).metadata().unwrap().len()>10000);
+        }
+        return;
+    }
+    if diff {
+        let uncertain = std::env::var("MUSEBENCH_VISUAL_DIFF").as_deref() == Ok("uncertain");
+        assert!(cwd.join(if uncertain { "diff-after.jpg" } else { "diff-restored.jpg" }).is_file());
+        return;
+    }
+    if !seeded && std::env::var_os("MUSEBENCH_VISUAL_ROOM").is_some() {
+        for name in ["office.jpg","list.jpg","images.jpg","video.jpg","objects.jpg","placement.jpg"] {
+            assert!(cwd.join(name).metadata().unwrap().len()>10000,"missing capture {name}");
+        }
+        return;
+    }
     assert!(cwd.join(if seeded { "chat.jpg" } else { "home.jpg" }).is_file()
         && cwd.join("profile.jpg").is_file() && cwd.join("settings.jpg").is_file());
     if !seeded {

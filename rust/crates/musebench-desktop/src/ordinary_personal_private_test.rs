@@ -11,6 +11,8 @@ mod sharing { include!("ordinary_spaces_private_window_test.rs"); }
 struct Fixture {
     port: u16,
     #[serde(default)]
+    viewport_only: bool,
+    #[serde(default)]
     spaces_host: bool,
     #[serde(default)]
     voice: bool,
@@ -57,6 +59,23 @@ fn desktop_name(handle: isize) -> String {
 fn private_workspace_visuals() {
     verify_private_desktop();
     crate::ordinary_startup_view::workspace_visuals::run();
+}
+
+#[cfg(debug_assertions)]
+#[::core::prelude::v1::test]
+#[ignore = "uses separate paid Meta API credits with synthetic WAVs on an isolated Windows desktop"]
+fn private_muse_voice_composer() {
+    verify_private_desktop();
+    assert_eq!(std::env::var("MB_TEST_FEATURES").as_deref(), Ok("live-composer"));
+    crate::ordinary_startup_view::workspace_visuals::run_voice();
+}
+
+#[cfg(debug_assertions)]
+#[::core::prelude::v1::test]
+#[ignore = "requires an isolated Windows desktop and the bundled inert chat peer"]
+fn private_chat_enter_window() {
+    verify_private_desktop();
+    crate::ordinary_startup_view::local_cli::private_window::chat_enter::run();
 }
 
 #[cfg(debug_assertions)]
@@ -134,6 +153,10 @@ impl Journey {
         let Some(tab) = pane.tab(kind) else {
             return Ok(false);
         };
+        // Script execution alone also succeeds inside an invisible WebView.
+        if !tab.state.borrow().visible || !tab.view.read(cx).visible() {
+            return Ok(false);
+        }
         if tab.state.borrow().failed {
             return Err("fixture navigation failed".into());
         }
@@ -443,6 +466,7 @@ fn private_personal_window_phase() {
                 move |window, cx| {
                     cx.new(|cx| {
                         let mut view = OrdinaryStartupView::new(saved, window, cx);
+                        view.personal_browser.default_chat_pending = false;
                         view.personal_browser.fixture_routes = Some(Routes::Fixture {
                             origin: format!("http://127.0.0.1:{}", spec.port),
                         });
@@ -461,7 +485,7 @@ fn private_personal_window_phase() {
                             let mut speech = spec.voice.then(composer::SpeechCheck::default);
                             let clock = Instant::now();
                             let mut run = Journey {
-                                step: Step::Draft,
+                                step: if spec.viewport_only { Step::OpenBot } else { Step::Draft },
                                 reading: false,
                                 answer: Default::default(),
                                 reopen,

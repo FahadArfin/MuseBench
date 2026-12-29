@@ -192,6 +192,10 @@ impl Library {
         self.query.read(cx).focus_handle(cx).focus(window,cx);
     }
     pub(super) fn is_open(&self) -> bool { self.visible }
+    #[cfg(test)]
+    pub(super) fn has_results(&self) -> bool {
+        self.visible && self.matches.as_ref().is_some_and(|page| !page.items.is_empty())
+    }
     pub(super) fn private_library_visible(&self) -> bool {
         self.visible && (self.excerpt_pending || self.reading.as_ref().is_some_and(reader::Reading::reviewing_excerpt))
             || self.showing_imports()
@@ -524,6 +528,7 @@ impl OrdinaryStartupView {
                         m.start+1,m.start+m.items.len(),
                         m.total
                     ),
+                    Some(m) if m.total == 0 => "No chats found".into(),
                     Some(m) if m.total == 1 => "1 chat".into(),
                     Some(m) => format!("{} chats", m.total),
                     None => "The results changed or could not be read. Search again or select a smaller project.".into(),
@@ -675,15 +680,15 @@ impl OrdinaryStartupView {
         if self.chat_library.waiting_for_query && self.chat_library.selected.is_none() {
             return panel;
         }
-        panel = panel.child(div().id("ordinary.saved.search-projects").role(Role::Heading)
+        panel = panel.child(div().flex().items_center().justify_between().gap_2()
+            .child(div().id("ordinary.saved.search-projects").role(Role::Heading)
                 .font_weight(FontWeight::SEMIBOLD).text_size(px(15.))
-                .border_t_1().border_color(cx.theme().border).pt_3()
                 .aria_label(if self.chat_library.selected.is_some() { "Chat details" } else { "Project chats" })
-                .child(if self.chat_library.selected.is_some() { "Chat details" } else { "Project chats" }))
-            .child(div().id("ordinary.saved.search-notice").role(Role::Status)
+                .child(if self.chat_library.selected.is_some() { "Chat details" } else { "Chats" }))
+            .child(div().min_w_0().id("ordinary.saved.search-notice").role(Role::Status)
                 .text_size(px(12.)).text_color(cx.theme().muted_foreground)
                 .aria_label(self.chat_library.notice.clone())
-                .child(self.chat_library.notice.clone()));
+                .child(self.chat_library.notice.clone())));
         if self.chat_library.matches.as_ref().is_some_and(|page| page.project_scope.as_deref().is_some_and(|scope|
             !project_search_scope_current(true, Some(scope), self.chat_library.current_project,
                 self.selected.as_ref().map(|selection|selection.project_id.as_str())))) {
@@ -852,7 +857,7 @@ impl OrdinaryStartupView {
                 .overflow_y_scroll()
                 .flex()
                 .flex_col()
-                .gap_2();
+                .gap_1();
             for (i, row) in items.items.iter().enumerate() {
                 let row = row.clone();
                 let project_scope = items.project_scope.clone();
@@ -875,40 +880,56 @@ impl OrdinaryStartupView {
                 if row.archived { metadata.push_str(" · Archived"); }
                 else if row.pinned { metadata.push_str(" · Pinned"); }
                 let snippet = row.message_id.as_ref().map(|_| row.snippet.clone()).filter(|s| !s.is_empty());
-                let mut result = div().rounded_lg().border_1().border_color(cx.theme().border)
-                    .bg(cx.theme().background).p_2().flex().flex_col().gap_1()
-                    .child(Button::new(("ordinary.saved.search-result", i))
-                        .ghost().w_full().justify_start()
-                        .child(div().w_full().min_w_0().truncate().child(title))
-                        .accessibility_label(format!("Review chat · {label}"))
-                        .on_activate(
-                            busy,
-                            cx.listener(move |this, _, w, cx| {
-                                if this.chat_library.generation != generation || this.busy()
-                                    || this.section != Section::Code || !this.chat_library.visible
-                                    || this.selected != selected || this.chat_library.pinned_only != pinned
-                                    || !profile.ptr_eq(&Arc::downgrade(&this.saved.profile))
-                                    || this.saved.generation != owner_generation
-                                    || !w.is_visible() || !w.is_window_active()
-                                    || this.chat_library.query.update(cx, |field, cx| field.marked_text_range(w, cx).is_some())
-                                    || !project_search_scope_current(project_scope.is_some(), project_scope.as_deref(),
-                                        this.chat_library.current_project,
-                                        this.selected.as_ref().map(|selection|selection.project_id.as_str())) { return; }
-                                let current_query = this.chat_library.query.read(cx).value();
-                                if !this.chat_library.matches.as_ref().is_some_and(|page|
-                                    page.query == rendered_query && page.project_scope == project_scope
-                                        && page.items.get(i) == Some(&row)
-                                        && search_page_current(&rendered_query, current_query.as_ref(), &revision,
-                                            &page.revision, rendered_start, page.start,
-                                            archived, this.chat_library.include_archived)) { return; }
-                                this.chat_library.select_row(row.clone(), w, cx);
-                                cx.notify();
-                            }),
-                        ))
-                    .child(div().px_3().text_size(px(12.)).text_color(cx.theme().muted_foreground)
-                        .child(metadata));
-                if let Some(snippet) = snippet {
-                    result = result.child(div().px_3().pb_1().text_size(px(13.)).child(snippet));
+                let text = div().flex_1().min_w_0().flex().flex_col()
+                    .child(div().truncate().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(title))
+                    .child(div().truncate().text_size(px(12.)).text_color(cx.theme().muted_foreground)
+                        .child(match snippet {
+                            Some(preview) => format!("{metadata}  ·  {preview}"),
+                            None => metadata,
+                        }));
+                let archived_row = row.archived;
+                let icon = if row.pinned { ShellIcon::Pin } else { ShellIcon::MessageSquare };
+                // Both controls must validate the exact result and scope that were rendered.
+                let activate = move |this: &mut Self, manage: bool, w: &mut Window, cx: &mut Context<Self>| {
+                    if this.chat_library.generation != generation || this.busy()
+                        || this.section != Section::Code || !this.chat_library.visible
+                        || this.selected != selected || this.chat_library.pinned_only != pinned
+                        || !profile.ptr_eq(&Arc::downgrade(&this.saved.profile))
+                        || this.saved.generation != owner_generation
+                        || !w.is_visible() || !w.is_window_active()
+                        || this.chat_library.query.update(cx, |field, cx| field.marked_text_range(w, cx).is_some())
+                        || !project_search_scope_current(project_scope.is_some(), project_scope.as_deref(),
+                            this.chat_library.current_project,
+                            this.selected.as_ref().map(|selection|selection.project_id.as_str())) { return; }
+                    let current_query = this.chat_library.query.read(cx).value();
+                    if !this.chat_library.matches.as_ref().is_some_and(|page|
+                        page.query == rendered_query && page.project_scope == project_scope
+                            && page.items.get(i) == Some(&row)
+                            && search_page_current(&rendered_query, current_query.as_ref(), &revision,
+                                &page.revision, rendered_start, page.start,
+                                archived, this.chat_library.include_archived)) { return; }
+                    if manage || row.archived {
+                        this.chat_library.select_row(row.clone(), w, cx);
+                    } else {
+                        this.open_library_target(row.clone(), w, cx);
+                    }
+                    cx.notify();
+                };
+                let open = activate.clone();
+                let action = if archived_row { "Review archived chat" } else { "Open chat" };
+                let mut result = div().w_full().min_w_0().flex_none().flex().items_center().gap_1()
+                    .child(div().flex_1().min_w_0().child(Button::new(("ordinary.saved.search-result", i))
+                        .ghost().w_full().h(px(52.)).rounded_lg().justify_start()
+                        .child(div().w_full().min_w_0().flex().items_center().gap_3()
+                            .child(Icon::new(icon).size(px(16.)).text_color(cx.theme().muted_foreground))
+                            .child(text))
+                        .accessibility_label(format!("{action} · {label}"))
+                        .on_activate(busy, cx.listener(move |this, _, w, cx| open(this, false, w, cx)))));
+                if !archived_row {
+                    result = result.child(Button::new(("ordinary.saved.search-manage", i))
+                        .ghost().compact().icon(ShellIcon::Ellipsis)
+                        .tooltip("Chat options").accessibility_label(format!("Chat options · {label}"))
+                        .on_activate(busy, cx.listener(move |this, _, w, cx| activate(this, true, w, cx))));
                 }
                 rows = rows.child(result);
             }
@@ -968,6 +989,7 @@ impl OrdinaryStartupView {
         }
         let generation = library.generation;
         let request = hits.request;
+        if hits.page.as_ref().is_some_and(|page| page.total == 0) { return panel; }
         let heading = "Projects";
         panel = panel.child(div().id("ordinary.saved.folders.heading").role(Role::Heading)
             .font_weight(FontWeight::SEMIBOLD).text_size(px(15.))
@@ -979,7 +1001,6 @@ impl OrdinaryStartupView {
             return panel.child(div().id("ordinary.saved.folders.status").role(Role::Status)
                 .aria_label(status).child(status));
         };
-        if page.total == 0 { return panel.child("No matching projects."); }
         let end = page.start + page.projects.len();
         if page.total > page.projects.len() {
             let mut pager = div().flex().flex_wrap().gap_2()
@@ -1007,10 +1028,12 @@ impl OrdinaryStartupView {
             let id = project.id.clone();
             let label = project.label();
             rows = rows.child(Button::new(("ordinary.saved.folders.open", index))
-                .ghost().w_full().justify_start()
-                .icon(Icon::new(ShellIcon::Folder).text_color(cx.theme().muted_foreground))
+                .ghost().w_full().h(px(40.)).rounded_lg().justify_start()
                 .accessibility_label(format!("Open project · {label}"))
-                .label(label).on_activate(busy, cx.listener(move |view, _, w, cx| {
+                .child(div().w_full().min_w_0().flex().items_center().gap_3()
+                    .child(Icon::new(ShellIcon::Folder).size(px(16.)).text_color(cx.theme().muted_foreground))
+                    .child(div().flex_1().min_w_0().truncate().child(label)))
+                .on_activate(busy, cx.listener(move |view, _, w, cx| {
                     if view.library_projects_current(generation, request, w, cx)
                         && view.open_project_overview(id.clone(), w, cx) {
                         view.chat_library.dismiss();

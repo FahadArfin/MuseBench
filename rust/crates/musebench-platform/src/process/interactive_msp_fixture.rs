@@ -107,6 +107,7 @@ fn with_owned_inert_peer<T>(
     let task = task.to_owned();
     let command = opening_command.to_owned();
     let account_fixture=mode.starts_with("billing-")&&mode!="billing-api-child";
+    let late_fork = mode == "fork-late-create";
     let worker = std::thread::spawn(move || {
         let image = File::open(&app).unwrap();
         let helper = run_cwd.join("MuseBenchPilot.exe");
@@ -143,7 +144,17 @@ fn with_owned_inert_peer<T>(
                     &events,
                     &|session, deadline| {
                         let opening = inside.life.lock().unwrap().opened.is_none();
-                        current(opening, session, deadline)
+                        let valid = current(opening, session, deadline);
+                        if late_fork && !opening && valid {
+                            // The inert peer must return its identity after the actual
+                            // deadline but within the two-second observation window.
+                            // Local review and durable admission consume variable time.
+                            let left = deadline.saturating_duration_since(Instant::now());
+                            let expiry = std::time::SystemTime::now() + left;
+                            let millis = expiry.duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+                            fs::write(run_cwd.join("fork-deadline-ms"), millis.to_string()).unwrap();
+                        }
+                        valid
                     },
                 )
             },

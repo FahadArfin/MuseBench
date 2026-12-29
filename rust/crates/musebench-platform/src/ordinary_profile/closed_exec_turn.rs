@@ -13,7 +13,7 @@ mod context;
 mod temporary_chat;
 pub use temporary_chat::TemporaryChatTarget;
 pub use context::{SavedTurnFile,StoredMessageSource};
-pub(super) use context::{IndexAction, EditLease, EditStamp, assemble_for as assemble_primary_context, draft_file_snapshot,reviewer_snapshot,PreparedContext,ReviewedCheckout};
+pub(super) use context::{IndexAction, EditLease, EditStamp, assemble_for as assemble_primary_context, draft_file_snapshot,reviewer_snapshot,PreparedContext,ReviewedCheckout,ReportCheckout};
 pub(super) fn primary_changes(roots:&OrdinarySourceRoots, workspace:&OrdinaryModelWorkspace, root:&str, before:&Value, deadline:Instant)->Result<Value>{
     context::run_change_finish(roots,workspace,root,before,deadline).map(|result|result.record)
 }
@@ -60,6 +60,8 @@ pub use sequence::{QueueResumeState,RetainedQueueResume,SavedQueueSequence,Revie
 
 #[derive(Clone, Debug)]
 pub struct SavedExecInput {
+    // Issued only after an explicit Chat only action and local readiness checks.
+    chat_only: bool,
     pub files:Vec<SavedTurnFile>,
     queued: Option<QueuedPlan>,
     goal: Option<goal::GoalTurn>,
@@ -81,6 +83,8 @@ pub struct SavedExecResult {
     pub result: String,
     pub acceptance: String,
     pub cleanup_confirmed: bool,
+    /// Live classification only. Never persist CLI diagnostics or infer them on recovery.
+    pub fault: Option<RestrictedTurnFault>,
 }
 #[derive(PartialEq, Eq)]
 struct Rows {
@@ -354,13 +358,44 @@ struct MobileTurnGrant {
 pub struct SavedExecReview {
     mobile: Option<Arc<MobileTurnGrant>>,
     navigation:Option<SavedChatNavigation>,
-    connected_draft:bool,
+    navigation_admitted:bool,
     source: Source,
     input: SavedExecInput,
     prepared: context::PreparedContext,
     slot: Option<File>,
 }
 impl SavedExecReview {
+    pub fn can_chat_only(&self) -> bool {
+        self.is_background_eligible()
+            && self.mobile.is_none()
+            && self.source.roots.work_controller.is_none()
+            && self.source.rows.draft.is_some()
+            && self.input.mode == RestrictedTurnMode::ChatNoShell
+            && self.input.files.is_empty()
+            && self.prepared.attachments.is_empty()
+            && self.prepared.summary["replayedFiles"] == 0
+            && self.prepared.summary.get("recentContext").is_none()
+            && parse(&self.source.rows.task).is_ok_and(|task| {
+                (task["promptQueue"].is_null() || task["promptQueue"].as_array().is_some_and(Vec::is_empty))
+                    && task["goal"]["status"] != "active"
+                    && task["goal"]["driver"]["armed"] != true
+                    && task["reviewContract"].is_null()
+            })
+    }
+
+    pub(crate) fn choose_chat_only(&mut self) -> Result<()> {
+        if self.input.chat_only || !self.can_chat_only() {
+            return Err(Unsupported);
+        }
+        self.input.chat_only = true;
+        self.prepared.summary["receipt"]["nativeChatOnly"] = json!(true);
+        Ok(())
+    }
+
+    pub(crate) fn chat_only(&self) -> bool {
+        self.input.chat_only
+    }
+
     pub(crate) fn schedule_deadline(&self) -> Option<Instant> {
         self.input.goal.as_ref().map(|g|g.deadline).or_else(|| self.source.scheduled.as_ref().map(|occurrence| occurrence.deadline()))
     }
@@ -491,6 +526,7 @@ impl SavedExecReview {
                 !t["runs"].as_array().is_some_and(Vec::is_empty){return Err(Stale);}
         }
         let input = SavedExecInput {
+            chat_only: false,
             files:refs,
             queued,
             goal:goal.cloned(),
@@ -525,7 +561,7 @@ impl SavedExecReview {
             prepared,
             mobile: mobile.map(|(_, grant)| grant),
             slot: scheduled.map(|(_,slot)|slot),
-            navigation:None,connected_draft:false,
+            navigation:None,navigation_admitted:false,
         })
     }
     pub fn input(&self) -> &SavedExecInput {
@@ -559,7 +595,7 @@ impl SavedExecReview {
             return Err(Unsupported);
         }
         let queue_source=self.input.queued.as_ref().filter(|q|q.resumed).map(|q|(q.id.clone(),sequence::SequenceBasis::read(&self.source)));
-        if self.mobile.is_some() && (!self.connected_draft || self.navigation.is_none()) {
+        if self.mobile.is_some() && (!self.navigation_admitted || self.navigation.is_none()) {
             return Err(Stale);
         }
         let transaction=if self.navigation.is_some(){Some(self.claim_draft(deadline)?)}else{None};
@@ -812,6 +848,7 @@ impl SavedExecAdmission {
             result: result.into(),
             acceptance: acceptance.into(),
             cleanup_confirmed: outcome.cleanup_confirmed,
+            fault: outcome.fault,
         };
         let capture = if matches!(result, "completed" | "failed" | "cancelled") {
             // A slow workspace may lose its change report. Leave time to

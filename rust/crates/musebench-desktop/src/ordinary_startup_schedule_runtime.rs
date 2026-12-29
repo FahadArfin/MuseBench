@@ -10,6 +10,32 @@ use musebench_platform::{
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+fn scheduled_permission_summary(spec: &ScheduleSpec) -> String {
+    let options = &spec.run_options;
+    format!("Project ID · {}\nModel · {} · {} reasoning · approval {} · full access {}\nPrompt · {}",
+        spec.project_id, options.model.as_deref().unwrap_or("Muse default"), options.reasoning,
+        options.approval, if spec.full_access { "on" } else { "off" }, spec.prompt)
+}
+
+#[cfg(test)]
+mod permission_tests {
+    use super::*;
+    #[::core::prelude::v1::test]
+    fn preview_includes_project_prompt_and_saved_permissions() {
+        let spec = ScheduleSpec {
+            title: "Review".into(), project_id: "project-1".into(), prompt: "Inspect changes".into(),
+            start_at: "2030-01-01T00:00:00Z".into(), interval_minutes: 60, max_runs: 3,
+            run_options: musebench_core::schedules_protocol::RunOptions {
+                budget: "standard".into(), model: Some("model-1".into()), reasoning: "high".into(), approval: "ask".into(),
+            }, full_access: false,
+        };
+        let preview = scheduled_permission_summary(&spec);
+        for expected in ["project-1", "Inspect changes", "model-1", "approval ask", "full access off"] {
+            assert!(preview.contains(expected), "missing {expected}");
+        }
+    }
+}
+
 #[cfg(all(test, feature="standalone", debug_assertions))]
 #[path="ordinary_schedule_wake_private_test.rs"]
 pub(in crate::ordinary_startup_view) mod private_wake;
@@ -599,13 +625,17 @@ impl OrdinaryStartupView {
         }
         true
     }
-    fn schedule_runtime_pause(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn schedule_runtime_pause(&mut self, window: &mut Window, cx: &mut Context<Self>, kill: bool) {
         if self.schedule_runtime.pausing || self.schedule_runtime.draining {
             return;
         }
         let Some(runtime) = self.schedule_runtime.timer.clone() else {
             return;
         };
+        if kill {
+            runtime.stop_and_fence();
+            self.schedule_runtime.message = "Stopping this schedule's current run and pausing future runs…".into();
+        }
         self.schedule_runtime.pausing = true;
         let task = cx.background_executor().spawn({
             let runtime = runtime.clone();
@@ -632,9 +662,11 @@ impl OrdinaryStartupView {
                         return;
                     }
                     state.paused = true;
-                    state.message =
+                    state.message = if kill {
+                        "Future scheduled runs are paused. Any current run is stopping."
+                    } else {
                         "Future scheduled runs are paused. A current run continues until stopped."
-                            .into();
+                    }.into();
                     if !state.ticking && !runtime.running() {
                         state.timer = None;
                         state.timer_picker = None;
@@ -663,6 +695,7 @@ impl OrdinaryStartupView {
         let mut panel = div().flex().flex_col().gap_2();
         if let Some(runtime) = &state.timer {
             let displayed_runtime = Arc::clone(runtime);
+            let kill_runtime = Arc::clone(runtime);
             let displayed_run = runtime.current_run();
             let stop_disabled = displayed_run.is_none();
             panel = panel
@@ -672,7 +705,19 @@ impl OrdinaryStartupView {
                         .label("Pause future runs")
                         .on_activate(
                             busy || state.pausing || state.draining,
-                            cx.listener(|this, _, w, cx| this.schedule_runtime_pause(w, cx)),
+                            cx.listener(|this, _, w, cx| this.schedule_runtime_pause(w, cx, false)),
+                        ),
+                )
+                .child(
+                    Button::new("ordinary.schedules.runtime.kill")
+                        .label("Kill switch: stop run and pause this schedule")
+                        .on_activate(
+                            state.pausing || state.draining,
+                            cx.listener(move |this, _, w, cx| {
+                                if this.schedule_runtime.timer.as_ref().is_some_and(|current| Arc::ptr_eq(current, &kill_runtime)) {
+                                    this.schedule_runtime_pause(w, cx, true);
+                                }
+                            }),
                         ),
                 )
                 .child(
@@ -746,14 +791,11 @@ impl OrdinaryStartupView {
                     0 => "Once".to_owned(),
                     minutes => format!("Every {minutes} minutes"),
                 };
-                panel = panel.child(format!("{action} “{}”", review.title))
+                panel = panel.child(format!("Permission preview · {action} “{}”", review.title))
                     .child(format!("Project folder · {}", review.page.project_root()))
                     .child(format!("Saved time · {due} · {timezone} · {interval}"))
                     .child(format!("{left} attempts left of {} · {}", review.spec.max_runs, budget_label(&options.budget)))
-                    .child(format!("Model · {} · {} reasoning · approval {} · full access {}",
-                        options.model.as_deref().unwrap_or("Muse default"), options.reasoning,
-                        options.approval, if review.spec.full_access { "on" } else { "off" }))
-                    .child(format!("Prompt · {}",review.spec.prompt))
+                    .child(scheduled_permission_summary(&review.spec))
                     .child("Each occurrence sends this prompt to the configured provider and may incur usage. This native session uses approved Chat with full access off, approval set to ask, and standalone shell disabled. Its tools are read_file, search, write_file, and web_search; extra workspace tool opt-ins are off. Closing this window requests stop for a current run and pauses future occurrences; if pause cannot be confirmed, reopen to review. Reopening the full desktop follows the schedule’s saved original access settings. Re-review and re-arm it for each native session.")
                     .child(Button::new("ordinary.schedules.runtime.consent").label(if review.consent{"Acknowledged · change"}else{"I acknowledge these scheduled runs"}).on_activate(busy||state.busy(),cx.listener(|this,_,_,cx|{if let Some(review)=this.schedule_runtime.review.as_mut(){review.consent=!review.consent;}cx.notify();})))
                     .child(Button::new("ordinary.schedules.runtime.pick").label(if state.chosen.is_some(){"Choose a different Muse CLI"}else{"Choose Muse CLI"}).on_activate(busy||state.busy(),cx.listener(|this,_,w,cx|this.schedule_runtime_choose(w,cx))))

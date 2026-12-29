@@ -200,7 +200,7 @@ impl WindowsRunNotifications {
         data.hIcon = if icon.0 != 0 {
             HICON(icon.0 as *mut _)
         } else {
-            unsafe { LoadIconW(None, IDI_APPLICATION) }.map_err(|_| NoticeDelivery::Unsupported)?
+            crate::windows_background::shell_icon().map_err(|_| NoticeDelivery::Unsupported)?
         };
         for (dest, text) in [
             (data.szTip.as_mut_slice(), "MuseBench"),

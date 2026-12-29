@@ -14,7 +14,7 @@ include!("ordinary_settings_preferences.rs");
 // Keep the control names and actions on the original buttons while giving each
 // preference a consistent label, description, and compact control area.
 fn preference_heading(id: &'static str, title: &'static str, cx: &App) -> Stateful<Div> {
-    div().id(id).role(Role::Heading).text_size(px(18.))
+    div().id(id).role(Role::Heading).text_size(px(16.))
         .font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().foreground)
         .pt_3().pb_1().child(title)
 }
@@ -36,13 +36,13 @@ fn preference_row(
 }
 
 fn segment_surface(cx: &App) -> Div {
-    div().flex().items_center().gap(px(2.)).p(px(3.)).rounded_lg()
+    div().flex().items_center().gap(px(2.)).p(px(3.)).rounded(px(13.))
         .bg(cx.theme().muted)
 }
 
 fn segment_button(button: Button, selected: bool, cx: &App) -> Button {
     let theme = cx.theme();
-    button.ghost().compact().rounded(px(6.)).selected(selected).toggled(selected)
+    button.ghost().compact().rounded(px(10.)).selected(selected).toggled(selected)
         .border_1().border_color(if selected { theme.border } else { theme.muted })
         .bg(if selected { theme.background } else { theme.muted })
         .text_color(if selected { theme.foreground } else { theme.muted_foreground })
@@ -152,7 +152,7 @@ impl OrdinaryStartupView {
         };
         self.commit_appearance(review, next, key, window, cx);
     }
-    fn commit_appearance(&mut self, review: Arc<SavedAppearance>,
+    pub(super) fn commit_appearance(&mut self, review: Arc<SavedAppearance>,
         next: musebench_platform::ordinary_profile::OrdinaryAppearance, key: &'static str,
         window: &mut Window, cx: &mut Context<Self>) {
         if self.appearance.writing || self.busy() || self.closing || self.has_full_view()
@@ -163,7 +163,7 @@ impl OrdinaryStartupView {
         self.appearance.writing = true;
         let (saving, saved_label) = match key {
             "defaultReasoning" | "defaultApproval" => ("Saving new chat defaults…", "New chat defaults saved."),
-            "windowsDictation" => ("Saving voice settings…", "Voice settings saved."),
+            "windowsDictation" | "voiceCall" => ("Saving voice settings…", "Voice settings saved."),
             "notifyCompletion" | "notifyAttention" | "notificationSound" | "notificationTone" | "notificationIntensity" =>
                 ("Saving notification preferences…", "Notification preferences saved."),
             "enterToSend" | "showPredictions" | "musePredictions" | "autoPreviewFiles"
@@ -185,6 +185,7 @@ impl OrdinaryStartupView {
                         _=>"The change could not be confirmed. Reload saved preferences before making another change.",
                     }.into();}
                 }
+                if key == "voiceCall" {this.voice_preferences_finished(window,cx);}
                 cx.notify();
             });
         }).detach();
@@ -211,7 +212,7 @@ impl OrdinaryStartupView {
                 .flex().items_center().justify_between()
                 .bg(if enabled { cx.theme().primary } else { cx.theme().border });
             let thumb = div().size(px(16.)).rounded_full()
-                .bg(if enabled { cx.theme().primary_foreground } else { cx.theme().background });
+                .bg(if enabled { cx.theme().primary_foreground } else { cx.theme().muted_foreground });
             let track = if enabled { track.justify_end() } else { track.justify_start() }.child(thumb);
             let control = Button::new(id.clone()).accessibility_id(id).ghost().compact()
                 .role(Role::Switch).toggled(enabled).accessibility_label(title)
@@ -256,11 +257,12 @@ impl OrdinaryStartupView {
                 if let Some((id, label)) = heading {
                     panel = panel.child(preference_heading(id, label, cx));
                 }
+                let title = if id == "ordinary.appearance.motion.group" { "Reduce motion" } else { title };
                 let description = match id {
                     "ordinary.appearance.theme.group" => "Choose the workspace color theme.",
                     "ordinary.appearance.size.group" => "Adjust text size throughout the workspace.",
                     "ordinary.appearance.font.group" => "Choose the font used in the workspace.",
-                    "ordinary.appearance.motion.group" => "Reduce animation and transitions across the workspace.",
+                    "ordinary.appearance.motion.group" => "Limit animation and transitions.",
                     "ordinary.appearance.transcript.group" => "Set the width of the conversation and composer.",
                     "ordinary.appearance.sidebar.group" => "Choose whether the sidebar opens by default.",
                     "ordinary.settings.compose.generated" => "Open the first linked document after a reply when the composer is empty.",

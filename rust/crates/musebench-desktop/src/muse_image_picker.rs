@@ -50,11 +50,11 @@ pub(crate) trait SelectedImage: Sized + Send + 'static {
 impl SelectedImage for VerifiedMuseExecutable {
     const PURPOSE: FilePurpose = FilePurpose::MuseExecutable;
     const LABEL: &'static str = "Muse CLI executable";
-    const SELECTION_FAILURE: &'static str = "Muse CLI selection could not be verified. Choose an original pinned Windows x64 executable: 1.4.14 or 1.5.1-R11278.1.";
+    const SELECTION_FAILURE: &'static str = "Choose a verified Muse CLI for Windows x64. Version 1.5.5-R11585.1 supports saved chat only.";
     type VerificationError = MuseSelectionError;
     fn rejection(error: MuseSelectionError) -> &'static str {
         match error {
-            MuseSelectionError::UnrecognizedSize => "This executable does not match a pinned Windows x64 Muse CLI binary (1.4.14 or 1.5.1-R11278.1). Other builds of the same version are not verified.",
+            MuseSelectionError::UnrecognizedSize => "Choose Muse CLI 1.4.14, 1.5.1-R11278.1 or 1.5.5-R11585.1 (saved chat only) for Windows x64.",
             MuseSelectionError::DigestMismatch => "The executable contents do not match the pinned Muse CLI release. Choose an original supported executable.",
             MuseSelectionError::SelectionChanged => "The selection expired or changed. Choose the CLI again.",
             MuseSelectionError::VerificationFailed => "The selected Muse CLI could not be verified. Choose the original Windows x64 executable again.",
@@ -89,21 +89,41 @@ impl SelectedImage for VerifiedGoalNode {
         self.is_current_for(selection)
     }
 }
+#[cfg(feature = "standalone")]
+impl ExecutablePicker<VerifiedMuseExecutable> {
+    /// Called by the native send action. Resolution, retention, hashing and
+    /// Authenticode checks all run off the UI thread, with no picker dialog.
+    pub(crate) fn begin_installed(selection: &str, window: &mut Window) -> Result<Self, PlatformError> {
+        let mut runtime = Self::window_runtime(window)?;
+        runtime.set_document_epoch(EPOCH)?;
+        let pending = runtime.installed_chat_cli(selection.to_owned())?;
+        Ok(Self {
+            runtime,
+            stage: Some(Stage::Verify(pending)),
+            selection: selection.to_owned(),
+            failure: "The installed Muse CLI couldn’t be verified. Choose a supported executable.",
+        })
+    }
+}
 impl<I: SelectedImage> ExecutablePicker<I> {
+    fn window_runtime(window: &mut Window) -> Result<PlatformRuntime, PlatformError> {
+        let Ok(RawWindowHandle::Win32(hwnd)) = window.window_handle().map(|w| w.as_raw()) else {
+            return Err(PlatformError::Unavailable);
+        };
+        let generation = NEXT.fetch_add(1, Ordering::Relaxed);
+        PlatformRuntime::new(
+            hwnd.hwnd.get() as usize,
+            generation,
+            format!("muse-cli-{generation}"),
+        )
+    }
+
     pub(crate) fn begin(
         selection: &str,
         window: &mut Window,
         cx: &mut App,
     ) -> Result<Self, PlatformError> {
-        let Ok(RawWindowHandle::Win32(hwnd)) = window.window_handle().map(|w| w.as_raw()) else {
-            return Err(PlatformError::Unavailable);
-        };
-        let generation = NEXT.fetch_add(1, Ordering::Relaxed);
-        let mut runtime = PlatformRuntime::new(
-            hwnd.hwnd.get() as usize,
-            generation,
-            format!("muse-cli-{generation}"),
-        )?;
+        let mut runtime = Self::window_runtime(window)?;
         let request = PlatformRequest::PickOpen {
             purpose: I::PURPOSE,
             filters: vec![FileFilter {

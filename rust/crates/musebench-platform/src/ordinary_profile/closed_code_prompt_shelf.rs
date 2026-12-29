@@ -24,6 +24,7 @@ pub struct ParkedPrompt {
 #[derive(Debug, Clone)]
 pub enum ShelfChange {
     Park,
+    SaveCopy,
     Restore(String),
     AppendText(String),
     Remove(String),
@@ -257,6 +258,17 @@ impl ParkedDraft {
     }
 }
 
+#[cfg(test)]
+#[test]
+fn reusable_prompt_append_preserves_draft_and_bounds() {
+    let draft = |text: &str| ParkedDraft { text: text.into(), mode: "chat".into(), files: vec![], images: vec![], annotations: 0 };
+    let template = draft("Reusable prompt");
+    assert_eq!(draft("").with_appended_text(&template).as_deref(), Some("Reusable prompt"));
+    assert_eq!(draft("Existing").with_appended_text(&template).as_deref(), Some("Existing\n\nReusable prompt"));
+    assert!(draft(&"a".repeat(16000)).with_appended_text(&template).is_none());
+    assert!(draft("Existing").with_appended_text(&draft("  ")).is_none());
+}
+
 impl OrdinarySavedShelf {
     pub fn project_draft_recipient(&self) -> Option<(&str, &str)> {
         self.stored
@@ -327,6 +339,7 @@ impl OrdinarySavedShelf {
                 return self.remove_project_image(*index, id, deadline);
             }
             ShelfChange::Park
+            | ShelfChange::SaveCopy
             | ShelfChange::ChangeProjectAnnotation { .. }
             | ShelfChange::SaveProjectDraft(..)
             | ShelfChange::MoveProjectDraft { .. } => None,
@@ -358,8 +371,9 @@ impl OrdinarySavedShelf {
             None
         };
         if !remove && before.staged
-            || matches!(action, ShelfChange::Park)
+            || matches!(action, ShelfChange::Park | ShelfChange::SaveCopy)
                 && (before.entries.len() >= 20 || before.draft.is_none())
+            || matches!(action, ShelfChange::SaveCopy) && self.owner.is_some()
         {
             return Err(Unsupported);
         }
@@ -508,6 +522,18 @@ impl OrdinarySavedShelf {
                             db.execute("INSERT INTO code_drafts(draft_key,json) VALUES(?,?) ON CONFLICT(draft_key) DO UPDATE SET json=excluded.json",params![key,edited])?;
                         }
                     }
+                    ShelfChange::SaveCopy => {
+                        if self.owner.is_some() { return Err(Unsupported); }
+                        let id = journal::uuid(db)?;
+                        db.execute(
+                            "INSERT INTO saved_prompts(id,owner_key,json) VALUES(?,?,?)",
+                            params![id, key, before.draft],
+                        )?;
+                        let check = read(db)?;
+                        if check.draft != before.draft || check.entries.len() != before.entries.len() + 1 {
+                            return Err(Stale);
+                        }
+                    }
                     ShelfChange::Park => {
                         let id = journal::uuid(db)?;
                         db.execute(
@@ -526,7 +552,9 @@ impl OrdinarySavedShelf {
                         if self.owner.is_some() && self.owner != self.active {
                             return Err(Stale);
                         }
-                        let raw = before.draft.as_deref().ok_or(Stale)?;
+                        let raw = before.draft.as_deref().unwrap_or(
+                            r#"{"text":"","mode":"chat","files":[],"images":[],"annotations":[]}"#,
+                        );
                         let current = display(raw)?;
                         let saved = display(selected.ok_or(Stale)?)?;
                         let text = current.with_appended_text(&saved).ok_or(Unsupported)?;
@@ -534,12 +562,13 @@ impl OrdinarySavedShelf {
                             "SELECT json_set(?1,'$.text',?2,'$.updatedAt',strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
                             params![raw, text], |row| row.get(0),
                         )?;
-                        if db.execute(
-                            "UPDATE code_drafts SET json=?1 WHERE draft_key=?2 AND json=?3",
-                            params![edited, key, raw],
-                        )? != 1 {
-                            return Err(Stale);
-                        }
+                        let changed = if before.draft.is_some() {
+                            db.execute("UPDATE code_drafts SET json=?1 WHERE draft_key=?2 AND json=?3",
+                                params![edited, key, raw])?
+                        } else {
+                            db.execute("INSERT INTO code_drafts(draft_key,json) VALUES(?1,?2)", params![key, edited])?
+                        };
+                        if changed != 1 { return Err(Stale); }
                         let check = read(db)?;
                         if check.draft.as_ref() != Some(&edited) || check.entries != before.entries {
                             return Err(Stale);

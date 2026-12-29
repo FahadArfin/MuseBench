@@ -25,6 +25,7 @@ mod collection_document;
 #[path="ordinary_personal_collections.rs"]
 mod collections;
 #[path="ordinary_personal_meta_document.rs"] mod meta_document;
+#[path="ordinary_meta_rail.rs"] mod meta_rail;
 #[path="ordinary_personal_meta.rs"] mod meta;
 #[path="ordinary_personal_apps_document.rs"] mod apps_document;
 #[path="ordinary_personal_muse_settings.rs"] mod muse_settings;
@@ -210,10 +211,12 @@ impl Tab {
 }
 #[derive(Default)]
 pub(in crate::ordinary_startup_view) struct Pane {
+    pub(in crate::ordinary_startup_view) default_chat_pending: bool,
     tabs: Vec<Tab>,
     drain: BrowserDrain,
     collections: collections::Collections,
     meta: meta::Meta,
+    rail: meta_rail::Rail,
     next_meta_chat: u64,
     local_profile: Option<local_profile::Editor>,
     home_draft: Option<home::Draft>,
@@ -239,8 +242,13 @@ pub(in crate::ordinary_startup_view) struct Pane {
     message: String,
     appearance: Option<(String, String)>,
     original_layout: bool,
+    pub(in crate::ordinary_startup_view) browser_focus: bool,
 }
 impl Pane {
+    pub(in crate::ordinary_startup_view) fn with_default_chat(default_chat_pending: bool) -> Self {
+        Self { default_chat_pending, ..Self::default() }
+    }
+
     pub(in crate::ordinary_startup_view) fn capture_surface(&self,cx:&App)->Option<(ICoreWebView2Controller,ICoreWebView2,u64)> {
         if self.profile_private() { return None; }
         if !self.visible || self.closing || self.unknown {return None;}
@@ -274,6 +282,7 @@ impl Pane {
         if self.visible != show {
             self.visible = show;
             if !show {
+                self.browser_focus = false;
                 self.collections.hide();self.meta.reset();
                 let pending = self.signals.borrow_mut().popup.take();
                 drop(pending);
@@ -421,12 +430,14 @@ impl Pane {
             .transpose()?;
         let lease = WebViewInitializationLease::new(Rc::new((profile, storage)));
         let native = lease.clone();
+        let backdrop = if cx.theme().is_dark() { (25, 25, 25, 255) } else { (255, 255, 255, 255) };
         let task = InitializationTask::new(
             async move {
                 let mut context = wry::WebContext::new(Some(runtime));
                 let mut builder = wry::WebViewBuilder::new_with_web_context(&mut context)
                     .without_host_ipc()
                     .with_initialization_lease(native)
+                    .with_background_color(backdrop)
                     .with_visible(false)
                     .with_focused(false)
                     .with_devtools(false)
@@ -552,6 +563,13 @@ impl Pane {
             },
         }
         let view = gpui_webview::WebView::new(raw, window, cx);
+        // Wry creates this child hidden, but gpui-webview initializes its
+        // visibility flag to true. Align both before tick checks retained
+        // children, which runs before the selected tab's first prepaint.
+        // set_visible can report a focus error even after hiding the child.
+        // Check the actual wrapper, HWND, controller and focus below.
+        let _ = view.set_visible(false);
+        let hidden = personal_geometry::verified_hidden(&view);
         self.tabs.push(Tab {
             kind,
             hidden: None,
@@ -563,6 +581,11 @@ impl Pane {
             state,
             _context: context,
         });
+        if !hidden {
+            // Keep the admitted controller under the normal close/drain guard.
+            self.fail_visibility(cx);
+            return Ok(());
+        }
         self.appearance = None;
         if kind == Kind::MuseSettings {
             self.message = "Opening Muse settings…".into();
@@ -727,6 +750,7 @@ impl Pane {
     }
 }
 include!("ordinary_personal_browser_controls.rs");
+include!("ordinary_muse_spaces.rs");
 #[cfg(test)]
 include!("ordinary_personal_browser_test.rs");
 #[cfg(test)]

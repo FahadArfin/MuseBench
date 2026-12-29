@@ -455,6 +455,7 @@ impl OrdinaryStartupView {
             Some(ShelfChange::AttachProjectFile { .. }) => "File attached to the new-chat draft.",
             Some(ShelfChange::RemoveProjectFile { .. }) => "File detached. The project file is unchanged.",
             Some(ShelfChange::Park) => "Draft saved for later.",
+            Some(ShelfChange::SaveCopy) => "Project prompt saved as a reusable copy. The draft is unchanged.",
             Some(ShelfChange::SaveProjectDraft(..)) => "Project draft updated.",
             Some(ShelfChange::EditSaved { .. }) => {
                 "Saved prompt updated. The current draft is unchanged."
@@ -864,6 +865,14 @@ impl OrdinaryStartupView {
                         ),
                 );
         }
+        if new_owner && view.draft.is_some() {
+            pane = pane.child(Button::new("ordinary.saved.shelf-copy-template")
+                .label("Save reusable project prompt copy")
+                .on_activate(disabled || view.entries.len() >= 20 || view.staged,
+                    cx.listener(|this, _, w, cx| {
+                        this.open_saved_shelf(true, Some(ShelfChange::SaveCopy), w, cx);
+                    })));
+        }
         if let Some((id, title)) = view.project_draft_recipient() {
             let task = id.to_owned();
             let reviewed = self.shelf.move_review.as_ref() == Some(&task);
@@ -1011,7 +1020,10 @@ impl OrdinaryStartupView {
                             }),
                         ),
                 );
-            if let Some(draft) = view.draft.as_ref().filter(|_| !e.draft.text.trim().is_empty()) {
+            if !e.draft.text.trim().is_empty() {
+                let empty = ParkedDraft { text: String::new(), mode: "chat".into(), files: vec![], images: vec![], annotations: 0 };
+                let draft = view.draft.as_ref().unwrap_or(&empty);
+                let had_draft = view.draft.is_some();
                 let slot = e.id.clone();
                 let owner = self.selected.clone();
                 let source = e.draft.text.clone();
@@ -1032,8 +1044,10 @@ impl OrdinaryStartupView {
                                 if this.selected == owner
                                     && this.shelf.new_owner == new_owner
                                     && this.available_saved_text(&slot) == Some(source.as_str())
-                                    && this.shelf.current.as_ref().and_then(|s| s.draft.as_ref())
-                                        .is_some_and(|d| d.text == target)
+                                    && this.shelf.current.as_ref().is_some_and(|s| match &s.draft {
+                                        Some(d) => had_draft && d.text == target,
+                                        None => !had_draft,
+                                    })
                                 {
                                     this.open_saved_shelf(
                                         new_owner, Some(ShelfChange::AppendText(slot.clone())), w, cx,

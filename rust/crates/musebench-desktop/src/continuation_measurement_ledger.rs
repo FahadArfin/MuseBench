@@ -293,7 +293,7 @@ pub struct MeasurementLedger {
     pending_input: Option<PendingInput>,
     pending_code_save: Option<CodeSaveRequest>,
     last_code_draft: Option<CodeDraftStamp>,
-    last_code_activity: Option<(String, ViewIdentity, String, Observation)>,
+    last_activity_action: Option<(u64, ActionReceipt)>,
     consumed_save_ids: Vec<String>,
     consumed_readback_ids: Vec<String>,
     code_save_limit: usize,
@@ -604,7 +604,7 @@ impl MeasurementLedger {
             pending_input: None,
             pending_code_save: None,
             last_code_draft: None,
-            last_code_activity: None,
+            last_activity_action: None,
             consumed_save_ids: Vec::new(),
             consumed_readback_ids: Vec::new(),
             code_save_limit,
@@ -1061,8 +1061,7 @@ impl MeasurementLedger {
         } else {
             self.need(self.pending_input.is_none(), "unrelated pending input")?;
         }
-        self.record("action-complete", Some(r.observation.clone()))?;
-        if r.owner == MeasurementOwner::Code { self.last_code_activity=Some((r.action_id.clone(),r.view.clone(),r.source_id.clone(),r.observation.clone())); }
+        self.record_action(&r)?;
         if let MeasurementOperation::CodeDraft(text) = &a.operation {
             self.last_code_draft = Some(CodeDraftStamp {
                 cycle: a.cycle,
@@ -1139,7 +1138,7 @@ impl MeasurementLedger {
                 && a.cycle > old.cycle;
             self.need(same, "editor open owner or observation replay")?;
         }
-        self.record("action-complete", Some(r.observation))?;
+        self.record_action(&r)?;
         self.epochs.insert(r.view.id.clone(), r.view.epoch);
         self.layouts.insert(r.view.id.clone(), r.layout_epoch);
         self.revisions.insert(p.source_id.clone(), p.saved_revision);
@@ -1164,13 +1163,40 @@ impl MeasurementLedger {
         self.completed += 1;
         Ok(())
     }
-    // Only a previously admitted Code action can seed a Code bucket; the
-    // caller must still join it to a fresh visible paint from that same owner.
+    fn record_action(&mut self, receipt: &ActionReceipt) -> Result<()> {
+        self.record("action-complete", Some(receipt.observation.clone()))?;
+        self.last_activity_action = match receipt.owner {
+            MeasurementOwner::Code | MeasurementOwner::Editor | MeasurementOwner::Personal => {
+                Some((self.last_clock, receipt.clone()))
+            }
+            _ => None,
+        };
+        Ok(())
+    }
+    // The caller must join an action accepted in this bucket to a fresh
+    // visible paint from the same owner. Work/Finance has its own evidence.
     pub(crate) fn measurement_activity_candidate(&self, now: u64) -> Option<(usize, u64, MeasurementOwner, String, ViewIdentity, String, Observation)> {
-        let elapsed=now.checked_sub(self.origin?)?;
-        if self.status!=LedgerStatus::Running || self.buckets>=self.plan.bucket_count() || self.plan.activity_owner(self.buckets)!=MeasurementOwner::Code || elapsed<self.buckets as u64*10000 || elapsed>=(self.buckets as u64+1)*10000 || self.completed as u64<=self.progress {return None;}
-        let (action,view,source,observation)=self.last_code_activity.as_ref()?;
-        Some((self.buckets,self.completed as u64,MeasurementOwner::Code,action.clone(),view.clone(),source.clone(),observation.clone()))
+        let origin = self.origin?;
+        let (accepted_at, action) = self.last_activity_action.as_ref()?;
+        if self.status != LedgerStatus::Running
+            || self.buckets >= self.plan.bucket_count()
+            || action.owner != self.plan.activity_owner(self.buckets)
+            || now < self.last_clock
+            || now.checked_sub(origin)? / 10_000 != self.buckets as u64
+            || accepted_at.checked_sub(origin)? / 10_000 != self.buckets as u64
+            || self.completed as u64 <= self.progress
+        {
+            return None;
+        }
+        Some((
+            self.buckets,
+            self.completed as u64,
+            action.owner,
+            action.action_id.clone(),
+            action.view.clone(),
+            action.source_id.clone(),
+            action.observation.clone(),
+        ))
     }
     // An unchanged paint is pending, not a failed admission.
     pub(crate) fn measurement_activity_paint_is_fresh(&self, view: &ViewIdentity, paint: u64) -> bool {
@@ -1465,8 +1491,7 @@ impl MeasurementLedger {
                 && self.consumed_readback_ids.len() < self.code_save_limit,
             "planned save identity count exhausted",
         )?;
-        self.record("action-complete", Some(r.observation.clone()))?;
-        self.last_code_activity=Some((r.action_id.clone(),r.view.clone(),r.source_id.clone(),r.observation.clone()));
+        self.record_action(&r)?;
         self.consumed_save_ids.push(q.operation_id);
         self.consumed_readback_ids.push(c.readback_operation_id);
         self.epochs.insert(r.view.id.clone(), r.view.epoch);
@@ -1705,7 +1730,7 @@ impl MeasurementLedger {
                 "editor save lacks clean persisted revision",
             )?;
         }
-        self.record("action-complete", Some(r.observation))?;
+        self.record_action(&r)?;
         let state = self.editor_open.as_mut().unwrap();
         state.serial = p.observer_serial;
         state.saved_revision = p.saved_revision;

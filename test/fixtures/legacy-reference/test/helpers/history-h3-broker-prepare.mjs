@@ -1,0 +1,12 @@
+import {mkdir,writeFile,mkdtemp} from 'node:fs/promises';
+import path from 'node:path';
+import {randomUUID,createHash} from 'node:crypto';
+import {createPilotFixtures} from '../../scripts/rust-migration-fixtures.mjs';
+import {createMeasurementSchedule,createMeasurementRunPlan} from '../../src/compat/continuation-measurement-contract2.mjs';
+const parent=path.resolve('artifacts/broker-differential');await mkdir(parent,{recursive:true});const run=await mkdtemp(path.join(parent,'case-'));
+const root=path.join(run,'fixtures');await createPilotFixtures({root});const profile=path.join(root,'profiles','run');await mkdir(profile);
+const schedule=createMeasurementSchedule({version:3,scope:'profile',measurementProfile:'diagnostic30s',profileId:'code-active120'}),pair=schedule.pairs.find(x=>x.kind==='interactive');
+const plan=createMeasurementRunPlan(schedule,pair.id,{sessionId:randomUUID(),target:'native',sourceSha256:'1'.repeat(64),artifactSha256:'2'.repeat(64),corpusSha256:'3'.repeat(64),preparationSha256:'4'.repeat(64)});
+const bytes=Buffer.from(JSON.stringify(plan)+'\n');await writeFile(path.join(root,'continuation-measurement-plan-v3.json'),bytes,{flag:'wx'});
+const meta={root,profile,generation:randomUUID(),planBase64:bytes.toString('base64'),planSha256:createHash('sha256').update(bytes).digest('hex'),phaseId:'fixture-phase'};
+const file=path.join(run,'case.json');await writeFile(file,JSON.stringify(meta));console.log(file);

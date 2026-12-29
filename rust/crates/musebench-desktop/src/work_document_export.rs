@@ -6,7 +6,7 @@ pub(crate) mod legacy;
 #[path = "work_xlsx.rs"]
 pub(crate) mod xlsx;
 #[path="work_motion_h264.rs"]
-mod h264;
+pub(crate) mod h264;
 pub(crate) use h264::mp4_size_review;
 #[path="work_scene_preview.rs"]
 mod scene;

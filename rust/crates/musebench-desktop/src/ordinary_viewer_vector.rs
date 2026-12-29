@@ -33,7 +33,7 @@ pub(super) fn decode(bytes: &[u8], budget: &Deadline) -> Result<image::RgbaImage
         let pixels = u64::from(w) * u64::from(h);
         if pixels == 0
             || remaining
-                .fetch_update(
+                .try_update(
                     std::sync::atomic::Ordering::Relaxed,
                     std::sync::atomic::Ordering::Relaxed,
                     |n| n.checked_sub(pixels),

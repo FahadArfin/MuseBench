@@ -108,9 +108,9 @@ impl OrdinaryStartupView {
                     return;
                 };
                 let focus = cx.focus_handle();
-                view.messages[i].screenshot = Some(Preview {
+                view.messages[i].screenshot = Some(Box::new(Preview {
                     target, image, original, display, comments, scale: None, focus: focus.clone(),
-                });
+                }));
                 view.status = "Saved screenshot".into();
                 view.history_viewport.state.remeasure_items(i..i+1);
                 view.history_viewport.state.scroll_to(ListOffset { item_ix: i, offset_in_item: px(0.) });

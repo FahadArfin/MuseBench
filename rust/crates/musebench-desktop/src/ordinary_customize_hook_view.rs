@@ -52,7 +52,7 @@ impl Controls {
     ) -> Button {
         let label: String = label.into();
         let revision = self.revision;
-        Button::new(SharedString::from(format!("settings.customize.hooks.{key}")))
+        Button::new(SharedString::from(format!("settings.customize.hooks.{key}"))).rounded_full()
             .label(label)
             .on_activate(
                 self.busy || disabled,
@@ -253,8 +253,8 @@ impl Controls {
         let mut panel = div().flex().flex_col().gap_2()
             .child(editor.root.clone())
             .child("Hooks run as your user account outside the agent sandbox and tool approval flow. Commands can change files or send data. Keep credentials out of commands and review any scripts they call.")
-            .child("Before prompt runs when you submit. Before finish runs when Muse tries to finish and can block completion. Cleanup can outlast the timeout, and failures may allow a turn to continue.")
-            .child("Each new interactive Muse session needs your approval for enabled commands before launch. Restricted runs may be unavailable until you remove the hooks. Saving here never runs a command.")
+            .child("Hooks run at submission or before completion. Finish hooks can block completion. Cleanup may exceed the timeout. Failures may allow work to continue.")
+            .child("Saving runs nothing. Each session requires approval. Hooks may prevent restricted runs.")
             .child(heading("draft", format!("Project draft · {} of {MAX_HOOKS} hooks", editor.rows.len())));
         if let Some(prompt) = &editor.prompt {
             if let Prompt::Replace(_, items) = prompt {
@@ -364,8 +364,7 @@ impl OrdinaryStartupView {
         let mut panel = div()
             .flex()
             .flex_col()
-            .gap_2()
-            .child(heading("title", "Project hooks"));
+            .gap_2();
         let target = Target::current(self);
         if let Some(editor) = &state.hooks {
             if target.as_ref() != Some(&editor.target) {
@@ -392,7 +391,7 @@ impl OrdinaryStartupView {
         } else {
             "Inspect project hooks"
         };
-        panel = panel.child(buttons.button("inspect", label, false, HookAction::Inspect, cx));
+        panel = panel.child(div().flex().child(buttons.button("inspect", label, false, HookAction::Inspect, cx)));
         if !state.notice.is_empty() {
             panel = panel.child(
                 div()
@@ -423,21 +422,13 @@ impl OrdinaryStartupView {
             .hooks
             .as_ref()
             .is_some_and(|editor| Target::current(self).as_ref() == Some(&editor.target));
-        let mut panel = div().flex().flex_col().gap_1().child(format!(
+        let panel = div().flex().flex_col().items_start().gap_2().child(format!(
             "{} · {} s · {}",
             event_label(&item.event),
             item.timeout,
             item.command
         ));
-        if !ready {
-            panel = panel.child("Inspect project hooks above to use this starter.");
-        }
-        panel.child(buttons.button(
-            "starter",
-            "Load starter into draft",
-            !ready,
-            HookAction::Starter(entry),
-            cx,
-        ))
+        if !ready { return panel; }
+        panel.child(buttons.button("starter", "Use template", false, HookAction::Starter(entry), cx).primary())
     }
 }

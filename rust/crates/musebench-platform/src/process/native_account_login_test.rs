@@ -1,6 +1,16 @@
 use super::*;
 
 #[test]
+fn saved_chat_cli_settings_login_is_separate_from_chat_permissions() {
+    let cwd = Path::new(r"C:\isolated");
+    let login = Probe::SettingsLogin(SettingsLogin(()));
+    assert_eq!(login.arguments(cwd).unwrap(), "login");
+    assert!(login.saved_chat_arguments(cwd).is_err());
+    assert!(Probe::Login.saved_chat_arguments(cwd).is_err());
+    assert!(!login.allowed_for_saved_chat());
+}
+
+#[test]
 fn native_account_login_projects_only_complete_allowlisted_link_and_device_code() {
     let valid=projection(b"private transcript\n\x1b[32mhttps://auth.meta.com/device?entry=fixture\x1b[0m\nUser code ABCD-1234\n",false);
     assert_eq!(
@@ -52,6 +62,12 @@ fn native_account_login_owned_peer_finishes_cancels_and_never_publishes_raw_outp
     std::fs::create_dir(&tmp).unwrap();
     std::fs::write(tmp.join("package.json"), r#"{"type":"commonjs"}"#).unwrap();
     let env = CliEnvironment::for_fixture(&tmp);
+    // A raw file without a held, signed 1.5.5 release must fail pre-launch.
+    let raw = run_probe(
+        &image, &app, &env, env.home(), Instant::now() + Duration::from_secs(3),
+        || true, Probe::SettingsLogin(SettingsLogin(())), |_| -> Result<(), ProcessError> { panic!("unverified login launch") }
+    );
+    assert!(matches!(raw, Err(ProcessError::Rejected)));
     let script = r#"const assert=require('node:assert/strict');assert.deepEqual(process.argv.slice(2),[]);assert.equal(process.env.META_API_KEY,undefined);assert.equal(process.env.OPENAI_API_KEY,undefined);assert.equal(process.env.HOME,process.env.USERPROFILE);
 console.log('do not disclose private raw output');process.stdout.write('https://auth.meta.com/de');
 setTimeout(()=>{console.log('vice?entry=fixture');console.log('User code ABCD-1234');if('MODE'==='hang')setInterval(()=>{},1000);else if('MODE'==='error')process.exitCode=7;},30);"#;

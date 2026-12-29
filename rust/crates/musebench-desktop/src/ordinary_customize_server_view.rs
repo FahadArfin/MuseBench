@@ -716,8 +716,8 @@ impl OrdinaryStartupView {
             busy: busy || state.pending || state.confirm,
         };
         let mut panel = div().flex().flex_col().gap_2().min_w_0()
-            .child(heading("settings.customize.mcp.title", "CLI profile MCP servers"))
-            .child("Profile settings apply across projects. Reviewed means the configuration was approved. Connectivity and sign-in have not been checked.");
+            .child(heading("settings.customize.mcp.title", "Muse CLI profile"))
+            .child("Applies across projects. Approval does not verify sign-in or connectivity.");
         if !state.notice.is_empty() {
             panel = panel.child(
                 div()
@@ -759,7 +759,7 @@ impl OrdinaryStartupView {
         }
         if let Some(review) = &pane.review {
             if !review.rows.is_empty() {
-                panel = panel.child("Search saved settings with tool:read, enabled-tool:read or disabled-tool:read. Use state: followed by unsupported, conflict, disabled, unreviewed or reviewed. These filters do not contact servers or change access.")
+                panel = panel.child("Filter locally by name, tool:read or state:reviewed.")
                     .child(Input::new(&state.installed_query)
                     .aria_label("Search configured MCP servers").disabled(controls.busy));
                 let needle = state.installed_query.read(cx).value().trim().to_lowercase();

@@ -3,6 +3,7 @@
 use super::*;
 use crate::accessibility::DirectControlActivation as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::component::{button::ButtonVariants as _, Selectable as _};
 use serde_json::{Value, json};
 use std::{cell::Cell, sync::atomic::{AtomicBool, Ordering}};
 use windows::Win32::Foundation::RECT;
@@ -155,7 +156,8 @@ impl Editor {
                 ("viewport", json!({
                     "selector": "html > body", "tag": "body",
                     "title": if self.web.is_none() { "Local project HTML snapshot (project.invalid is the project root)" } else { "User-selected viewport region" },
-                    "text": "Normalized screenshot coordinates. No element is attached to this area.",
+                    "text": format!("Region {} on a {} × {} px viewport. Coordinates are normalized from the top left. No element is attached.",
+                                    i + 1, self.viewport[2], self.viewport[3]),
                     "rect": { "x": x, "y": y, "width": width, "height": height }
                 }))
             };
@@ -430,10 +432,10 @@ impl OrdinaryStartupView {
 
     pub(super) fn browser_notes_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let b = &self.session_browser;
-        let mut panel = div().id("ordinary.browser.notes").role(Role::Group)
-            .aria_label("Annotate browser viewport").flex().flex_col().gap_2()
-            .flex_1().min_w_0().min_h_0().overflow_y_scroll();
-        let (Some(e), Some(token)) = (&b.notes.editor, &b.notes.ticket) else { return panel };
+        let shell = div().id("ordinary.browser.notes").role(Role::Group)
+            .aria_label("Annotate browser viewport").flex().flex_col().gap_2().text_sm()
+            .flex_1().min_w_0().min_h_0();
+        let (Some(e), Some(token)) = (&b.notes.editor, &b.notes.ticket) else { return shell };
         let size = e.image.size(0);
         let ratio = size.width.0.max(1) as f32 / size.height.0.max(1) as f32;
         let measured = e.bounds.clone();
@@ -483,7 +485,10 @@ impl OrdinaryStartupView {
         for (index, row) in e.rows.iter().enumerate() {
             if Some(index) != e.editing { viewport = viewport.child(row.area.overlay(false)); }
         }
-        viewport = viewport.child(e.selection.overlay(true));
+        if e.anchor.is_some() || e.editing.is_some() || e.has_input(cx) ||
+            e.selection.width < 1. || e.selection.height < 1. {
+            viewport = viewport.child(e.selection.overlay(true));
+        }
         let lock_pins = e.saving || e.anchor.is_some() || e.editing.is_some() || e.has_input(cx);
         let revision = e.markup.revision;
         for (index, row) in e.rows.iter().enumerate() {
@@ -519,43 +524,54 @@ impl OrdinaryStartupView {
         let units = e.input.read(cx).value().encode_utf16().count();
         let total = e.rows.len() + usize::from(valid && e.editing.is_none());
         let batch = token.clone();
-        panel = panel.child(div().flex().items_center().flex_wrap().gap_2()
-            .child(div().flex_1().text_sm().child(format!("Annotating · {total}")))
-            .child(Button::new("ordinary.browser.notes.batch").label("Review & send with screenshot")
+        let source = if e.web.is_none() {
+            e.page.trim_start_matches("https://project.invalid/").to_owned()
+        } else { e.page.clone() };
+        let header = div().flex().items_center().flex_wrap().gap_2().flex_shrink_0()
+            .child(div().flex_1().min_w_0().flex().flex_col()
+                .child(format!("{} · {total}/20", if e.web.is_none() { "Project notes" } else { "Page notes" }))
+                .child(div().text_xs().text_color(cx.theme().muted_foreground).truncate().child(source)))
+            .child(Button::new("ordinary.browser.notes.batch").primary().rounded_full()
+                .label("Review with screenshot").icon(ShellIcon::ArrowRight)
+                .tooltip("Attach all notes and the full screenshot to this chat for review")
                 .on_activate(blocked || !can_save, cx.listener(move |s, _, w, cx| {
                     s.commit_browser_notes(&batch, true, true, w, cx);
                 })))
-            .child(Button::new("ordinary.browser.notes.cancel").label(if e.web.is_none() { "Discard" } else { "Discard and return to browser" })
+            .child(Button::new("ordinary.browser.notes.cancel").ghost().rounded_full().label("Discard")
+                .tooltip(if e.web.is_none() { "Discard notes and return to chat" } else { "Discard notes and return to browser" })
                 .on_activate(e.saving, cx.listener(move |s, _, _, cx| {
                     if s.session_browser.notes.owns(&cancel)
                         && s.session_browser.notes.editor.as_ref().is_some_and(|e| !e.saving) {
                         s.end_browser_notes("Browser notes discarded.", cx);
                     }
-                })))
-            .child(Button::new("ordinary.browser.notes.whole").label("Select whole viewport")
+                })));
+        let toolbar = div().flex().flex_wrap().items_center().gap_1().flex_shrink_0()
+            .child(self.browser_area_tools(e, token, cx))
+            .child(Button::new("ordinary.browser.notes.whole").ghost().compact().rounded_full().label("Whole view")
+                .accessibility_label("Select whole viewport")
                 .on_activate(blocked, cx.listener(move |s, _, _, cx| {
                     s.edit_browser_note(&full, |e, _| {
                         e.element = None;
                         e.set_area(Area::FULL);
                         e.markup.tool = Tool::Draw;
                     }, cx);
-                }))))
-            .child(if e.web.is_none() {
-                format!("Project snapshot · {}", e.page.trim_start_matches("https://project.invalid/"))
-            } else { format!("Page · {}", e.page) })
-            .child("Click or drag to mark an area. Add a comment, then mark the next one. Select a pin to edit.")
-            .child(self.browser_area_tools(e, token, cx))
-            .child(viewport)
-            .child(format!("{} · {selection}", match e.markup.tool {
-                Tool::Draw => "Draw", Tool::Move => "Move", Tool::Resize => "Resize",
-            }));
+                })))
+            .child(div().text_xs().text_color(cx.theme().muted_foreground)
+                .child(if e.rows.is_empty() { "Click or drag to mark a change" } else { "Select a pin to edit" }));
+        let mut panel = div().id("ordinary.browser.notes.content").flex().flex_col().gap_2()
+            .flex_1().min_w_0().min_h_0().overflow_y_scroll()
+            .child(toolbar)
+            .child(div().flex().justify_center().w_full().flex_shrink_0().bg(cx.theme().muted)
+                .rounded(px(12.)).overflow_hidden().child(viewport))
+            .child(div().text_xs().text_color(cx.theme().muted_foreground).child(selection));
         if e.elements.is_some() {
             panel = panel.child(self.browser_note_elements(e, token, cx));
         }
         panel = panel.children(self.live_voice_panel(&e.input,cx)).children(self.live_mic(&e.input,e.saving,cx))
-            .child(Textarea::new(&e.input).aria_label("Browser note").disabled(e.saving))
-            .child(format!("{units} / 4,000 characters · {} notes staged", e.rows.len()))
-            .child(self.browser_style_requests(e, token, cx));
+            .child(Textarea::new(&e.input).aria_label("Browser note").disabled(e.saving));
+        if units >= 3500 {
+            panel = panel.child(format!("{units} / 4,000 characters"));
+        }
         if units > 4000 {
             panel = panel.child("Shorten the current note to 4,000 characters before attaching it.");
         } else if e.rows.len() == 20 && e.editing.is_none() && !blank {
@@ -581,8 +597,9 @@ impl OrdinaryStartupView {
                     cx.notify();
                 })));
         }
-        let mut actions = div().flex().flex_wrap().gap_1()
-            .child(Button::new("ordinary.browser.notes.stage")
+        let mut actions = div().flex().items_center().flex_wrap().gap_1()
+            .child(Button::new("ordinary.browser.notes.stage").primary().rounded_full()
+                .icon(if e.editing.is_some() { ShellIcon::Check } else { ShellIcon::Plus })
                 .label(if e.editing.is_some() { "Update note" } else { "Add comment" })
                 .on_activate(blocked || !valid, cx.listener(move |s, _, w, cx| {
                     s.edit_browser_note(&add, |e, cx| {
@@ -599,33 +616,34 @@ impl OrdinaryStartupView {
                 })));
         if e.editing.is_some() || !blank {
             let stop = token.clone();
-            actions = actions.child(Button::new("ordinary.browser.notes.stop_edit")
-                .label("Cancel current note").on_activate(blocked, cx.listener(move |s, _, w, cx| {
+            actions = actions.child(Button::new("ordinary.browser.notes.stop_edit").ghost().rounded_full()
+                .label("Cancel edit").on_activate(blocked, cx.listener(move |s, _, w, cx| {
                     s.edit_browser_note(&stop, |e, cx| {
                         if !e.composing(w, cx) { e.reset_note(w, cx); }
                     }, cx);
                 })));
         }
         for (id, label, screenshot) in [
-            ("ordinary.browser.notes.save", "Add notes to draft", false),
-            ("ordinary.browser.notes.share", "Add notes and full screenshot to draft", true),
+            ("ordinary.browser.notes.save", "Draft notes only", false),
+            ("ordinary.browser.notes.share", "Draft with screenshot", true),
         ] {
             let save = token.clone();
-            actions = actions.child(Button::new(id).label(label)
+            actions = actions.child(Button::new(id).ghost().rounded_full().label(label)
                 .on_activate(blocked || !can_save, cx.listener(move |s, _, w, cx| {
                     s.commit_browser_notes(&save, screenshot, false, w, cx);
                 })));
         }
-        panel = panel.child(actions).child(if e.elements.is_some() {
-            "Notes include the page address and marked area. Only elements you choose include a selector and visible text. The optional screenshot includes all visible content. Adding to the draft does not send it."
+        panel = panel.child(actions).child(self.browser_style_requests(e, token, cx))
+            .child(div().text_xs().text_color(cx.theme().muted_foreground).child(if e.elements.is_some() {
+            "Includes the page address, areas and chosen element text and selectors. Screenshots show the entire view. Drafts stay unsent."
         } else {
-            "Notes include the page address and selected area. The optional screenshot includes all visible content. Adding to the draft does not send it."
-        });
+            "Includes the page address and marked areas. Screenshots show the entire view. Drafts stay unsent."
+        }));
         if !b.message.is_empty() {
             panel = panel.child(div().id("ordinary.browser.notes.notice").role(Role::Status)
                 .aria_label(b.message.clone()).child(b.message.clone()));
         }
-        panel.child(self.browser_staged_notes(e, token, cx))
+        shell.child(header).child(panel.child(self.browser_staged_notes(e, token, cx)))
     }
 }
 

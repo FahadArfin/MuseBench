@@ -4,6 +4,8 @@ use gpui_kit::component::{
 };
 use musebench_platform::ordinary_profile::ColdComposerError;
 
+const CHECKING_REVIEW: &str = "Verifying the run and current project files…";
+
 struct RunNote {
     target: (String, String, String, View, String),
     comments: Vec<RunComment>,
@@ -396,7 +398,7 @@ impl OrdinaryStartupView {
             return;
         };
         self.loading = true;
-        self.reports.notice = "Verifying the run and current project files…".into();
+        self.reports.notice = CHECKING_REVIEW.into();
         let profile = self.saved.profile.clone();
         let reply = self.reports.reply.clone();
         let task = owner.task_id.clone().unwrap_or_default();
@@ -453,7 +455,7 @@ impl OrdinaryStartupView {
                                 marks.contains(&entry.path).then_some(j)).collect();
                             b.rebuild(true);
                         }
-                        if reviewed { "File marked reviewed." } else { "Review mark removed." }
+                        if reviewed { MARKED_REVIEWED } else { "Review mark removed." }
                     }
                     Ok(RunResult::Feedback(_)) if added => {
                         if let Some(edit) = &mut v.reports.run_note {

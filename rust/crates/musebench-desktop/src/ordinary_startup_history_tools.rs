@@ -168,6 +168,7 @@ pub(super) struct HistoryTools {
     owner: Option<Selection>,
     generation: Option<String>,
     notice: String,
+    pub(super) research_open: Option<(Option<Selection>, String, String)>,
     pub exporting: bool,
 }
 impl HistoryTools {
@@ -219,6 +220,7 @@ impl HistoryTools {
             owner: None,
             generation: None,
             notice: String::new(),
+            research_open: None,
             exporting: false,
         }
     }

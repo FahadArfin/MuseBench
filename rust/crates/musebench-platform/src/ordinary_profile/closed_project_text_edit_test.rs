@@ -12,10 +12,7 @@ fn imported_private_project_text_edit_undo_and_pending_recovery_preserve_externa
     let profile=Arc::new(fixture.create("private-project-text-edit").unwrap());
     let roots=OrdinarySourceRoots::prepare(profile.clone()).unwrap();
     roots.initialize_new_controller().unwrap();
-    // Use the ordinary outside-folder review. Like the detached rebind fixture,
-    // this checkout-bound source must run outside protected import ancestors.
-    let external=fixture.root.join("text-edit-source");
-    fs::create_dir(&external).unwrap();
+    let external=project_import_source(&fixture,"text-edit-source");
     let original=b"\xef\xbb\xbfhello\r\nworld\r\n";
     let changed=b"\xef\xbb\xbfchanged\r\n";
     fs::write(external.join("sample.txt"),original).unwrap();
@@ -26,7 +23,7 @@ fn imported_private_project_text_edit_undo_and_pending_recovery_preserve_externa
     let deadline=||Instant::now()+Duration::from_secs(15);
     let hash=|bytes:&[u8]|format!("{:x}",Sha256::digest(bytes));
     SavedProjectImport::review(profile.clone(),None,None,
-        ProjectDirectory::for_checkpoint_fixture(&external).unwrap(),||true,deadline())
+        ProjectDirectory::for_import_fixture(&external).unwrap(),||true,deadline())
         .unwrap().create(None,None,deadline()).unwrap();
     let (data,_)=roots.work_rehome_paths().unwrap();
     let app:Value={

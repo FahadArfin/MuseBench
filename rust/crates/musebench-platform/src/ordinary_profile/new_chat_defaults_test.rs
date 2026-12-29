@@ -1,4 +1,23 @@
 #[test]
+fn voice_call_preferences_round_trip_without_enabling_dictation() {
+    use crate::ordinary_profile::SavedAppearance;
+    let fixture = Fixture::new();
+    let profile = Arc::new(fixture.create("voice-call").unwrap());
+    let review = SavedAppearance::read(profile.clone()).unwrap();
+    let mut next = review.value.clone();
+    assert!(!next.voice_call.headphones && !next.voice_call.retain);
+    next.voice_call.output = "Test headset".into();
+    next.voice_call.headphones = true;
+    next.voice_call.language = 2;
+    next.voice_call.duration = 1;
+    next.voice_call.rain = true;
+    review.save(&next).unwrap();
+    let saved = SavedAppearance::read(profile).unwrap();
+    assert_eq!(saved.value, next);
+    assert!(!saved.value.windows_dictation);
+}
+
+#[test]
 fn native_alert_tone_and_windows_dictation_are_opt_in() {
     use crate::ordinary_profile::SavedAppearance;
     let fixture=Fixture::new();

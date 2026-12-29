@@ -41,10 +41,7 @@ fn worker_free_file_refresh_matches_original_and_invalidates_stale_checks() {
         let t = seed["task"].as_str().unwrap();
         let d = || Instant::now() + Duration::from_secs(20);
         let image = Arc::new(
-            crate::windows_services::VerifiedGoalNode::pinned_fixture(
-                Path::new("C:/Program Files/nodejs/node.exe"),
-                "refresh",
-            )
+            crate::windows_services::VerifiedGoalNode::pinned_fixture("refresh")
             .unwrap(),
         );
         let scripts = || SavedProjectChecks::inspect(profile.clone(), p, Some(t), d());

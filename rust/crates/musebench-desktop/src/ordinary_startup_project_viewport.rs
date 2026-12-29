@@ -1,5 +1,6 @@
 //! Responsive layout only. Neither the page nor its execution permissions change.
 use super::*;
+use gpui_kit::component::{Selectable as _, button::ButtonVariants as _};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Width {
@@ -48,17 +49,21 @@ impl Viewport {
     }
 
     pub(super) fn controls(&self, writing: bool, cx: &mut Context<OrdinaryStartupView>) -> Div {
-        let mut row = div().flex().flex_wrap().items_center().gap_2();
+        let mut row = div().flex().flex_wrap().items_center().gap_1();
+        let mut presets = div().flex().items_center().rounded_full().p_1().bg(cx.theme().muted);
         for (width, id, label) in [
             (Width::Full, "ordinary.project.preview.full", "Full width"),
             (Width::Phone, "ordinary.project.preview.width", "Phone width"),
             (Width::Tablet, "ordinary.project.preview.tablet", "Tablet width"),
         ] {
-            row = row.child(
-                Button::new(id).label(label).on_activate(
-                    writing || self.width == width,
+            presets = presets.child(
+                Button::new(id).ghost().compact().rounded_full()
+                    .label(width.name()).accessibility_label(label).tooltip(label)
+                    .selected(self.width == width).on_activate(
+                    writing,
                     cx.listener(move |view, _, _, cx| {
-                        if view.checkpoints.writing || !view.project_preview.active() {
+                        if view.checkpoints.writing || !view.project_preview.active()
+                            || view.project_preview.viewport.width == width {
                             return;
                         }
                         view.project_preview.viewport.width = width;
@@ -68,6 +73,7 @@ impl Viewport {
                 ),
             );
         }
+        row = row.child(presets);
         let label = self.label();
         // Reserve the same space while measuring to avoid a wrapping feedback loop.
         row.child(
@@ -75,9 +81,8 @@ impl Viewport {
                 .id("ordinary.project.preview.dimensions")
                 .role(Role::Group)
                 .aria_label(format!("Preview frame in logical pixels, {label}"))
-                .w(px(212.))
-                .text_sm()
-                .child(label),
+                .w(px(122.)).text_sm().text_color(cx.theme().muted_foreground)
+                .child(self.measured.map(|(w,h)| format!("{w:.0} × {h:.0} px")).unwrap_or_default()),
         )
     }
 

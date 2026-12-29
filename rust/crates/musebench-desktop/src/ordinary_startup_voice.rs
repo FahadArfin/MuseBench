@@ -3,6 +3,8 @@ use gpui_kit::prelude::FluentBuilder;
 use musebench_platform::ordinary_profile::{SavedSpeechReview, SpeechRecoverySource};
 #[path = "ordinary_startup_microphone.rs"]
 mod microphone;
+#[path = "ordinary_hosted_voice.rs"]
+mod hosted;
 #[cfg(all(test, feature = "standalone"))]
 mod private_check {
     include!("ordinary_voice_private_test.rs");
@@ -11,8 +13,24 @@ mod private_check {
 pub(in super::super) use private_check::SpeechCheck;
 
 include!("ordinary_live_voice.rs");
+include!("ordinary_voice_quick.rs");
+include!("ordinary_prompt_completion.rs");
+include!("ordinary_conversation.rs");
+#[cfg(all(test, feature = "standalone", debug_assertions))]
+include!("ordinary_voice_probe.rs");
 pub(super) struct VoicePane {
+    hosted: hosted::HostedVoice,
+    #[cfg(all(test, feature = "standalone", debug_assertions))]
+    probe_audio: Option<VoiceArc<[u8]>>,
+    quick: Option<std::rc::Rc<VoiceStart>>,
+    quick_error:Option<&'static str>,
+    headset_ok: bool,
+    awaiting_headset: Option<std::rc::Weak<VoiceStart>>,
     live: Option<VoiceDraft>,
+    suggestion: Option<PromptSuggestion>,
+    autocomplete: bool,
+    agent_calls:bool,
+    call:Option<CallPane>,
     setup: Option<VoiceSetup>,
     setup_notice: String,
     review: Option<SavedSpeechReview>,
@@ -31,6 +49,7 @@ pub(super) struct VoicePane {
     _changes: Subscription,
 }
 impl VoicePane {
+    pub(super) fn setup_pending(&self)->bool {self.quick.is_some()}
     pub(super) fn new(window: &mut Window, cx: &mut Context<OrdinaryStartupView>) -> Self {
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)
@@ -43,7 +62,10 @@ impl VoicePane {
             }
         });
         Self {
-            live: None,
+            hosted: Default::default(),
+            #[cfg(all(test, feature = "standalone", debug_assertions))]
+            probe_audio: None,
+            quick:None,quick_error:None,headset_ok:false,awaiting_headset:None,live: None,call:None,suggestion:None,autocomplete:false,agent_calls:false,
             setup: None,
             setup_notice: String::new(),
             review: None,
@@ -98,7 +120,9 @@ impl VoicePane {
         self.notice = "Unsaved words from an earlier recording are available for review.".into();
     }
     pub(super) fn reset(&mut self) {
-        self.live=None;
+        self.hosted.finish(None);
+        self.quick=None;self.quick_error=None;self.awaiting_headset=None;
+        self.live=None;self.call=None;self.suggestion=None;
         self.generation = std::rc::Rc::new(());
         self.capture.take();
         self.review = None;
@@ -141,7 +165,7 @@ impl VoicePane {
         self.capture.is_some()
     }
     pub(super) fn stop(&mut self) -> bool {
-        self.live=None;
+        self.quick=None;self.live=None;self.call=None;
         if let Some(active) = &self.capture {
             active
                 .cancel
@@ -325,31 +349,78 @@ impl OrdinaryStartupView {
         let muted=cx.theme().muted_foreground;
         let mut panel = div().id("ordinary.settings.voice").role(Role::Group)
             .aria_label("Voice and dictation").flex().flex_col().gap_3()
-            .child(self.preference_status("ordinary.settings.voice.save",busy,cx))
-            .child(self.voice_key_controls(busy,cx));
+            .child(self.preference_status("ordinary.settings.voice.save",busy,cx));
+        let hosted = self.hosted_voice_selected();
+        if self.saved.profile.hosted_voice_available() && self.saved.profile.voice_keywords().is_err() {
+            panel = panel.child(self.hosted_voice_panel(hosted, busy || pane.setup.is_some(), cx));
+        }
+        if !hosted {
+        panel = panel.child(crate::ordinary_startup_view::settings_routes::setting_group(ShellIcon::Mic, "Muse Voice", cx)
+            .child(self.voice_key_controls(busy || self.hosted_voice_pending(),cx)));
+        match self.saved.profile.voice_budget_status() {
+            Ok(status) => {
+                let cap = status.cap_dollars;
+                let spent = status.committed_dollars;
+                let usage = if cap == 0 { 0. } else { (spent / f64::from(cap)).clamp(0., 1.) as f32 };
+                let estimate = if cap == 0 {
+                    if spent == 0. { "Paused".to_owned() } else { format!("Paused · ${spent:.4} used or reserved") }
+                } else {
+                    format!("${spent:.4} of ${cap} used or reserved")
+                };
+                let meter = if status.warning { rgb(0xe6a23a).into() } else { cx.theme().primary };
+                panel = panel.child(crate::ordinary_startup_view::settings_routes::setting_group(ShellIcon::CreditCard, "Voice budget", cx)
+                    .child(div().flex().items_center().flex_wrap().justify_between().gap_2()
+                        .child(div().text_sm().text_color(muted).child("This profile"))
+                        .child(div().id("voice.budget.usage").role(Role::Status).text_sm().child(estimate)))
+                    .when(cap != 0, |row| row.child(div().w_full().h(px(6.)).rounded_full().overflow_hidden()
+                        .bg(cx.theme().muted)
+                        .child(div().h_full().w(relative(usage)).rounded_full().bg(meter))))
+                    .when(status.warning && cap != 0, |row| row.child(div().text_sm().child("At least 80% of your budget is in use.")))
+                    .child(div().flex().flex_wrap().gap_2().children([0u32, 5, 10, 25, 100].into_iter().map(|amount| {
+                        Button::new(SharedString::from(format!("voice.budget.{amount}")))
+                            .rounded_full().compact()
+                            .label(if amount == 0 { "Pause".to_string() } else { format!("${amount}") })
+                            .accessibility_label(if amount == 0 { "Pause paid voice".to_owned() } else { format!("Set ${amount} voice cap") })
+                            .bg(if status.cap_dollars == amount { cx.theme().primary.opacity(0.15) } else { cx.theme().muted })
+                            .text_color(if status.cap_dollars == amount { cx.theme().primary } else { cx.theme().foreground })
+                            .selected(status.cap_dollars == amount)
+                            .on_activate(busy, cx.listener(move |view, _, _, cx| {
+                                view.composer.voice.setup_notice = match view.saved.profile.set_voice_budget_cap(amount) {
+                                    Ok(_) => "Voice budget updated".into(), Err(e) => e.into(),
+                                };
+                                cx.notify();
+                            }))
+                    })))
+                    .child(div().text_sm().text_color(muted)
+                        .child("Est. 2¢/min for calls · 0.3¢/min per transcription pass · Suggestions billed separately")));
+            }
+            Err(error) => panel = panel.child(div().id("voice.budget.error").role(Role::Status).child(error)),
+        }
+        } else if !pane.setup_notice.is_empty() {
+            panel = panel.child(div().text_sm().child(pane.setup_notice.clone()));
+        }
         if let Some(review)=self.appearance.review.clone() {
+            panel = panel.child(self.call_preferences(busy, cx));
             let enabled=review.value.windows_dictation;
             panel=panel.child(div().flex().flex_wrap().items_center().justify_between().gap_3().py_3()
                 .border_t_1().border_color(cx.theme().border)
                 .child(div().flex_1().flex().flex_col().gap_1()
                     .child("Windows dictation")
-                    .child(div().text_sm().text_color(muted).child("Optional Microsoft speech recognition on this device.")))
-                .child(Button::new("ordinary.settings.voice.windows").role(Role::Switch).toggled(enabled)
-                    .accessibility_label("Windows dictation")
-                    .label(if enabled {"Turn off"} else {"Enable"})
+                    .child(div().text_sm().text_color(muted).child("On-device speech recognition.")))
+                .child(voice_switch("ordinary.settings.voice.windows", "Windows dictation", enabled, cx)
                     .on_activate(busy || self.appearance.writing || pane.recording(),
                         cx.listener(move|v,_,w,cx|v.save_reviewed_preference(&review,"windowsDictation",
                             if enabled {"off"}else{"on"},w,cx)))));
             if enabled {
                 panel=panel.child(div().flex().items_center().flex_wrap().gap_2()
-                    .child(Button::new("ordinary.settings.voice.probe").label("Check languages")
+                    .child(Button::new("ordinary.settings.voice.probe").rounded_full().label("Check languages")
                         .on_activate(pane.probing,cx.listener(|this,_,_,cx|this.probe_speech(cx))))
                     .child(div().id("ordinary.settings.voice.status").role(Role::Status).text_sm().text_color(muted)
                         .child(if pane.probing {"Checking…".into()}else{pane.availability.clone().unwrap_or_default()})));
             }
         }
         if self.selected.as_ref().and_then(|v|v.task_id.as_ref()).is_some() {
-            panel=panel.child(div().flex().child(Button::new("ordinary.settings.voice.review")
+            panel=panel.child(div().flex().child(Button::new("ordinary.settings.voice.review").rounded_full()
                 .label("Open chat microphone").on_activate(busy,
                     cx.listener(|this,_,w,cx|{if this.navigate_local_section(Section::Code,w,cx){
                         this.speech_action(SpeechAction::Review(SpeechRecoverySource::Native),w,cx);
@@ -364,7 +435,7 @@ impl OrdinaryStartupView {
         let owner = self.selected.clone();
         Button::new("ordinary.speech.review").ghost().icon(ShellIcon::Mic)
             .tooltip("Voice & dictation").accessibility_label("Voice & dictation")
-            .on_activate(disabled || self.composer.voice.live.is_some() || self.composer.voice.open || !self.composer_available() || self.composer_review_open()
+            .on_activate(disabled || self.composer.voice.call.is_some() || self.composer.voice.live.is_some() || self.composer.voice.open || !self.composer_available() || self.composer_review_open()
                 || self.composer.files.reviewing_paste(), cx.listener(move |this, _, w, cx| {
                 if this.selected == owner && !this.composer_review_open() && !this.composer.files.reviewing_paste() {
                     this.speech_action(SpeechAction::Review(SpeechRecoverySource::Native), w, cx)
