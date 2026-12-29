@@ -1,4 +1,4 @@
-# Unresolved cases from runs 52496900730 and 52576933982, deduplicated across shared desktop hosts.
+# Exact failed cases from run 52496900730, deduplicated across shared desktop hosts.
 param([Parameter(Mandatory)][ValidateSet('platform','bridge','integration')][string]$Suite)
 $ErrorActionPreference = 'Stop'
 $plan = (Get-Content "$PSScriptRoot/regression-targets.json" -Raw | ConvertFrom-Json -AsHashtable)[$Suite]
@@ -16,6 +16,13 @@ if ($env:MUSEBENCH_TEST_TARGETS) {
     foreach ($item in @($plan.Keys)) {
         if ($item -notin $requested) { $plan.Remove($item) }
     }
+}
+function Test-ExactResult([string]$Name, [int]$ExitCode, [object[]]$Lines) {
+    if ($ExitCode -or !$Lines) { return $false }
+    $seen = $Lines -cmatch "^test $([regex]::Escape($Name)) \.\.\.( |$)"
+    $summaries = @($Lines -cmatch '^test result:')
+    return $seen.Count -gt 0 -and $summaries.Count -gt 0 -and
+        $summaries[-1] -cmatch '^test result: ok\. 1 passed; 0 failed; 0 ignored;'
 }
 $failures = @()
 foreach ($name in $plan.Keys) {
@@ -36,7 +43,9 @@ foreach ($name in $plan.Keys) {
                 $out = & $bins[0].executable --exact $case 2>&1
                 $code = $LASTEXITCODE
                 $out | Write-Output
-                if ($code -or !($out -cmatch "^test $([regex]::Escape($case)) \.\.\. ok$")) {
+                # Nested tests can print between the case name and the parent's ok.
+                # Require the exact name, successful process and final parent summary.
+                if (!(Test-ExactResult $case $code $out)) {
                     $failures += $case
                 }
             }
